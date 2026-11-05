@@ -1,21 +1,30 @@
 local AsciiUtils = require("kulala.utils.ascii")
 local CMD = require("kulala.cmd")
 local CONFIG = require("kulala.config")
+local CURL_PARSER = require("kulala.parser.curl")
 local DB = require("kulala.db")
 local DOC_PARSER = require("kulala.parser.document")
 local Ext_processing = require("kulala.external_processing")
+local FORMATTER = require("kulala.formatter")
 local FS = require("kulala.utils.fs")
 local Float = require("kulala.ui.float")
 local GLOBALS = require("kulala.globals")
 local INLAY = require("kulala.inlay")
+local INT_PROCESSING = require("kulala.internal_processing")
+local Inspect = require("kulala.parser.inspect")
 local KEYMAPS = require("kulala.config.keymaps")
 local Logger = require("kulala.logger")
+local PARSER = require("kulala.parser.request")
 local REPORT = require("kulala.ui.report")
 local UI_utils = require("kulala.ui.utils")
 local WINBAR = require("kulala.ui.winbar")
-local WS_INPUT = require("kulala.ui.ws_input")
+local Xmas = require("kulala.ui.xmas")
 
 local M = {}
+
+---@class kulala.ui.win_config: vim.api.keyset.win_config
+---@field bo table<string, any> Buffer options
+---@field wo table<string, any> Window options
 
 local is_initialized = function()
   return CONFIG.get().initialized
@@ -56,39 +65,9 @@ local function set_current_response(response_pos)
   DB.global_update().current_response_pos = response_pos
 end
 
----Keep the UI on an existing response (e.g. live WebSocket stream) instead of using stale `previous_response_pos`.
----@param db table
----@param response_id? string
----@return boolean positioned when true
-local function set_current_response_by_id(db, response_id)
-  if not response_id then return false end
-  for i = #db.responses, 1, -1 do
-    if db.responses[i].id == response_id then
-      set_current_response(i)
-      return true
-    end
-  end
-  return false
-end
-
----Show the response for a completed request (by id, or the newest entry after `previous_response_pos`).
----@param response_id? string
----@param previous_response_pos? number
-M.advance_to_response = function(response_id, previous_response_pos)
-  local db = DB.global_update()
-  if set_current_response_by_id(db, response_id) then return end
-  local prev = previous_response_pos or db.previous_response_pos or 0
-  local first_new = math.max(1, prev + 1)
-  set_current_response(math.min(first_new, #db.responses))
-end
-
 M.close_kulala_buffer = function()
-  WS_INPUT.close()
   local buf = get_kulala_buffer()
-  if buf then
-    pcall(require("kulala.ui.image").clear, buf)
-    vim.api.nvim_buf_delete(buf, { force = true })
-  end
+  if buf then vim.api.nvim_buf_delete(buf, { force = true }) end
 end
 
 -- Create an autocmd to delete the buffer when the window is closed
@@ -99,7 +78,6 @@ local function set_maps_autocommands(buf)
     group = vim.api.nvim_create_augroup("kulala_window_closed", { clear = true }),
     buffer = buf,
     callback = function()
-      pcall(require("kulala.ui.image").clear, buf)
       if vim.fn.bufexists(buf) > 0 then vim.api.nvim_buf_delete(buf, { force = true }) end
     end,
   })
@@ -114,9 +92,8 @@ local open_kulala_buffer = function(filetype)
     set_maps_autocommands(buf)
 
     local bo = vim.tbl_extend("keep", config.ui.win_opts.bo or {}, {
-      filetype = "kulala_ui",
+      filetype = filetype,
       buftype = "nofile",
-      syntax = filetype,
     })
 
     vim.iter(bo):each(function(key, value)
@@ -133,73 +110,10 @@ local open_kulala_buffer = function(filetype)
   return buf
 end
 
-local function is_ws_method(method)
-  method = (method or ""):upper()
-  return method == "WS" or method == "WSS" or method == "WEBSOCKET"
-end
-
-local function ws_prompt_active()
-  local WEBSOCKET = require("kulala.cmd.websocket")
-  return WEBSOCKET.is_active() and is_ws_method(get_current_response().method)
-end
-
-local function restore_readonly_buffer(buf)
-  WS_INPUT.close()
-  vim.bo[buf].buftype = "nofile"
-  vim.bo[buf].modifiable = true
-  vim.bo[buf].readonly = false
-end
-
-local function lock_buffer_readonly(buf)
-  vim.bo[buf].modifiable = false
-  vim.bo[buf].readonly = true
-end
-
 local function set_buffer_contents(buf, contents, filetype)
   local lines = vim.split(contents, "\n")
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].filetype = "kulala_ui"
-  vim.bo[buf].syntax = filetype
-  -- wrap in pcall to avoid errors when treesitter doesn't support the filetype
-  pcall(vim.treesitter.start, buf, filetype)
-end
-
----Body view: keep ft as `kulala_ui`, but parse only the response body as json/xml/html
----so treesitter features (e.g. incremental selection) work despite the request summary.
----@param buf integer
----@param lang string
-local function apply_body_treesitter(buf, lang)
-  if type(lang) ~= "string" or lang == "" or lang == "text" then return end
-
-  -- Make get_parser(buf) resolve to the body language while ft stays kulala_ui.
-  vim.treesitter.language.register(lang, "kulala_ui")
-  pcall(vim.treesitter.stop, buf)
-  pcall(vim.treesitter.start, buf, lang)
-
-  if not CONFIG.get().ui.show_request_summary then return end
-
-  local ok, parser = pcall(vim.treesitter.get_parser, buf, lang)
-  if not ok or not parser then return end
-
-  local start_row = 4 -- request summary is always 4 lines when enabled
-  local line_count = vim.api.nvim_buf_line_count(buf)
-  if line_count <= start_row then return end
-
-  -- Range4: { start_row, start_col, end_row, end_col } (end exclusive by row when col is 0)
-  pcall(function()
-    ---@diagnostic disable-next-line: invisible
-    parser:set_included_regions { { { start_row, 0, line_count, 0 } } }
-    parser:parse(true)
-  end)
-end
-
----Restore default kulala_ui → markdown mapping after body view overrode it.
----@param buf integer
----@param filetype string
-local function restore_ui_treesitter(buf, filetype)
-  vim.treesitter.language.register("markdown", "kulala_ui")
-  pcall(vim.treesitter.stop, buf)
-  pcall(vim.treesitter.start, buf, filetype)
+  vim.bo[buf].filetype = filetype
 end
 
 local function open_kulala_window(buf)
@@ -209,11 +123,7 @@ local function open_kulala_window(buf)
   local win = get_kulala_window()
   if win then return win end
 
-  local OPENAPI_PANEL = require("kulala.ui.openapi_panel")
-  local explorer_win = OPENAPI_PANEL.get_window()
-  local request_win = explorer_win and vim.api.nvim_win_is_valid(explorer_win) and explorer_win
-    or vim.fn.win_findbuf(DB.get_current_buffer())[1]
-    or vim.api.nvim_get_current_win()
+  local request_win = vim.fn.win_findbuf(DB.get_current_buffer())[1] or vim.api.nvim_get_current_win()
 
   local win_opts = vim.deepcopy(config.ui.win_opts or {})
   local wo = win_opts.wo or {}
@@ -235,18 +145,9 @@ local function open_kulala_window(buf)
       row = math.floor(((vim.o.lines - height) / 2) - 1),
       col = math.floor((vim.o.columns - width) / 2),
       style = "minimal",
-      zindex = 50,
     }
   else
-    -- INFO:
-    -- Legacy options support for split direction
-    -- as "vertical" and "horizontal" were previously usued to
-    -- indicate split direction.
-    -- We map them to the new "split" option values for backward compatibility
-    local split = config.split_direction == "vertical" and "right"
-      or config.split_direction == "horizontal" and "below"
-      or config.split_direction
-    win_config = { split = type(split) == "function" and split() or split, win = request_win }
+    win_config = { split = config.split_direction == "vertical" and "right" or "below", win = request_win }
   end
 
   win_config = vim.tbl_extend("force", win_config, win_opts)
@@ -264,7 +165,7 @@ local function open_kulala_window(buf)
     if not status then Logger.error("Failed to set window option `" .. key .. "`: " .. (error or "")) end
   end)
 
-  if config.display_mode == "float" then vim.api.nvim_set_current_win(win) end
+  _ = config.display_mode == "float" and vim.api.nvim_set_current_win(win)
 
   return win
 end
@@ -279,7 +180,7 @@ local function show_progress()
 
   local row_offset = vim.fn.bufwinnr("kulala://news_footer") > 0 and 3 or 2
   local message = ("Running.. %s/%s"):format(CMD.queue.done, CMD.queue.total)
-  message = message .. " - <C-c> cancels requests (newest first)  "
+  message = message .. " - press <C-c> to cancel  "
 
   Float.create_window_footer(message, {
     buf = get_kulala_buffer(),
@@ -290,44 +191,12 @@ local function show_progress()
   })
 end
 
-local MARKDOWN_VIEWS = {
-  verbose = true,
-  headers = true,
-  headers_body = true,
-  script_output = true,
-  report = true,
-}
-
 local function show(contents, filetype, mode)
-  -- Markdown views use plain `markdown` so TS/highlight plugins apply.
-  local buf_ft = MARKDOWN_VIEWS[mode] and "markdown" or filetype
-  if MARKDOWN_VIEWS[mode] then contents = require("kulala.ui.markdown").normalize_headings(contents) end
-  local buf = open_kulala_buffer(buf_ft)
+  filetype = filetype and filetype .. ".kulala_ui" or "text.kulala_ui"
+  local buf = open_kulala_buffer(filetype)
 
-  local Image = require("kulala.ui.image")
-  Image.clear(buf)
-
-  -- Suspend folding until the final parser (and body region) is in place: treesitter's
-  -- foldexpr caches the parser it first sees, so evaluating folds mid-update
-  -- (e.g. on the summary write) would bind them to a stale parser.
-  local fold_win = get_kulala_window()
-  local foldmethod = fold_win and vim.wo[fold_win].foldmethod
-  local foldlevel = fold_win and vim.wo[fold_win].foldlevel
-  if fold_win then vim.wo[fold_win][0].foldmethod = "manual" end
-
-  restore_readonly_buffer(buf)
-  set_buffer_contents(buf, contents, buf_ft)
-  if mode ~= "report" then REPORT.set_response_summary(buf) end
-  if mode == "body" then
-    apply_body_treesitter(buf, buf_ft)
-  else
-    -- Body view may have remapped kulala_ui → json/xml/html; put markdown back.
-    restore_ui_treesitter(buf, buf_ft)
-  end
-  lock_buffer_readonly(buf)
-
-  if fold_win and vim.wo[fold_win].foldmethod == "manual" then vim.wo[fold_win][0].foldmethod = foldmethod end
-  if fold_win then vim.wo[fold_win][0].foldlevel = foldlevel end
+  set_buffer_contents(buf, contents, filetype)
+  _ = mode ~= "report" and REPORT.set_response_summary(buf)
 
   local win = open_kulala_window(buf)
   local lnum = mode == "report" and vim.api.nvim_buf_line_count(buf) or 4
@@ -337,168 +206,60 @@ local function show(contents, filetype, mode)
   WINBAR.toggle_winbar_tab(buf, win, mode)
   CONFIG.options.default_view = mode
 
-  if mode == "body" and CONFIG.get().ui.show_images ~= false then
-    local response = get_current_response()
-    local media = response and response._kulala_media_type
-    local path = response and response._kulala_image_path
-    if
-      response
-      and response._kulala_body_type == "binary"
-      and type(media) == "string"
-      and media:lower():find("^image/", 1, false)
-      and type(path) == "string"
-      and path ~= ""
-    then
-      vim.schedule(function()
-        if not vim.api.nvim_buf_is_valid(buf) then return end
-        -- Blank anchor line below the note so fallback (WezTerm) does not cover the path text.
-        restore_readonly_buffer(buf)
-        local last = vim.api.nvim_buf_line_count(buf)
-        vim.api.nvim_buf_set_lines(buf, last, last, false, { "" })
-        lock_buffer_readonly(buf)
-        Image.show(buf, path, {
-          binary = response._kulala_binary,
-          pos = { vim.api.nvim_buf_line_count(buf), 0 },
-        })
-      end)
-    end
-  end
-
+  M.show_news_footer()
   show_progress()
 end
 
----Prefer kulala-core `body.type` / `mediaType` for response body language.
----@param r Response
----@return string ft type to determine syntax highlighting
-local function get_ft_from_kulala_core(r)
-  return require("kulala.ui.markdown").get_body_ft(r._kulala_media_type, r._kulala_body_type)
-end
+local function format_body(view)
+  local headers = get_current_response().headers
+  local body = get_current_response().body
 
----Resolve body text and syntax filetype (formatting is done in kulala-core).
----@return string body text to display
----@return string filetype for syntax highlighting
-local function format_body()
-  local r = get_current_response()
-  return r.body, get_ft_from_kulala_core(r)
-end
+  local contenttype = INT_PROCESSING.get_config_contenttype(headers, view)
+  local filetype
 
-local function ws_live_body_and_ft()
-  local WEBSOCKET = require("kulala.cmd.websocket")
-  if not WEBSOCKET.response then return "", "text" end
-  WEBSOCKET.refresh_display()
-  return WEBSOCKET.response.body or "", get_ft_from_kulala_core(WEBSOCKET.response)
-end
-
----Update the live keep-alive HTTP body in place (no full view re-open).
-M.refresh_http_stream_body_if_visible = function()
-  local HTTP_STREAM = require("kulala.cmd.http_stream")
-  local response = HTTP_STREAM.response
-  if not response then return end
-  if CONFIG.get().default_view ~= "body" then return end
-  local current = get_current_response()
-  if current.id ~= response.id then return end
-  local buf = get_kulala_buffer()
-  if not buf then return end
-  vim.bo[buf].modifiable = true
-  vim.bo[buf].readonly = false
-  set_buffer_contents(buf, response.body or "", "text")
-  REPORT.set_response_summary(buf)
-  lock_buffer_readonly(buf)
-  local win = get_kulala_window()
-  if win and vim.api.nvim_win_is_valid(win) then
-    pcall(vim.api.nvim_win_set_cursor, win, { vim.api.nvim_buf_line_count(buf), 0 })
+  if body and contenttype.formatter then
+    filetype = contenttype.ft
+    body = FORMATTER.format(filetype, contenttype.formatter, body, { verbose = false })
   end
+
+  return body, filetype or contenttype.ft
 end
 
----Update the live WebSocket body in place (no full view re-open).
-M.refresh_ws_body_if_visible = function()
-  if not ws_prompt_active() then return end
-  local buf = get_kulala_buffer()
-  if not buf then return end
-  local body, ft = ws_live_body_and_ft()
-  vim.bo[buf].modifiable = true
-  vim.bo[buf].readonly = false
-  set_buffer_contents(buf, body, ft)
-  lock_buffer_readonly(buf)
-end
+local function update_filter()
+  local filter = vim.api.nvim_get_current_line()
+  if not filter:find("JQ Filter") then return end
 
----Resolve the WebSocket response table that owns `_ws_messages` / jq source.
----@param response Response
----@return Response|nil
-local function ws_filter_response(response)
-  if not is_ws_method(response.method) then return nil end
-  local WEBSOCKET = require("kulala.cmd.websocket")
-  if WEBSOCKET.response and WEBSOCKET.response.id == response.id then return WEBSOCKET.response end
-  if type(response._ws_messages) == "table" then return response end
-  return nil
+  filter = vim.trim(filter:sub(12))
+  Ext_processing.jq(filter, get_current_response())
+  M.show_body()
 end
 
 M.toggle_filter = function()
-  local response = get_current_response()
-  local cwd = response.file and vim.fn.fnamemodify(response.file, ":h") or nil
+  local buf = get_kulala_buffer()
+  local row = 4
 
-  vim.ui.input({ prompt = "JQ Filter: ", default = response.filter or "" }, function(filter)
-    if filter == nil then return end
+  if vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]:find("JQ Filter") then
+    return vim.api.nvim_buf_set_lines(buf, row - 1, row + 1, false, {})
+  end
 
-    filter = vim.trim(filter)
-    local ws = ws_filter_response(response)
-    if ws then
-      ws.filter = filter ~= "" and filter or nil
-      if response ~= ws then response.filter = ws.filter end
-      require("kulala.cmd.websocket").refresh_display(ws)
-      if ws_prompt_active() then
-        M.refresh_ws_body_if_visible()
-      else
-        M.show_body()
-      end
-      return
-    end
+  local filter = { "JQ Filter: " .. (get_current_response().filter or ""), "" }
 
-    if filter == "" then
-      response.filter = nil
-      if type(response.body_raw) == "string" and response.body_raw ~= "" then
-        local KULALA_CORE = require("kulala.cmd.kulala_core_bridge")
-        local restored, _ = KULALA_CORE.apply_jq_filter({
-          rawBody = response.body_raw,
-          filter = ".",
-          contentType = response._kulala_media_type or "application/json",
-        }, cwd)
-        if restored then
-          response.body = restored.text
-          response.json = vim.json.decode(restored.text) or {}
-          if restored.body_type then response._kulala_body_type = restored.body_type end
-          if restored.media_type then response._kulala_media_type = restored.media_type end
-        else
-          response.body = response.body_raw
-        end
-      end
-      M.show_body()
-      return
-    end
+  vim.api.nvim_buf_set_lines(buf, row, row, false, filter)
 
-    if Ext_processing.jq(filter, response, cwd) then M.show_body() end
-  end)
+  UI_utils.highlight_range(buf, 0, { row, 0 }, { row, 12 }, "Question")
+  UI_utils.highlight_range(buf, 0, { row, 10 }, { row, -1 }, "Special")
 end
 
-local function parse_report_line(line)
-  return tonumber(line:match("^## Line (%d+)") or line:match("^%s*|%s*(%d+)%s*|") or line:match("^%s*(%d+)"))
-end
-
-M.jump_to_response = function()
-  local WEBSOCKET = require("kulala.cmd.websocket")
-  local response = get_current_response()
+local function jump_to_response()
   local responses = DB.global_update().responses
   local win = vim.fn.bufwinid(get_current_response().buf)
 
   if CONFIG.get().default_view == "report" then
-    local lnum = parse_report_line(vim.api.nvim_get_current_line())
+    local lnum = tonumber(vim.api.nvim_get_current_line():match("^%s*%d+"))
     if not lnum then return end
 
-    local current_name = get_current_response().name
     for i = #responses, 1, -1 do
-      if
-        responses[i].line == lnum and (not current_name or current_name == "" or responses[i].name == current_name)
-      then
+      if responses[i].line == lnum then
         set_current_response(i)
         break
       end
@@ -509,40 +270,32 @@ M.jump_to_response = function()
     vim.api.nvim_set_current_win(win)
     vim.api.nvim_win_set_cursor(win, { get_current_response().line, 0 })
 
-    local kulala_win = get_kulala_window()
-    if kulala_win and vim.api.nvim_win_is_valid(kulala_win) then
-      if WEBSOCKET.is_active() and is_ws_method(response.method) then return end
-      if vim.api.nvim_win_get_config(kulala_win).relative == "editor" then vim.api.nvim_win_close(kulala_win, true) end
-    end
+    win = get_kulala_window()
+    _ = vim.api.nvim_win_get_config(win).relative == "editor" and vim.api.nvim_win_close(win, true)
   end
 end
 
 M.show_headers = function()
-  local Markdown = require("kulala.ui.markdown")
-  show(Markdown.format_headers_view(get_current_response()), "markdown", "headers")
+  local headers = get_current_response().headers
+  show(headers, "text", "headers")
 end
 
 M.show_body = function()
-  local body, ft
-  if ws_prompt_active() then
-    body, ft = ws_live_body_and_ft()
-  else
-    body, ft = format_body()
-  end
-  show(body, ft, "body")
+  local body, filetype = format_body()
+  show(body, filetype, "body")
+  _ = get_current_response().filter and M.toggle_filter()
 end
 
 M.show_headers_body = function()
-  local Markdown = require("kulala.ui.markdown")
-  local r = get_current_response()
-  local body, _ = format_body()
-  show(Markdown.format_headers_body_view(r, body), "markdown", "headers_body")
+  local headers = get_current_response().headers
+  local body, filetype = format_body()
+  show(headers .. body, filetype, "headers_body")
 end
 
 M.show_verbose = function()
-  local r = get_current_response()
-  local Verbose = require("kulala.ui.verbose")
-  show(Verbose.format(r), "markdown", "verbose")
+  local body, filetype = format_body("verbose")
+  local errors = get_current_response().errors
+  show(errors .. "\n" .. body, filetype, "verbose")
 end
 
 M.show_stats = function()
@@ -558,49 +311,19 @@ M.show_stats = function()
 end
 
 M.show_script_output = function()
-  local Markdown = require("kulala.ui.markdown")
-  show(Markdown.format_script_output(get_current_response()), "markdown", "script_output")
+  local pre_file_contents = get_current_response().script_pre_output
+  local post_file_contents = get_current_response().script_post_output
+
+  local contents = "===== Pre Script Output =====================================\n\n" .. pre_file_contents
+  contents = contents .. "\n\n===== Post Script Output ====================================\n\n" .. post_file_contents
+
+  show(contents, "text", "script_output")
 end
 
 M.show_report = function()
-  show(REPORT.generate_requests_report(), "markdown", "report")
-end
-
----Get the panes configured for the winbar and the index of the currently active pane based on the default view.
----@return table panes A list of pane names, current_index number index of the currently active pane
----@return number current_index of the currently active pane
-local get_winbar_panes_and_current_index = function()
-  local config = CONFIG.get()
-  local panes = config.ui.default_winbar_panes
-  local current_view = config.default_view
-  local current_index
-  for idx, pane in ipairs(panes) do
-    if pane == current_view then current_index = idx end
-  end
-
-  return panes, current_index
-end
-
-M.show_previous_tab = function()
-  local panes, current_index = get_winbar_panes_and_current_index()
-  local previous_index = current_index > 1 and (current_index - 1) or #panes
-  local previous_view = panes[previous_index]
-
-  if previous_view then
-    M["show_" .. previous_view]()
-    CONFIG.options.default_view = previous_view
-  end
-end
-
-M.show_next_tab = function()
-  local panes, current_index = get_winbar_panes_and_current_index()
-  local next_index = #panes > current_index and (current_index + 1) or 1
-  local next_view = panes[next_index]
-
-  if next_view then
-    M["show_" .. next_view]()
-    CONFIG.options.default_view = next_view
-  end
+  local report, highlights = REPORT.generate_requests_report()
+  show(table.concat(report or {}, "\n"), "text", "report")
+  UI_utils.highlight_buffer(get_kulala_buffer(), 0, highlights or {}, 100)
 end
 
 M.show_next = function()
@@ -666,7 +389,7 @@ M.show_help = function()
   )
 
   vim.iter(keymaps):each(function(keymap, value)
-    if value then table.insert(help, ("  - %s: `%s`"):format(keymap, value[1])) end
+    table.insert(help, ("  - %s: `%s`"):format(keymap, value[1]))
   end)
 
   Float.create(help, {
@@ -681,6 +404,28 @@ M.show_help = function()
   })
 end
 
+M.show_news_footer = function()
+  if CONFIG.get().disable_news_popup then return end
+
+  local msg
+
+  if Xmas.is_christmas_season() then
+    msg = Xmas.get_random_message()
+  elseif DB.settings.news_ver ~= GLOBALS.VERSION then
+    msg = "Check out the latest Kulala changes with `g?`"
+  else
+    return
+  end
+
+  Float.create_window_footer(msg, {
+    buf = get_kulala_buffer(),
+    win = get_kulala_window(),
+    name = "kulala://news_footer",
+    row_offset = 2,
+    auto_close = true,
+  })
+end
+
 M.show_news = function()
   local news = FS.get_plugin_root_dir() .. "/../../NEWS.md"
   local contents = FS.read_file(news) or "No news found"
@@ -690,7 +435,9 @@ M.show_news = function()
   REPORT.hide_response_summary()
 
   local footer = vim.fn.bufnr("kulala://news_footer")
-  if footer > -1 then vim.api.nvim_buf_delete(footer, { force = true }) end
+  _ = footer > -1 and vim.api.nvim_buf_delete(footer, { force = true })
+
+  DB.settings:write { news_ver = GLOBALS.VERSION }
 end
 
 M.scratchpad = function()
@@ -704,10 +451,10 @@ M.open_default_view = function()
   local open_view = type(default_view) == "function" and default_view or M["show_" .. default_view]
 
   local status, errors = xpcall(function()
-    if open_view then open_view(get_current_response()) end
+    _ = open_view and open_view(get_current_response())
   end, debug.traceback)
 
-  if not status then Logger.error("Errors displaying response: " .. (errors or ""), 1) end
+  if not status then Logger.error("Errors displaying response: " .. (errors or ""), 1, { report = true }) end
 end
 
 M.open = function()
@@ -725,7 +472,7 @@ M.open_all = function(_, line_nr)
   db.previous_response_pos = #db.responses
   INLAY.clear()
 
-  CMD.run_parser(nil, line_nr, function(success, duration, icon_linenr, response_id)
+  CMD.run_parser(nil, line_nr, function(success, duration, icon_linenr)
     if success then
       elapsed_ms = UI_utils.pretty_ms(duration)
       status = "done"
@@ -733,10 +480,7 @@ M.open_all = function(_, line_nr)
       status = success == nil and "loading" or "error"
     end
 
-    if not set_current_response_by_id(db, response_id) then
-      local first_new = math.max(1, (db.previous_response_pos or 0) + 1)
-      set_current_response(math.min(first_new, #db.responses))
-    end
+    set_current_response(#db.responses)
 
     INLAY.show(buf, status, icon_linenr, elapsed_ms)
     M.open_default_view()
@@ -758,53 +502,35 @@ M.jump_prev = function()
 end
 
 M.keymap_enter = function()
-  M.jump_to_response()
+  if get_current_response().method == "WS" then
+    require("kulala.cmd.websocket").send()
+  elseif vim.api.nvim_get_current_line():find("JQ Filter") then
+    update_filter()
+  else
+    jump_to_response()
+  end
 end
 
 M.interrupt_requests = function()
-  local current = get_current_response()
-  if current and current.method == "WS" then return require("kulala.cmd.websocket").close() end
+  if get_current_response().method == "WS" then return require("kulala.cmd.websocket").close() end
 
-  local acted = CMD.queue:interrupt_progressive()
-  if not acted then return end
-
+  CMD.queue:reset()
   INLAY.clear("kulala.loading")
-  if #CMD.queue.tasks == 0 and CMD.queue.status ~= "running" then hide_progress() end
+  hide_progress()
 end
 
 M.replay = function()
   local last_request = DB.global_find_unique("replay")
   if not last_request then return Logger.warn("No request to replay") end
 
-  local run_opts = CMD.replay_run_opts(last_request)
-  if not run_opts then
-    return Logger.error("Cannot replay: missing HTTP file content for " .. (last_request.file or "unknown"))
-  end
-
   local db = DB.global_update()
-  local line = last_request.show_icon_line_number or last_request.start_line
-  local buf = DB.get_current_buffer()
-  local status, elapsed_ms
 
-  db.previous_response_pos = #db.responses
-  INLAY.clear()
-
-  -- Re-parse the HTTP buffer and send full document content to kulala-core (all scripts and vars).
-  CMD.run_parser(nil, line, function(success, duration, icon_linenr, response_id)
-    if success then
-      elapsed_ms = UI_utils.pretty_ms(duration)
-      status = "done"
-    else
-      status = success == nil and "loading" or "error"
-    end
-
-    if not set_current_response_by_id(db, response_id) then set_current_response(#db.responses) end
-
-    INLAY.show(buf, status, icon_linenr or INLAY.icon_line_for_request(last_request), elapsed_ms)
+  CMD.run_parser({ last_request }, nil, function(_)
+    set_current_response(#db.responses)
     M.open_default_view()
 
     return true
-  end, run_opts)
+  end)
 end
 
 M.close = function()
@@ -815,57 +541,67 @@ M.close = function()
 end
 
 M.copy = function()
-  local Bridge = require("kulala.cmd.kulala_core_bridge")
+  local request = PARSER.parse()
+  if not request then return Logger.error("No request found") end
 
-  Bridge.guard(function()
-    local curl, err = Bridge.to_curl_at_cursor(nil, GLOBALS.NAME .. "/" .. GLOBALS.VERSION)
-    if not curl then
-      if err and Bridge.is_preview_unsupported_err(err) then return Logger.warn(err) end
-      return Logger.error(err or "Failed to copy request as curl")
+  local skip_flags = { "-o", "-D", "--cookie-jar", "-w", "--data-binary", "--data-urlencode" }
+  local previous_flag
+
+  local cmd = vim.iter(request.cmd):fold("", function(cmd, flag)
+    if not vim.tbl_contains(skip_flags, flag) and not vim.tbl_contains(skip_flags, previous_flag) then
+      flag = (flag:find("^%-") or not previous_flag) and flag or vim.fn.shellescape(flag)
+      cmd = cmd .. flag .. " "
     end
 
-    vim.fn.setreg("+", curl)
-    Logger.info("Copied to clipboard")
+    if previous_flag == "--data-binary" or previous_flag == "--data-urlencode" then
+      local body_file_path = flag:sub(2)
+      local body = FS.read_file(body_file_path, true) or "[could not read file]"
+
+      local max_request_size = CONFIG.get().ui.max_request_size
+      local body_size = vim.fn.getfsize(body_file_path)
+
+      body = body_size > max_request_size and flag or body
+      cmd = ("%s%s %s "):format(cmd, previous_flag, vim.fn.shellescape(body))
+    end
+
+    previous_flag = flag
+    return cmd
   end)
+
+  vim.fn.setreg("+", vim.trim(cmd))
+  Logger.info("Copied to clipboard")
 end
 
 M.from_curl = function()
   local clipboard = vim.fn.getreg("+")
-  local Bridge = require("kulala.cmd.kulala_core_bridge")
-  Bridge.guard(function()
-    local lines, err = Bridge.from_curl(clipboard)
-    if not lines then return Logger.error(err or "kulala-core from_curl failed") end
-    vim.api.nvim_put(lines, "l", false, false)
-  end)
+  local spec, curl = CURL_PARSER.parse(clipboard)
+
+  if not spec then
+    Logger.error("Failed to parse curl command")
+    return
+  end
+  -- put the curl command in the buffer as comment
+  REPORT.print_http_spec(spec, curl)
 end
 
 M.inspect = function()
-  local Bridge = require("kulala.cmd.kulala_core_bridge")
-  Bridge.guard(function()
-    local content, err = Bridge.inspect_request_at_cursor()
-    if not content then
-      if err and Bridge.is_preview_unsupported_err(err) then return Logger.warn(err) end
-      return Logger.error(err or "kulala-core inspect_request failed")
-    end
+  local content = Inspect.get_contents()
+  if #content == 0 then return end
 
-    if not content or #content == 0 then return end
-
-    Float.create(content, {
-      name = "kulala://inspect",
-      ft = "http",
-      relative = "cursor",
-      focusable = true,
-      border = "rounded",
-      auto_size = true,
-      close_keymaps = { "q", "<esc>" },
-    })
-  end)
+  Float.create(content, {
+    name = "kulala://inspect",
+    ft = "http",
+    relative = "cursor",
+    focusable = true,
+    border = "rounded",
+    auto_size = true,
+    close_keymaps = { "q", "<esc>" },
+  })
 end
 
 M.get_kulala_buffer = get_kulala_buffer
 M.get_kulala_window = get_kulala_window
 M.get_current_response = get_current_response
 M.get_current_response_pos = get_current_response_pos
-M.open_ws_message = WS_INPUT.on_send_keymap
 
 return M

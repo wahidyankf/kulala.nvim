@@ -1,9 +1,24 @@
 local Config = require("kulala.config")
+local Fs = require("kulala.utils.fs")
 local Globals = require("kulala.globals")
 
 local M = {}
 
 local Health
+
+local function check_executable(name, path)
+  if Fs.command_exists(path) then
+    path = Fs.command_path(path)
+
+    local version = vim.system({ path, "--version" }, { text = true }):wait()
+    version = #version.stdout > 0 and version.stdout or version.stderr
+    version = version and version:match("%sv?([%d%.]+)%s*") or "unknown"
+
+    Health.ok(("{%s} found: %s (version: %s)"):format(name, path, version))
+  else
+    Health.error(string.format("{%s} not found", name))
+  end
+end
 
 M.check = function(health)
   Health = health or vim.health
@@ -17,28 +32,25 @@ M.check = function(health)
 
   Health.start("Tools:")
 
-  local Bridge = require("kulala.cmd.kulala_core_bridge")
-  local configured = config.kulala_core.path
-  if Bridge.enabled() then
-    local resolved = Bridge.executable_path()
-    if type(configured) == "string" and vim.trim(configured) ~= "" then
-      Health.ok(("{kulala-core} configured: %s → %s"):format(vim.trim(configured), resolved))
-    else
-      Health.ok(("{kulala-core} resolved from PATH: %s"):format(resolved))
-    end
-    Health.info("{kulala-core} data dir: " .. Bridge.effective_data_dir())
-  elseif type(configured) == "string" and vim.trim(configured) ~= "" then
-    Health.error(("{kulala-core} kulala_core.path is not executable: %s"):format(vim.trim(configured)))
-  else
-    Health.error(
-      "{kulala-core} "
-        .. "kulala-core not found. "
-        .. "Either let kulala.nvim auto-download and install kulala-core or set `kulala_core.path` in setup."
-    )
-  end
+  check_executable("cURL", config.curl_path)
+  check_executable("gRPCurl", config.grpcurl_path)
+  check_executable("websocat", config.websocat_path)
+  check_executable("openssl", config.openssl_path)
+  check_executable("NPM", "npm")
 
-  Health.start("Response formatting:")
-  Health.ok("Response bodies are formatted by kulala-core (see `response_format` in setup)")
+  Health.start("Formatters:")
+
+  for format_type, cfg in pairs(config.contenttypes) do
+    local formatter = type(cfg) == "string" and config.contenttypes[cfg] or cfg
+    formatter = formatter and formatter.formatter
+
+    if not formatter then
+      Health.warn(("{%s} formatter not found"):format(format_type))
+    else
+      formatter = type(formatter) == "function" and { debug.getinfo(formatter, "S").source } or formatter
+      Health.ok(("{%s} formatter: %s"):format(format_type, table.concat(formatter, " ")))
+    end
+  end
 end
 
 return M

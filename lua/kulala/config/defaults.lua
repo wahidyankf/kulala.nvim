@@ -1,71 +1,109 @@
-require("kulala.types")
-
----@type KulalaDefaultConfig
 local M = {
-  kulala_core = {
-    -- Optional path to the kulala-core executable
-    -- (https://github.com/dont-be-evil-company/kulala-core).
-    -- When set, this path is used exclusively.
-    -- When nil (default), auto-download and
-    -- use kulala-core from https://core.kulala.app based on the user's OS and architecture.
-    -- A missing or outdated binary asks for a license token on first use
-    -- (an HTTP buffer or a command that needs kulala-core), unless
-    -- KULALA_CORE_LICENSE_TOKEN is set.
-    -- A valid token is stored in the kulala-core data directory and reused
-    -- across updates. It is removed only when the download server rejects it.
-    path = nil,
-    -- Subprocess timeout (ms) for kulala-core.
-    -- Default is 60000 (1 minute).
-    -- 0 disables the vim.system timeout.
-    timeout = 60000,
-    -- Optional override for kulala-core persistence
-    -- (cookies, OAuth, prompts).
-    -- Default matches kulala-core CLI:
-    -- - Linux: ~/.local/share/kulala-core
-    --   or $XDG_DATA_HOME/kulala-core
-    -- - macOS: ~/Library/Application
-    --   or Support/kulala-core
-    -- - Windows: %APPDATA%\kulala-core
-    data_dir = nil,
-    -- Optional override for download url
-    download_url = "https://core.kulala.app/releases/%s/%s",
-    download_tool = "curl", -- or "wget"
-  },
-  -- Restore request history and UI after sourcing a vim session (:h 'sessionoptions' globals).
-  session = {
-    restore = true,
-  },
+  -- cURL path
+  -- if you have curl installed in a non-standard path,
+  -- you can specify it here
+  curl_path = "curl",
+  -- additional cURL options
+  -- see: https://curl.se/docs/manpage.html
+  additional_curl_options = {},
+  -- gRPCurl path, get from https://github.com/fullstorydev/grpcurl.git
+  grpcurl_path = "grpcurl",
+  -- websocat path, get from https://github.com/vi/websocat.git
+  websocat_path = "websocat",
+  -- openssl path
+  openssl_path = "openssl",
 
-  treesitter = {
-    -- enable/disable kulala.nvim own
-    -- handling of tree-sitter parser and queries for HTTP scripts
-    -- like downloading, building, and installing the parser and queries.
-    enable = true,
-    -- path to tree-sitter CLI, if not in PATH
-    -- if enable is false, this is not used
-    cli_path = "tree-sitter",
-  },
-
+  -- set scope for environment and request variables
+  -- possible values: b = buffer, g = global
+  environment_scope = "b",
   -- dev, test, prod, can be anything
   -- see: https://learn.microsoft.com/en-us/aspnet/core/test/http-files?view=aspnetcore-8.0#environment-files
-  default_env = "default",
-  -- `"b"` = per-buffer env (default), `"g"` = global
-  environment_scope = "b",
+  default_env = "dev",
   -- enable reading vscode rest client environment variables
   vscode_rest_client_environmentvars = false,
 
-  -- Response body pretty-printing is handled by kulala-core (see `response_format`).
-  response_format = {
-    indent = 2,
-    expand_tabs = true,
-    sort_keys = false,
+  -- set variable scope:  document or request
+  variables_scope = "document", ---@type "document"|"request"
+  -- define your own dynamic variables here, e.g. $randomEmail
+  custom_dynamic_variables = {}, ---@type { [string]: fun():string }
+
+  -- default timeout for the request, set to nil to disable
+  request_timeout = nil,
+  -- continue running requests when a request failure is encountered
+  halt_on_error = true,
+
+  -- certificates
+  certificates = {},
+
+  -- Specify how to escape query parameters
+  -- possible values: always, skipencoded = keep %xx as is
+  urlencode = "always",
+
+  -- skip urlencoding characters, specified as lua regex pattern, e.g. "%[%]"
+  urlencode_skip = "",
+
+  -- force urlencoding characters, specified as lua regex pattern, e.g. "%[%]"
+  urlencode_force = "",
+
+  -- write cookies to cookie jar one response
+  write_cookies = true,
+
+  -- Infer content type from the body and add it to the request headers
+  infer_content_type = true,
+
+  -- default formatters/pathresolver for different content types
+  contenttypes = {
+    ["application/json"] = {
+      ft = "json",
+      formatter = vim.fn.executable("jq") == 1 and { "jq", "." },
+      pathresolver = function(...)
+        return require("kulala.parser.jsonpath").parse(...)
+      end,
+    },
+    ["application/graphql"] = {
+      ft = "graphql",
+      formatter = vim.fn.executable("prettier") == 1 and { "prettier", "--stdin-filepath", "file.graphql" },
+      pathresolver = nil,
+    },
+    ["application/javascript"] = {
+      ft = "javascript",
+      formatter = vim.fn.executable("prettier") == 1 and { "prettier", "--stdin-filepath", "file.js" },
+      pathresolver = nil,
+    },
+    ["application/lua"] = {
+      ft = "lua",
+      formatter = vim.fn.executable("stylua") == 1 and { "stylua", "-" },
+      pathresolver = nil,
+    },
+    ["application/graphql-response+json"] = "application/json",
+    ["application/xml"] = {
+      ft = "xml",
+      formatter = vim.fn.executable("xmllint") == 1 and { "xmllint", "--format", "-" },
+      pathresolver = vim.fn.executable("xmllint") == 1 and { "xmllint", "--xpath", "{{path}}", "-" },
+    },
+    ["text/html"] = {
+      ft = "html",
+      formatter = vim.fn.executable("prettier") == 1 and { "prettier", "--stdin-filepath", "file.html" },
+      pathresolver = nil,
+    },
+  },
+
+  -- format json response when redirecting to file
+  format_json_on_redirect = true,
+
+  -- enable/disable/customize before_request hook.  Default hook is request highlight.
+  before_request = true, ---@type boolean|fun(request: DocumentRequest):boolean - return true to continue request execution, false to stop
+
+  scripts = {
+    -- resolves "NODE_PATH" environment variable for node scripts. Defaults to the first "node_modules" directory found upwards from "script_file_dir".
+    node_path_resolver = nil, ---@type fun(http_file_dir: string, script_file_dir: string, script_data: ScriptData): string|nil
   },
 
   ui = {
     -- display mode: possible values: "split", "float"
     display_mode = "split",
-    -- split direction: possible values: "above", "right", "below", "left", fun(): "above"|"right"|"below"|"left"
-    split_direction = "right",
+    -- split direction: possible values: "vertical", "horizontal"
+    split_direction = "vertical",
     -- window options to override win_config: width/height/split/vertical.., buffer/window options
     win_opts = { bo = {}, wo = {} }, ---@type kulala.ui.win_config
     -- default view: "body" or "headers" or "headers_body" or "verbose" or fun(response: Response)
@@ -74,7 +112,7 @@ local M = {
     winbar = true,
     -- Specify the panes to be displayed by default
     -- Available panes are { "body", "headers", "headers_body", "script_output", "stats", "verbose", "report", "help" },
-    default_winbar_panes = { "body", "headers", "verbose", "script_output", "report" },
+    default_winbar_panes = { "body", "headers", "headers_body", "verbose", "script_output", "report", "help" },
     -- Winbar labels
     winbar_labels = {
       body = "Body",
@@ -125,15 +163,14 @@ local M = {
 
     -- enable/disable request summary in the output window
     show_request_summary = true,
+    -- disable notifications of script output
+    disable_script_print_output = false,
 
     -- do not show responses over maximum size, in bytes
     max_response_size = 32768,
 
     -- used by `Copy as Curl` command to determine whether to inline request body
     max_request_size = 2048,
-
-    -- Display image response bodies inline via Kitty graphics / iTerm2 protocols
-    show_images = true,
 
     report = {
       -- possible values: true | false | "on_error"
@@ -153,7 +190,7 @@ local M = {
       "@MY_TOKEN_NAME=my_token_value",
       "",
       "# @name scratchpad",
-      "POST https://echo.kulala.app/post HTTP/1.1",
+      "POST https://httpbin.org/post HTTP/1.1",
       "accept: application/json",
       "content-type: application/json",
       "",
@@ -162,13 +199,10 @@ local M = {
       "}",
     },
 
-    -- Response history search (`require("kulala").search_responses()`).
-    -- `fuzzy` is the default when the query does not start with `fuzzy:1` or `fuzzy:0`.
-    -- `default_query` is prefilled, with the cursor after it, for example "request.body: ".
-    response_search = {
-      fuzzy = false,
-      default_query = "",
-    },
+    disable_news_popup = false,
+
+    -- enable/disable lua syntax highlighting
+    lua_syntax_hl = true,
 
     -- Settings for pickers used for Environment, Authentication and Requests Managers
     pickers = {
@@ -188,30 +222,33 @@ local M = {
         end,
       },
     },
+
+    grinch_mode = false, -- disable Xmas greetings
   },
 
   lsp = {
-    ---enable/disable built-in LSP server
-    ---@type boolean
+    -- enable/disable built-in LSP server
     enable = true,
 
-    ---filetypes to attach Kulala LSP to
-    ---@type string[]
-    filetypes = {
-      "http",
-      "rest",
-      "javascript",
-    },
-
-    ---Only scripts ending in *.http.js will be treated as HTTP scripts and
-    ---have LSP capabilities, unless `enforce_external_script_naming_convention` is set to false.
-    ---This allows users to have non-HTTP scripts with the same filetypes without LSP interference.
-    ---@type boolean
-    enforce_external_script_naming_convention = true,
+    -- filetypes to attach Kulala LSP to
+    filetypes = { "http", "rest", "json", "yaml", "bruno" },
 
     --enable/disable/customize  LSP keymaps
     ---@type boolean|table
     keymaps = false, -- disabled by default, as Kulala relies on default Neovim LSP keymaps
+
+    -- enable/disable/customize HTTP formatter
+    formatter = {
+      split_params = 4, -- split query/form parameters onto multiple lines if number of params exceeds this value
+      sort = { -- enable/disable alphabetical sorting in request body
+        metadata = true,
+        variables = true,
+        commands = false,
+        json = true,
+      },
+      quote_json_variables = true, -- add quotes around {{variable}} in JSON bodies
+      indent = 2, -- base indentation for scripts
+    },
 
     on_attach = nil, -- function called when Kulala LSP attaches to the buffer
   },
@@ -221,8 +258,7 @@ local M = {
   -- enable/disable bug reports on all errors
   generate_bug_report = false,
 
-  -- set to true to enable default keymaps
-  -- (see docs or lua/kulala/config/keymaps.lua)
+  -- set to true to enable default keymaps (check docs or {plugins_path}/kulala.nvim/lua/kulala/config/keymaps.lua for details)
   -- or override default keymaps as shown in the example below.
   ---@type boolean|table
   global_keymaps = false,
@@ -252,8 +288,7 @@ local M = {
   -- Prefix for global keymaps
   global_keymaps_prefix = "<leader>R",
 
-  -- Kulala UI keymaps; override with custom keymaps as required
-  -- (see docs or lua/kulala/config/keymaps.lua)
+  -- Kulala UI keymaps, override with custom keymaps as required (check docs or {plugins_path}/kulala.nvim/lua/kulala/config/keymaps.lua for details)
   ---@type boolean|table
   kulala_keymaps = true,
   --[[
@@ -263,48 +298,6 @@ local M = {
   ]]
 
   kulala_keymaps_prefix = "",
-
-  -- OpenAPI explorer panel keymaps; override with custom keymaps as required
-  -- (see docs or lua/kulala/config/keymaps.lua)
-  ---@type boolean|table
-  openapi_panel_keymaps = true,
-  --[[
-    {
-      ["Run"] = { "<CR>", function() require("kulala.ui.openapi_panel").run() end, },
-    }
-  ]]
-
-  -- Forward script console output (`console.*`, `client.log`) to vim.notify.
-  -- Set to false to disable. Use a table to customize title or handler.
-  ---@type boolean|KulalaScriptConsoleNotifyConfig
-  script_console_notify = true,
-  --[[
-    {
-      enabled = true,
-      title = "kulala",
-      notify = function(message, level, opts, entry)
-        vim.notify(message, level, opts)
-      end,
-    }
-  ]]
-
-  openapi_panel = {
-    --- Split placement for the explorer buffer (same values as `split_direction`).
-    split = "right",
-    signs = { folded = ">", expanded = "v" },
-    highlights = {
-      section = "Title",
-      operation = "Function",
-      parameter = "Identifier",
-      response = "Number",
-      schema = "Type",
-      try_it_out = "String",
-      description = "Comment",
-      badge = "Comment",
-      sign = "Special",
-      value = "Constant",
-    },
-  },
 }
 
 return M

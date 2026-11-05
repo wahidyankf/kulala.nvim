@@ -70,16 +70,12 @@ local function get_http_client_env(name)
   vim.iter(envs):rev():each(function(file)
     local f = FS.read_json(file) or {}
 
-    local kulala = f["$kulala"]
-    if type(kulala) == "table" and type(kulala.env) == "table" then
+    if f["$shared"] then
       DB.update().http_client_env_shared =
-        vim.tbl_deep_extend("force", DB.find_unique("http_client_env_shared"), kulala.env)
+        vim.tbl_deep_extend("force", DB.find_unique("http_client_env_shared"), f["$shared"])
     end
 
-    f["$kulala"], f["$schema"] = nil, nil
-    for _, section in pairs(f) do
-      if type(section) == "table" then section["$kulala"] = nil end
-    end
+    f["$shared"], f["$schema"] = nil, nil
     DB.update().http_client_env = vim.tbl_deep_extend("force", DB.find_unique("http_client_env"), f)
   end)
 end
@@ -111,17 +107,18 @@ M.update_http_client_auth = function(config_id, data)
   FS.write_json(env_path, env, true)
 end
 
+local function get_scripts_variables(env)
+  local global_scripts_variables = FS.get_global_scripts_variables()
+  local request_scripts_variables = FS.get_request_scripts_variables()
+
+  if global_scripts_variables then env = vim.tbl_extend("force", env, global_scripts_variables) end
+  if request_scripts_variables then env = vim.tbl_extend("force", env, request_scripts_variables) end
+
+  return env
+end
+
 M.get_current_env = function()
-  local selected = vim.g.kulala_selected_env
-  if type(selected) == "string" and selected ~= "" then return selected end
-
-  local scoped = DB.find_unique("selected_env")
-  if type(scoped) == "string" and scoped ~= "" then return scoped end
-
-  local configured = Config.get().default_env
-  if type(configured) == "string" and configured ~= "" then return configured end
-
-  return "default"
+  return vim.g.kulala_selected_env or Config.get().default_env
 end
 
 M.get_env = function()
@@ -151,6 +148,8 @@ M.get_env = function()
   for key, value in pairs(db_env) do
     env[key] = value
   end
+
+  env = get_scripts_variables(env)
 
   return env
 end

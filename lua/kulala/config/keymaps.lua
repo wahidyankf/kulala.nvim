@@ -119,13 +119,6 @@ M.default_global_keymaps = {
     end,
     ft = { "http", "rest" },
   },
-  ["Search responses"] = {
-    "H",
-    function()
-      require("kulala").search_responses()
-    end,
-    ft = { "http", "rest" },
-  },
   ["Toggle headers/body"] = {
     "t",
     function()
@@ -158,30 +151,10 @@ M.default_global_keymaps = {
 
 -- Keymaps for Kulala window only
 M.default_kulala_keymaps = {
-  ["Previous tab"] = {
-    "<c-h>",
-    function()
-      require("kulala.ui").show_previous_tab()
-    end,
-    mode = { "n" },
-  },
-  ["Next tab"] = {
-    "<c-l>",
-    function()
-      require("kulala.ui").show_next_tab()
-    end,
-    mode = { "n" },
-  },
   ["Show headers"] = {
     "H",
     function()
       require("kulala.ui").show_headers()
-    end,
-  },
-  ["Search responses"] = {
-    "s",
-    function()
-      require("kulala").search_responses()
     end,
   },
   ["Show body"] = {
@@ -246,7 +219,7 @@ M.default_kulala_keymaps = {
       require("kulala.ui").keymap_enter()
     end,
     mode = { "n", "v" },
-    desc = "Jump to request",
+    desc = "also: Update filter and Send WS message for WS connections",
     prefix = false,
   },
   ["Clear responses history"] = {
@@ -258,10 +231,9 @@ M.default_kulala_keymaps = {
   ["Send WS message"] = {
     "<S-CR>",
     function()
-      require("kulala.ui.ws_input").on_send_keymap()
+      require("kulala.cmd.websocket").send()
     end,
-    mode = { "n", "v", "i" },
-    desc = "Open WS message input (body view) / send from input overlay",
+    mode = { "n", "v" },
     prefix = false,
   },
   ["Interrupt requests"] = {
@@ -299,60 +271,6 @@ M.default_kulala_keymaps = {
       require("kulala.ui").close_kulala_buffer()
     end,
     prefix = false,
-  },
-}
-
-M.default_openapi_panel_keymaps = {
-  ["Toggle fold"] = {
-    "<Tab>",
-    function()
-      require("kulala.ui.openapi_panel").toggle_fold()
-    end,
-  },
-  ["Toggle fold (za)"] = {
-    "za",
-    function()
-      require("kulala.ui.openapi_panel").toggle_fold()
-    end,
-    prefix = false,
-  },
-  ["Run"] = {
-    "<CR>",
-    function()
-      require("kulala.ui.openapi_panel").run()
-    end,
-    prefix = false,
-  },
-  ["Edit try it out"] = {
-    "e",
-    function()
-      require("kulala.ui.openapi_panel").edit()
-    end,
-  },
-  ["Load from file"] = {
-    "f",
-    function()
-      require("kulala.ui.openapi_panel").load_from_file()
-    end,
-  },
-  ["Yank as HTTP"] = {
-    "Y",
-    function()
-      require("kulala.ui.openapi_panel").yank()
-    end,
-    prefix = false,
-  },
-  ["Refresh"] = {
-    "R",
-    function()
-      require("kulala.ui.openapi_panel").refresh()
-    end,
-  },
-  ["Close"] = {
-    "q",
-    function()
-      require("kulala.ui.openapi_panel").close()
-    end,
   },
 }
 
@@ -413,13 +331,7 @@ local function collect_global_keymaps()
 end
 
 local function set_keymap(map, buf)
-  vim.keymap.set(map.mode or "n", map[1], map[2], {
-    buffer = buf,
-    desc = map.desc,
-    silent = true,
-    nowait = true,
-    noremap = true,
-  })
+  vim.keymap.set(map.mode or "n", map[1], map[2], { buffer = buf, desc = map.desc, silent = true, nowait = true })
 end
 
 local function create_ft_autocommand(ft, maps)
@@ -479,34 +391,6 @@ end
 
 M.setup_kulala_keymaps = function(buf)
   local keymaps = M.get_kulala_keymaps() or {}
-
-  vim.iter(keymaps):each(function(name, map)
-    if map then
-      map.desc = map.desc or name
-      set_keymap(map, buf)
-    end
-  end)
-
-  return keymaps
-end
-
-M.get_openapi_panel_keymaps = function()
-  local config = require("kulala.config")
-  local config_keymaps = config.options.openapi_panel_keymaps
-
-  if config_keymaps == nil then return end
-  if config_keymaps == false then return end
-
-  local default_keymaps = vim.deepcopy(M.default_openapi_panel_keymaps)
-
-  config_keymaps = type(config_keymaps) == "table" and vim.tbl_extend("force", default_keymaps, config_keymaps)
-    or default_keymaps
-
-  return config_keymaps
-end
-
-M.setup_openapi_panel_keymaps = function(buf)
-  local keymaps = M.get_openapi_panel_keymaps() or {}
 
   vim.iter(keymaps):each(function(name, map)
     if map then

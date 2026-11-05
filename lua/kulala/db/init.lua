@@ -6,6 +6,7 @@ local Table = require("kulala.utils.table")
 local M = {}
 
 M.data = nil
+M.session = {}
 
 ---@class Response
 ---@field id string
@@ -13,7 +14,7 @@ M.data = nil
 ---
 ---@field url string -- request url
 ---@field method string -- request method
----@field request { url?: string, headers_tbl: table, body: string } -- request as sent
+---@field request { headers_tbl: table, body: string } -- request
 ---
 ---@field status boolean -- status of the request
 ---@field code number -- request command exit code
@@ -37,19 +38,9 @@ M.data = nil
 ---
 ---@field script_pre_output string
 ---@field script_post_output string
----@field script_console table[]|nil -- raw kulala-core `scriptConsole` (preferred for UI formatting)
----@field _kulala_core boolean|nil -- response produced via kulala-core executable
----@field _kulala_body_type string|nil -- kulala-core body discriminator: `"json"` | `"text"` | `"binary"` (from runner)
----@field _kulala_media_type string|nil -- kulala-core primary MIME type (e.g. `application/xml`, `image/png`)
----@field _kulala_binary table|nil -- binary body metadata `{ content, encoding, byteLength, mediaType?, path?, note? }`
----@field _kulala_image_path string|nil -- temp file path for image response body
----@field _kulala_redirect_chain table[]|nil -- kulala-core redirect hops
----@field _kulala_verbose_trace string|nil -- kulala-core curl `-v` stderr for the final hop
 ---
 ---@field assert_output table
 ---@field assert_status boolean
----
----@field history_id number|nil -- kulala-core request_history row id
 ---
 ---@field file string -- path of the file of the request
 ---@field buf number
@@ -60,7 +51,7 @@ M.data = nil
 ---@field responses Response[] -- history of responses
 ---@field current_response_pos number -- index of current response shown in UI
 ---@field previous_response_pos number -- index of previous response shown in UI
----@field replay DocumentRequest|nil -- previous request stored for replay
+---@field replay Request|nil -- previous request stored for replay
 M.global_data = {
   responses = {},
   current_response_pos = 0,
@@ -89,38 +80,39 @@ local function default_data()
   return {
     selected_env = nil, -- string - name of selected env
     http_client_env = nil, -- table of envs from http-client.env.json
-    http_client_env_shared = nil, -- `$kulala.env` variables
+    http_client_env_shared = nil, -- table of base env values which should be applied to all requests
     env = {}, -- table of envs from document sources
     scope_nr = nil, -- number - buffer number of the current scope
   }
 end
 
-local function is_global_env_scope()
-  return CONFIG.get().environment_scope == "g"
-end
-
 local function get_current_scope_nr()
-  if is_global_env_scope() then return 0 end
-  return M.get_current_buffer()
+  if CONFIG.get().environment_scope == "b" then
+    return M.get_current_buffer()
+  elseif CONFIG.get().environment_scope == "g" then
+    return 0
+  end
 end
 
 local function load_data()
-  if is_global_env_scope() then
-    if not M.data then M.data = default_data() end
-  else
+  if CONFIG.get().environment_scope == "b" then
     local buf = M.get_current_buffer()
     local kulala_data = buf and vim.b[buf].kulala_data
+
     M.data = kulala_data and kulala_data or default_data()
+  elseif CONFIG.get().environment_scope == "g" then
+    -- keep in lua only
+    if not M.data then M.data = default_data() end
   end
   M.data.scope_nr = get_current_scope_nr()
 end
 
 local function save_data()
-  if not M.data then return end
-  if not is_global_env_scope() then
+  if CONFIG.get().environment_scope == "b" then
     if vim.fn.bufexists(M.data.scope_nr) > 0 then vim.b[M.data.scope_nr].kulala_data = M.data end
+  elseif CONFIG.get().environment_scope == "g" then
+    -- keep in lua only
   end
-  -- global scope (`"g"`): data stays in module state only, nothing to persist here
 end
 
 M.global_find_many = function()
