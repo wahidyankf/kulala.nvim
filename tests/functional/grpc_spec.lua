@@ -24,8 +24,8 @@ describe("grpc", function()
       }
 
       system = h.System.stub({ "grpcurl" }, {
-        on_call = function(system)
-          curl.request(system)
+        on_call = function(sys)
+          curl.request(sys)
         end,
       })
 
@@ -49,7 +49,7 @@ describe("grpc", function()
     it("builds grpc command", function()
       h.create_buf(
         ([[
-          # @grpc-import-path ../protos 
+          # @grpc-import-path ../protos
           # @grpc-proto helloworld.proto
           GRPC localhost:50051 helloworld.Greeter/SayHello
 
@@ -92,8 +92,8 @@ describe("grpc", function()
     it("supports repeated flags in metadata", function()
       h.create_buf(
         ([[
-          # @grpc-import-path tests/functional/a/protos 
-          # @grpc-import-path tests/functional/b/protos 
+          # @grpc-import-path tests/functional/a/protos
+          # @grpc-import-path tests/functional/b/protos
           # @grpc-proto my.proto
 
           GRPC localhost:50051 helloworld.Greeter/SayHello
@@ -113,11 +113,15 @@ describe("grpc", function()
     end)
 
     it("supports repeated flags in request", function()
+      local grpc_line = table.concat {
+        [[          GRPC -import-path tests/functional/a/protos -import-path tests/functional/b/protos ]],
+        [[localhost:50051 helloworld.Greeter/SayHello]],
+      }
       h.create_buf(
         ([[
           # @grpc-proto my.proto
 
-          GRPC -import-path tests/functional/a/protos -import-path tests/functional/b/protos localhost:50051 helloworld.Greeter/SayHello
+]] .. grpc_line .. "\n" .. [[
       ]]):to_table(true),
         "test.http"
       )
@@ -142,7 +146,7 @@ describe("grpc", function()
 
           # @grpc-protoset my-protos.bin
           # @grpc-import-path ../protos-global-local
-          # @grpc-import-path ../protos-global 
+          # @grpc-import-path ../protos-global
 
           GRPC {{flags}} {{server}} {{service}}/SayHello
 
@@ -168,7 +172,7 @@ describe("grpc", function()
       h.create_buf(
         ([[
           ### Shared
-          # @grpc-import-path ../protos 
+          # @grpc-import-path ../protos
           # @grpc-proto helloworld.proto
 
           GRPC localhost:50051 helloworld.Greeter/SayHello
@@ -199,7 +203,7 @@ describe("grpc", function()
     it("runs grpc request and sets content type: json", function()
       h.create_buf(
         ([[
-          # @grpc-import-path ../protos 
+          # @grpc-import-path ../protos
           # @grpc-proto helloworld.proto
           GRPC localhost:50051 describe helloworld.Greeter.SayHello
       ]]):to_table(true),

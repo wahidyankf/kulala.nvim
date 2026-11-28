@@ -6,7 +6,7 @@ local ws = require("kulala.cmd.websocket")
 
 describe("websockets", function()
   local system, wait_for_requests
-  local ui_buf, ui_buf_tick, result, expected
+  local ui_buf, ui_buf_tick, result
 
   before_each(function()
     h.delete_all_bufs()
@@ -16,8 +16,8 @@ describe("websockets", function()
     end)
 
     system = h.System.stub({ "websocat" }, {
-      on_call = function(system)
-        system.async = true
+      on_call = function(sys)
+        sys.async = true
       end,
       write = function(_, data)
         system.add_log { "write", data }

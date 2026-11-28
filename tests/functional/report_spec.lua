@@ -30,8 +30,8 @@ describe("requests report", function()
     }
 
     system = h.System.stub({ "curl" }, {
-      on_call = function(system)
-        curl.request(system)
+      on_call = function(sys)
+        curl.request(sys)
       end,
     })
 

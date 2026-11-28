@@ -121,7 +121,7 @@ local function split_content_by_blocks(lines, line_offset)
       end
 
       block.end_lnum = math.max(1, line_offset + lnum - 1)
-      _ = #block.lines > 0 and table.insert(blocks, block)
+      if #block.lines > 0 then table.insert(blocks, block) end
 
       block = vim.deepcopy(new_block)
       block.start_lnum = line_offset + lnum + 1
@@ -363,7 +363,7 @@ local function parse_import_command(request, imported_requests, line, lnum)
     request.shared.variables = vim.tbl_extend("keep", request.shared.variables, imported_vars)
 
     vim.iter(_requests):each(function(r)
-      _ = is_runnable(r) and table.insert(imported_requests, r)
+      if is_runnable(r) then table.insert(imported_requests, r) end
     end)
   end
 end
@@ -378,11 +378,11 @@ local function parse_run_command(requests, imported_requests, request, line, lnu
   if path:match("^#") then
     _requests = vim.list_extend(vim.deepcopy(requests), imported_requests)
 
-    local _request = vim.iter(_requests):find(function(_request)
-      return _request.name == path:sub(2)
+    local item = vim.iter(_requests):find(function(item)
+      return item.name == path:sub(2)
     end)
 
-    _requests = { _request }
+    _requests = { item }
   elseif path:match("%.http$") then
     _requests = import_requests(path, request, lnum) or {}
 
@@ -392,16 +392,16 @@ local function parse_run_command(requests, imported_requests, request, line, lnu
     end
   end
 
-  vim.iter(_requests):each(function(_request)
-    if not is_runnable(_request) then return end
+  vim.iter(_requests):each(function(item)
+    if not is_runnable(item) then return end
 
-    _request.show_icon_line_number = lnum
+    item.show_icon_line_number = lnum
 
     vim.iter(vim.split(variables_to_replace or "", ",%s*")):each(function(variable)
-      parse_variables(_request, variable)
+      parse_variables(item, variable)
     end)
 
-    table.insert(request.nested_requests, _request)
+    table.insert(request.nested_requests, item)
   end)
 end
 
@@ -432,7 +432,8 @@ function parse_document(lines, path)
 
   local content_lines, line_offset = get_visual_selection() -- first: try to get the visual selection
 
-  if not content_lines and FS.is_non_http_file() then -- second: try to get the content from the fenced block if the file is not an HTTP file
+  -- second: try to get the content from the fenced block if the file is not an HTTP file
+  if not content_lines and FS.is_non_http_file() then
     content_lines, line_offset = get_request_from_fenced_code_block()
 
     content_lines = content_lines or { vim.fn.getline(".") } -- third: try to get the current line
@@ -441,7 +442,8 @@ function parse_document(lines, path)
 
   content_lines = FS.is_non_http_file() and PARSER_UTILS.strip_invalid_chars(content_lines or {}) or content_lines
 
-  content_lines = lines or content_lines or vim.api.nvim_buf_get_lines(buf, 0, -1, false) -- finally: get the whole buffer if the three methods above failed
+  -- finally: get the whole buffer if the three methods above failed
+  content_lines = lines or content_lines or vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   line_offset = line_offset or 0
 
   if not content_lines then return end
@@ -559,7 +561,8 @@ function parse_document(lines, path)
     or vim.tbl_count(shared.metadata) > 0
     or vim.tbl_count(shared.headers) > 0
 
-  if #requests == 0 and has_shared_data then table.insert(requests, shared) end -- so shared data is available when importing variables only blocks
+  -- so shared data is available when importing variables only blocks
+  if #requests == 0 and has_shared_data then table.insert(requests, shared) end
 
   return requests, imported_requests
 end
@@ -650,9 +653,8 @@ local function get_run_requests(request, line)
 
   return vim
     .iter(request.nested_requests)
-    :filter(function(_request)
-      return (request_name and _request.name == request_name)
-        or (file and vim.fn.fnamemodify(_request.file, ":t") == file)
+    :filter(function(item)
+      return (request_name and item.name == request_name) or (file and vim.fn.fnamemodify(item.file, ":t") == file)
     end)
     :totable()
 end
@@ -675,8 +677,8 @@ M.get_request_at = function(requests, linenr)
     local shared = request.shared
     if not request.name:match("^Shared") and is_runnable(shared) then table.insert(requests, 1, shared) end
 
-    request = vim.iter(requests):find(function(_request)
-      return linenr >= _request.start_line and linenr <= _request.end_line
+    request = vim.iter(requests):find(function(item)
+      return linenr >= item.start_line and linenr <= item.end_line
     end)
 
     if not request then return {} end
@@ -685,12 +687,13 @@ M.get_request_at = function(requests, linenr)
     if line:match("^run") then
       local nested = get_run_requests(request, line)
 
-      -- the case when block has no url, but only run commands and nested requests have been already expanded in parse_document()
+      -- the case when block has no url, but only run commands and nested requests have been already
+      -- expanded in parse_document()
       if #nested == 0 and #request.nested_requests == 0 then
         nested = vim
           .iter(requests)
-          :filter(function(_request)
-            return _request.start_line == request.start_line
+          :filter(function(item)
+            return item.start_line == request.start_line
           end)
           :totable()
       end

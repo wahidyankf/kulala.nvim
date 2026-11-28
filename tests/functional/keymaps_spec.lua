@@ -10,7 +10,7 @@ local kulala_name = GLOBALS.UI_ID
 local h = require("test_helper")
 
 describe("keymaps", function()
-  local lines, expected, http_buf, ui_buf
+  local expected, http_buf, ui_buf
 
   local global_keymaps = KEYMAPS.default_global_keymaps
   local kulala_keymaps = KEYMAPS.default_kulala_keymaps
@@ -44,7 +44,7 @@ describe("keymaps", function()
     end)
 
     it("sets default keymaps", function()
-      http_buf = h.create_buf(lines, "test.txt")
+      http_buf = h.create_buf(nil, "test.txt")
 
       expected = global_keymaps["Open kulala"][1]
       assert.is_true(vim.tbl_contains(keymaps_n, expected))
@@ -77,9 +77,9 @@ describe("keymaps", function()
     it("disables default keymaps", function()
       CONFIG.setup { global_keymaps = false }
 
-      local keymaps_n = vim.tbl_keys(h.get_maps())
+      local current_keymaps = vim.tbl_keys(h.get_maps())
       expected = global_keymaps["Open kulala"][1]
-      assert.is_false(vim.tbl_contains(keymaps_n, expected))
+      assert.is_false(vim.tbl_contains(current_keymaps, expected))
     end)
   end)
 

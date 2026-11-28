@@ -190,7 +190,7 @@ local function inject_payload(errors, request)
   local body = FS.read_file(request.body_temp_file) or ""
   body = #body > 1000 and request.body or body
 
-  _ = #vim.trim(body) > 0 and table.insert(lines, lnum + 1, "> Payload:\n\n" .. body .. "\n")
+  if #vim.trim(body) > 0 then table.insert(lines, lnum + 1, "> Payload:\n\n" .. body .. "\n") end
 
   return table.concat(lines, "\n")
 end
@@ -213,7 +213,8 @@ local function save_response(request_status, parsed_request)
 
   local responses = DB.global_update().responses
   if #responses > 0 and responses[#responses].id == id and responses[#responses].code == -1 then
-    table.remove(responses) -- remove the last response if it's the same request and status was unfinished (for chunked response)
+    -- remove the last response if it's the same request and status was unfinished (for chunked response)
+    table.remove(responses)
   end
 
   ---@type Response
@@ -297,7 +298,7 @@ local function process_errors(request, request_status, processing_errors)
   )
 
   Logger.error(message, 2)
-  _ = processing_errors and Logger.error(processing_errors, 2, { report = true })
+  if processing_errors then Logger.error(processing_errors, 2, { report = true }) end
 
   request_status.errors = processing_errors and request_status.errors .. "\n" .. processing_errors
     or request_status.errors
@@ -314,8 +315,10 @@ local function handle_response(request_status, parsed_request, callback)
     success = code and process_response(request_status, parsed_request, callback)
   end, debug.traceback)
 
-  _ = not (code and processing_status) and process_errors(parsed_request, request_status, processing_errors)
-  _ = (not success and config.halt_on_error) and M.queue:reset() or M.queue:run_next()
+  if not (code and processing_status) then process_errors(parsed_request, request_status, processing_errors) end
+
+  local halted = (not success and config.halt_on_error) and M.queue:reset()
+  if not halted then M.queue:run_next() end
 
   callback(success, request_status.duration, parsed_request.show_icon_line_number)
 end

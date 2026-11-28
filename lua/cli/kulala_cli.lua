@@ -2,11 +2,9 @@
 
 --TODO: make windows compatible: paths and install scripts
 
---# selene: allow(unscoped_variables)
---# selene: allow(unused_variable)
---# selene: allow(undefined_variable)
-
 local kulala_path
+local request_timeout
+local Argparse, Cmd, Colors, Config, Db, Export, Fmt, Globals, Logger, Parser, Ui, UI_utils
 
 local args = {}
 local opts = {}
@@ -26,7 +24,7 @@ local setup = function()
   UI_utils = require("kulala.ui.utils")
   Logger = require("kulala.logger")
 
-  Request_timout = 10000
+  request_timeout = 10000
   vim.o.columns = 120
 
   Config = Config.setup(vim.tbl_deep_extend("force", opts, {
@@ -59,7 +57,7 @@ local function init()
   local plugins = vim.fn.stdpath("data")
   local treesitter_path = vim.fs.find("nvim-treesitter", { path = plugins, type = "directory", limit = 1 })[1]
 
-  _ = treesitter_path and vim.opt.rtp:prepend(treesitter_path)
+  if treesitter_path then vim.opt.rtp:prepend(treesitter_path) end
 end
 
 local function get_args()
@@ -143,7 +141,7 @@ local function print_response()
   pcall(vim.treesitter.start, ui_buf, filetype)
   vim.bo[ui_buf].syntax = "on"
 
-  _ = Config.ui.default_view == "verbose" and vim.cmd("so " .. kulala_path .. "/syntax/kulala_verbose_result.vim")
+  if Config.ui.default_view == "verbose" then vim.cmd("so " .. kulala_path .. "/syntax/kulala_verbose_result.vim") end
   vim.cmd("redraw")
 
   io.write("\n\n")
@@ -222,7 +220,7 @@ local function run_file(file)
     if is_last() then processing = false end
   end)
 
-  vim.wait(Request_timout * #requests, function()
+  vim.wait(request_timeout * #requests, function()
     io.write(".")
     return not processing
   end)
@@ -242,8 +240,8 @@ end
 local function run_command()
   if #args.input == 0 then return Logger.error("No input file specified") end
 
-  _ = args.command == "export" and Export.export_requests(args.input[1])
-  _ = args.command == "import" and Fmt.convert(args.from, args.input[1])
+  if args.command == "export" then Export.export_requests(args.input[1]) end
+  if args.command == "import" then Fmt.convert(args.from, args.input[1]) end
 
   return true
 end

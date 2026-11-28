@@ -40,8 +40,8 @@ describe("UI", function()
     }
 
     system = h.System.stub({ "curl" }, {
-      on_call = function(system)
-        curl.request(system)
+      on_call = function(sys)
+        curl.request(sys)
       end,
     })
 
@@ -167,7 +167,7 @@ describe("UI", function()
         ([[
           -- @foobar=bar
           ;; @ENV_PROJECT = project_name
-          
+
           ## POST https://httpbin.org/advanced_1 HTTP/1.1
           /* Content-Type: application/json
         ]]):to_table(true),
@@ -619,16 +619,21 @@ describe("UI", function()
     it("pastes curl command", function()
       vim.fn.setreg(
         "+",
-        ([[curl -X 'POST' -v -s --data '{ "foo": "bar" }' -H 'Content-Type:application/json' -b 'cookie_key=value' --http1.1 -A 'kulala.nvim/4.10.0' 'https://httpbin.org/post']]):to_string(
-          true
-        )
+        (
+          [[curl -X 'POST' -v -s --data '{ "foo": "bar" }' -H 'Content-Type:application/json' -b 'cookie_key=value' ]]
+          .. [[--http1.1 -A 'kulala.nvim/4.10.0' 'https://httpbin.org/post']]
+        ):to_string(true)
       )
       h.set_buf_lines(http_buf, {})
 
       kulala.from_curl()
 
-      expected = ([[
-          # curl -X 'POST' -v -s --data '{ "foo": "bar" }' -H 'Content-Type:application/json' -b 'cookie_key=value' --http1.1 -A 'kulala.nvim/4.10.0' 'https://httpbin.org/post'
+      local curl_line = table.concat {
+        [[          # curl -X 'POST' -v -s --data '{ "foo": "bar" }' -H 'Content-Type:application/json' ]],
+        [[-b 'cookie_key=value' --http1.1 -A 'kulala.nvim/4.10.0' 'https://httpbin.org/post']],
+      }
+
+      expected = (curl_line .. "\n" .. [[
           POST https://httpbin.org/post HTTP/1.1
           content-type: application/json
           user-agent: kulala.nvim/4.10.0
@@ -657,9 +662,18 @@ describe("UI", function()
 
       kulala.copy()
 
-      expected = vim.fn.has("win32") == 1
-          and [[curl -X "POST" -v -s -H "Content-Type:application/json" --data-binary "{""foo"": ""bar""}" --cookie "cookie_key=value" -A "kulala.nvim/%s" "http://localhost:3001/request_1"]]
-        or [[curl -X 'POST' -v -s -H 'Content-Type:application/json' --data-binary '{"foo": "bar"}' --cookie 'cookie_key=value' -A 'kulala.nvim/%s' 'http://localhost:3001/request_1']]
+      local win_curl = table.concat {
+        [[curl -X "POST" -v -s -H "Content-Type:application/json" ]],
+        [[--data-binary "{""foo"": ""bar""}" --cookie "cookie_key=value" ]],
+        [[-A "kulala.nvim/%s" "http://localhost:3001/request_1"]],
+      }
+
+      local posix_curl = table.concat {
+        [[curl -X 'POST' -v -s -H 'Content-Type:application/json' --data-binary '{"foo": "bar"}' ]],
+        [[--cookie 'cookie_key=value' -A 'kulala.nvim/%s' 'http://localhost:3001/request_1']],
+      }
+
+      expected = vim.fn.has("win32") == 1 and win_curl or posix_curl
 
       expected = (expected):format(GLOBALS.VERSION):gsub("\n", "")
       result = vim.fn.getreg("+"):gsub("\n", "")
@@ -693,8 +707,9 @@ describe("UI", function()
       wait_for_requests(1)
 
       result = vim.api.nvim_get_option_value("winbar", { win = vim.fn.bufwinid(ui_buf) })
-      expected =
-        "%#KulalaTabSel# %1@v:lua.require'kulala.ui.winbar'.select_winbar_tab@Body (B) %*%X %#KulalaTab# %2@v:lua.require'kulala.ui.winbar'.select_winbar_tab@Report (R) %*%X %#KulalaTab# %3@v:lua.require'kulala.ui.winbar'.select_winbar_tab@Help (?) %*%X <- [ ] ->"
+      expected = "%#KulalaTabSel# %1@v:lua.require'kulala.ui.winbar'.select_winbar_tab@Body (B) %*%X %#KulalaTab# "
+        .. "%2@v:lua.require'kulala.ui.winbar'.select_winbar_tab@Report (R) %*%X %#KulalaTab# "
+        .. "%3@v:lua.require'kulala.ui.winbar'.select_winbar_tab@Help (?) %*%X <- [ ] ->"
       assert.same(expected, result)
     end)
   end)

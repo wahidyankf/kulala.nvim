@@ -56,7 +56,7 @@ M.install_dependencies = function(wait)
   Logger.info("Javascript dependencies not found or are out of date.")
   local progress = Float.create_progress_float("Installing JS dependencies...")
 
-  _ = not wait and cmd.queue:pause()
+  if not wait then cmd.queue:pause() end
 
   local co, cmd_install, cmd_build
   co = coroutine.create(function()
@@ -88,20 +88,21 @@ M.install_dependencies = function(wait)
     progress.hide()
     Logger.info("Javascript dependencies installed")
 
-    _ = not wait and cmd.queue:resume()
+    if not wait then cmd.queue:resume() end
   end)
 
   Async.co_resume(co)
 
-  _ = wait and cmd_install and cmd_install:wait()
+  if wait and cmd_install then cmd_install:wait() end
   if not cmd_build then return false end
 
-  _ = wait and cmd_build:wait()
+  if wait then cmd_build:wait() end
 
   return false
 end
 
----@param script_type "pre_request_client_only" | "pre_request" | "post_request_client_only" | "post_request"
+---Type of the script.
+---@param script_type "pre_request_client_only"|"pre_request"|"post_request_client_only"|"post_request"
 ---@param is_external_file boolean -- is external file
 ---@param script_data string[]|string -- either list of inline scripts or path to script file
 ---@return string|nil, string|nil
@@ -143,7 +144,8 @@ end
 ---@field path string -- path to script
 ---@field cwd string -- current working directory
 
----@param script_type "pre_request_client_only" | "pre_request" | "post_request_client_only" | "post_request" -- type of script
+---Type of the script.
+---@param script_type "pre_request_client_only"|"pre_request"|"post_request_client_only"|"post_request"
 ---@param scripts_data ScriptData -- data for scripts
 ---@return JsScripts<table> -- paths to scripts
 local generate_all = function(script_type, scripts_data)

@@ -18,7 +18,7 @@ M.run = function(type, request, response)
   local lua = { inline = {}, files = {}, priority = scripts.priority }
   local js = { inline = {}, files = {}, priority = scripts.priority }
 
-  local status = false
+  local status
 
   if is_empty(scripts) then return false end
 

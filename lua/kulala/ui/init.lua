@@ -165,7 +165,7 @@ local function open_kulala_window(buf)
     if not status then Logger.error("Failed to set window option `" .. key .. "`: " .. (error or "")) end
   end)
 
-  _ = config.display_mode == "float" and vim.api.nvim_set_current_win(win)
+  if config.display_mode == "float" then vim.api.nvim_set_current_win(win) end
 
   return win
 end
@@ -196,7 +196,7 @@ local function show(contents, filetype, mode)
   local buf = open_kulala_buffer(filetype)
 
   set_buffer_contents(buf, contents, filetype)
-  _ = mode ~= "report" and REPORT.set_response_summary(buf)
+  if mode ~= "report" then REPORT.set_response_summary(buf) end
 
   local win = open_kulala_window(buf)
   local lnum = mode == "report" and vim.api.nvim_buf_line_count(buf) or 4
@@ -271,7 +271,7 @@ local function jump_to_response()
     vim.api.nvim_win_set_cursor(win, { get_current_response().line, 0 })
 
     win = get_kulala_window()
-    _ = vim.api.nvim_win_get_config(win).relative == "editor" and vim.api.nvim_win_close(win, true)
+    if vim.api.nvim_win_get_config(win).relative == "editor" then vim.api.nvim_win_close(win, true) end
   end
 end
 
@@ -283,7 +283,7 @@ end
 M.show_body = function()
   local body, filetype = format_body()
   show(body, filetype, "body")
-  _ = get_current_response().filter and M.toggle_filter()
+  if get_current_response().filter then M.toggle_filter() end
 end
 
 M.show_headers_body = function()
@@ -435,7 +435,7 @@ M.show_news = function()
   REPORT.hide_response_summary()
 
   local footer = vim.fn.bufnr("kulala://news_footer")
-  _ = footer > -1 and vim.api.nvim_buf_delete(footer, { force = true })
+  if footer > -1 then vim.api.nvim_buf_delete(footer, { force = true }) end
 
   DB.settings:write { news_ver = GLOBALS.VERSION }
 end
@@ -451,7 +451,7 @@ M.open_default_view = function()
   local open_view = type(default_view) == "function" and default_view or M["show_" .. default_view]
 
   local status, errors = xpcall(function()
-    _ = open_view and open_view(get_current_response())
+    if open_view then open_view(get_current_response()) end
   end, debug.traceback)
 
   if not status then Logger.error("Errors displaying response: " .. (errors or ""), 1, { report = true }) end

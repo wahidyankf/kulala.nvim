@@ -7,8 +7,6 @@ local Parser = require("kulala.parser.document")
 local Parser_utils = require("kulala.parser.utils")
 local Var_parser = require("kulala.parser.string_variables_parser")
 
-local lsp = vim.lsp
-
 local M = {}
 
 local Postman = {
@@ -236,8 +234,8 @@ local function parse_formdata(body, boundary)
     body = body:sub(4 + #boundary + #part)
   end
 
-  for _, part in ipairs(parts) do
-    local headers, content = part:match("(.-)\r\n\r\n(.*)")
+  for _, section in ipairs(parts) do
+    local headers, content = section:match("(.-)\r\n\r\n(.*)")
 
     if headers and content then
       local name = headers:match('name="([^"]+)"')
@@ -390,7 +388,7 @@ local function get_env(path)
   Db.set_current_buffer(temp_buf or current_buf)
   local env = Env.get_env() or {}
 
-  _ = temp_buf and vim.api.nvim_buf_delete(temp_buf, { force = true })
+  if temp_buf then vim.api.nvim_buf_delete(temp_buf, { force = true }) end
   return env
 end
 
@@ -406,19 +404,19 @@ local function to_postman(path, export_type)
 
   local env = get_env(files[1])
 
-  vim.iter(files):each(function(path)
-    local lines = vim.split(Fs.read_file(path) or "", "\n")
+  vim.iter(files):each(function(file_path)
+    local lines = vim.split(Fs.read_file(file_path) or "", "\n")
 
     local requests = Parser.get_document(lines)
     local variables = {}
 
     if #requests == 0 then return end
 
-    local filename = vim.fn.fnamemodify(path, ":t:r")
+    local filename = vim.fn.fnamemodify(file_path, ":t:r")
 
     local item_group = new(Postman.item_group, {
       name = filename,
-      description = "Kulala Export: " .. path,
+      description = "Kulala Export: " .. file_path,
     })
 
     vim.iter(requests):each(function(request)

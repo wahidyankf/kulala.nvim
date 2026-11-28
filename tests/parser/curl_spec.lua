@@ -165,10 +165,10 @@ describe("curl parse", function()
 
   it("parses all flags - short", function()
     args = [[
-    curl -X POST 'http://localhost:3001/api/protected-resource' 
-    -H 'Accept: */*' 
-    -H 'Accept-Language: en-GB,en;q=0.9' 
-    -b 'connect.sid=s%3AInsWZZ8JKnTDILqV1B5V; sessionId=dac4c39ed8320ed66eff280ffaed5b0b' 
+    curl -X POST 'http://localhost:3001/api/protected-resource'
+    -H 'Accept: */*'
+    -H 'Accept-Language: en-GB,en;q=0.9'
+    -b 'connect.sid=s%3AInsWZZ8JKnTDILqV1B5V; sessionId=dac4c39ed8320ed66eff280ffaed5b0b'
     -H 'sec-ch-ua-platform: "macOS"'
     -A 'Mozilla/5.0'
     -d '{"key": "value"}'
@@ -200,10 +200,10 @@ describe("curl parse", function()
 
   it("parses all flags - long", function()
     args = [[
-    curl --request POST 'http://localhost:3001/api/protected-resource' 
-    --header 'Accept: */*' 
-    --header 'Accept-Language: en-GB,en;q=0.9' 
-    --cookie 'connect.sid=s%3AInsWZZ8JKnTDILqV1B5V; sessionId=dac4c39ed8320ed66eff280ffaed5b0b' 
+    curl --request POST 'http://localhost:3001/api/protected-resource'
+    --header 'Accept: */*'
+    --header 'Accept-Language: en-GB,en;q=0.9'
+    --cookie 'connect.sid=s%3AInsWZZ8JKnTDILqV1B5V; sessionId=dac4c39ed8320ed66eff280ffaed5b0b'
     --header 'sec-ch-ua-platform: "macOS"'
     --user-agent 'Mozilla/5.0'
     --data '{"key": "value"}'

@@ -252,7 +252,8 @@ describe("format", function()
 
       assert.is_same(
         ([[
-          ### 
+          ###]] .. " " .. [[
+
 
           GET http://httpbin.org/post HTTP/1.1
 
