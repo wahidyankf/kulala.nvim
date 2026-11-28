@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# pull-request lint-yamllint: yamllint over every tracked YAML file, with the repository's .yamllint.yaml.
+# pull-request lint-yamllint: yamllint over every tracked YAML file, with the repository's .yamllint.yaml. --strict makes
+# warnings fail too.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -17,5 +18,5 @@ mapfile -d '' -t yaml < "$list"
   echo "lint-yaml: no tracked YAML files"
   exit 0
 }
-yamllint -- "${yaml[@]}"
+yamllint -s -- "${yaml[@]}"
 echo "lint-yaml: ${#yaml[@]} tracked YAML file(s) clean"

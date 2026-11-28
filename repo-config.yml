@@ -1,0 +1,49 @@
+# yamllint disable rule:line-length
+# yaml-language-server: $schema=https://raw.githubusercontent.com/wahidyankf/rhino/v0.19.0/schemas/repo-config/v2.schema.json
+# yamllint enable rule:line-length
+# kulala.nvim adopts RHINO as a pinned tool only (rhino.lock). It keeps its own
+# runner (scripts/run.sh), so this file declares policy values and no gate
+# registry.
+
+schema: rhino/repo-config/v2
+
+repository: {}
+
+scan:
+  exclude-directories:
+    - .git
+    - .tests
+    - node_modules
+    - worktrees
+    - local-tmp
+
+policies:
+  behaviour:
+    corpus:
+      - specs/behaviours
+    fixtures: []
+    levels:
+      unit:
+        - tests/unit/**/*_spec.lua
+      integration:
+        - tests/functional/**/*_spec.lua
+        - tests/integration/**/*_spec.lua
+      e2e: []
+  markdown:
+    mermaid:
+      authoring-rule: rendered
+      node-label-graphemes: 32
+      edge-label-graphemes: 24
+      fill-colors: ["#0173B2", "#DE8F05", "#029E73", "#CA9161"]
+      edge-colors: ["#0173B2", "#000000"]
+      text-colors: ["#000000", "#FFFFFF"]
+      require-default-class: true
+      exclude:
+        - "**/.git/**"
+        - "**/node_modules/**"
+        - "**/local-tmp/**"
+        - "**/worktrees/**"
+        - "docs/docs/**/*.md"
+        - "doc/**"
+        - "docs/node_modules/**"
+        - "tests/tools/node_modules/**"

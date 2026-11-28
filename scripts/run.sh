@@ -130,19 +130,17 @@ test_behaviour_coverage() {
   "$ROOT/rhino" behaviour coverage validate --root "$ROOT"
 }
 
-# test:quick: the fast local set. The lint entries run from the registry, so their commands are declared once.
+# test:quick: the fast local set, in the contract's order (C14). The lint entries run from the registry, so their commands
+# are declared once. The unit run is instrumented (C15); the floor reads its report alone. No typecheck is adopted.
 test_quick() {
   run_entry lint-luacheck
   run_entry lint-yamllint
-  if [[ -d tests/unit ]]; then
-    bash scripts/tests.sh paths tests/unit
-  else
-    echo "test:quick: tests/unit does not exist; no unit tests to run"
-  fi
+  bash scripts/unit.sh
+  bash scripts/coverage-floor.sh "$ROOT/.tests/coverage/luacov.report.out"
   test_behaviour_coverage
 }
 
-# test:integration: the functional and integration suites, whichever exist.
+# test:integration: the functional and integration suites, whichever exist. They run without coverage.
 test_integration() {
   local -a dirs=()
   local d

@@ -42,6 +42,13 @@ files["tests/**"] = {
   },
 }
 
+-- Hermetic unit specs (contract C21). io and os are out of scope in every unit spec, so each use is an undefined-global
+-- finding. math.random and the vim host API cannot be removed by luacheck; tests/unit/hermetic.lua stubs them at run
+-- time. The helper itself is not a spec, so it keeps io and os: it is the enforcement that replaces them.
+files["tests/unit/**/*_spec.lua"] = {
+  not_globals = { "io", "os" },
+}
+
 -- Script fixtures run inside the plugin's Lua script environment, which provides `request` and `client`.
 files["tests/functional/scripts/*.lua"] = {
   globals = {

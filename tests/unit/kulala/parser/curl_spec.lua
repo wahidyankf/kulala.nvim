@@ -1,4 +1,5 @@
 local CURL = require("kulala.parser.curl")
+require("test_helper.asserts") -- registers the has_properties assertion the flag tests use
 local args, parsed
 
 describe("curl parse", function()

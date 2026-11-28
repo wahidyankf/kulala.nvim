@@ -3,6 +3,11 @@
 -- Test entry point. It never downloads: every runtime it loads is a pinned copy that scripts/bootstrap.sh
 -- placed under .tests. A missing piece stops the run with a message naming the bootstrap.
 
+-- KULALA_COVERAGE=1 (scripts/unit.sh) measures line coverage with LuaCov. jit.off() must run before any plugin code
+-- loads, because compiled traces skip the line hook. LuaCov starts below, once the busted path is set.
+local coverage = vim.env.KULALA_COVERAGE == "1"
+if coverage then jit.off() end
+
 vim.env.LAZY_STDPATH = ".tests"
 -- lazy.setup would otherwise run lazy.update() and fetch every plugin, which moves the pinned commits.
 vim.env.LAZY_OFFLINE = "1"
@@ -85,6 +90,7 @@ end
 -- busted and its rocks come from the pinned hererocks tree.
 package.path = lua_env .. "/share/lua/5.1/?.lua;" .. lua_env .. "/share/lua/5.1/?/init.lua;" .. package.path
 package.cpath = lua_env .. "/lib/lua/5.1/?.so;" .. package.cpath
+if coverage then require("luacov") end -- starts the line hook; configuration is read from .luacov
 
 vim.opt.rtp:prepend(lazy_dir)
 vim.opt.rtp:append(root)
@@ -113,4 +119,7 @@ require("lazy.minit").setup {
   lockfile = tests .. "/lazy-lock.json",
 }
 
+-- Each spec file under tests/unit/ runs hermetically. busted loads this helper for every run; it scopes itself.
+table.insert(_G.arg, "--helper=tests/unit/hermetic.lua")
 require("lazy.minit").busted.run()
+if coverage then require("luacov.runner").shutdown() end -- busted exits on failure, and LuaCov saves then too
