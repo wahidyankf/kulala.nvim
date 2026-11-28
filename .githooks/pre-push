@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# A hook is a sequence: a failing gate must stop the git action. The runner holds the gate list (scripts/gates.tsv).
+set -e
+exec bash scripts/run.sh gate pre-push

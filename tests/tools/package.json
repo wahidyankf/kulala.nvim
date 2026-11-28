@@ -1,0 +1,9 @@
+{
+  "name": "kulala-test-tools",
+  "private": true,
+  "description": "Pinned Node test tools; scripts/bootstrap.sh installs them into .tests/tools.",
+  "devDependencies": {
+    "npm": "11.13.0",
+    "prettier": "3.10.1"
+  }
+}

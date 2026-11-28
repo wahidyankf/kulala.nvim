@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# The runner: the one entrypoint for gates and standard test targets (contract C1). Hooks and the pull-request
+# workflow call it; neither copies a command list. Usage:
+#   run.sh gate <surface> [--entry <id>] [-- args...]  run a surface's registry entries, in declaration order
+#   run.sh list                                        print the registry
+#   run.sh wiring | health | bootstrap                 the wiring check, hook health, the pinned-tool bootstrap
+#   run.sh test:quick | test:integration | test:behaviour:coverage
+# There is no test:e2e target: the repository has no end-to-end tests. Typecheck is not adopted: no type checker is
+# pinned, so no typecheck target exists and none stands in for one.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+export TMPDIR="${TMPDIR:-/var/tmp}"
+# Pinned tools (busted, stylua, luacheck, yamllint, vale, ...) come first on PATH, as scripts/tests.sh does.
+export PATH="$ROOT/.tests/tools/bin:$PATH"
+REGISTRY="$ROOT/scripts/gates.tsv"
+# shellcheck source=registry-lib.sh
+. "$ROOT/scripts/registry-lib.sh"
+
+die() {
+  printf 'run: %s\n' "$*" >&2
+  exit 2
+}
+
+usage() {
+  cat >&2 <<'USAGE'
+Usage:
+  scripts/run.sh gate <surface> [--entry <id>] [-- args...]
+  scripts/run.sh list
+  scripts/run.sh wiring | health | bootstrap
+  scripts/run.sh test:quick | test:integration | test:behaviour:coverage
+Surfaces: pre-commit commit-msg pre-push pull-request
+USAGE
+}
+
+# run_one ID COMMAND INPUT [args...]: runs one entry from the repository root with INPUT as its standard input.
+# A failing entry stops the runner with the entry's own status.
+run_one() {
+  local id=$1 cmd=$2 input=$3 rc=0
+  shift 3
+  printf '[gate] %s\n' "$id"
+  bash -c "$cmd" "$id" "$@" < "$input" || rc=$?
+  if ((rc != 0)); then
+    printf '[gate] %s failed (exit %d)\n' "$id" "$rc"
+    exit "$rc"
+  fi
+}
+
+# registry_rows: prints each entry row, skipping comments and blank lines.
+registry_rows() {
+  local line
+  while IFS= read -r line || [[ -n $line ]]; do
+    [[ -z $line || $line == '#'* ]] && continue
+    registry_split "$line" || die "malformed registry row (need surface, id, type, command): $line"
+    printf '%s\n' "$line"
+  done < "$REGISTRY"
+}
+
+# run_entry ID: runs one registry entry by its id, whatever surface declares it.
+run_entry() {
+  local row
+  while IFS= read -r row; do
+    registry_split "$row" || continue
+    if [[ $R_ID == "$1" ]]; then
+      run_one "$R_ID" "$R_CMD" /dev/null
+      return 0
+    fi
+  done < <(registry_rows)
+  die "no registry entry named '$1'"
+}
+
+# gate SURFACE [--entry ID] [-- args...]: runs the entries of one surface. Only pre-push reads standard input (Git's
+# ref lines), and each of its entries receives a copy of it.
+gate() {
+  [[ $# -ge 1 ]] || die "gate needs a surface: $REGISTRY_SURFACES"
+  local surface=$1 only="" row input=/dev/null i
+  shift
+  case " $REGISTRY_SURFACES " in
+  *" $surface "*) ;;
+  *) die "unknown surface '$surface'; surfaces: $REGISTRY_SURFACES" ;;
+  esac
+  while (($# > 0)); do
+    case "$1" in
+    --entry)
+      (($# >= 2)) || die "--entry needs an id"
+      only=$2
+      shift 2
+      ;;
+    --)
+      shift
+      break
+      ;;
+    *) die "unrecognized argument: $1" ;;
+    esac
+  done
+
+  local -a ids=() cmds=()
+  while IFS= read -r row; do
+    registry_split "$row" || true
+    [[ $R_SURFACE == "$surface" ]] || continue
+    [[ -z $only || $R_ID == "$only" ]] || continue
+    ids+=("$R_ID")
+    cmds+=("$R_CMD")
+  done < <(registry_rows)
+  ((${#ids[@]} > 0)) || die "no registry entry for surface '$surface'${only:+ with id '$only'}"
+
+  if [[ $surface == pre-push ]]; then
+    input="$(mktemp "$TMPDIR/run-pre-push.XXXXXX")"
+    trap 'rm -f "$input"' EXIT
+    cat > "$input"
+  fi
+  for i in "${!ids[@]}"; do
+    run_one "${ids[$i]}" "${cmds[$i]}" "$input" "$@"
+  done
+  printf '[gate] %s passed: %d entries\n' "$surface" "${#ids[@]}"
+}
+
+list() {
+  printf '%-13s %-20s %-13s %s\n' SURFACE ID TYPE COMMAND
+  local row
+  while IFS= read -r row; do
+    registry_split "$row" || true
+    printf '%-13s %-20s %-13s %s\n' "$R_SURFACE" "$R_ID" "$R_TYPE" "$R_CMD"
+  done < <(registry_rows)
+}
+
+# test:behaviour:coverage: the static behaviour-corpus check. It runs no test.
+test_behaviour_coverage() {
+  "$ROOT/rhino" behaviour coverage validate --root "$ROOT"
+}
+
+# test:quick: the fast local set. The lint entries run from the registry, so their commands are declared once.
+test_quick() {
+  run_entry lint-luacheck
+  run_entry lint-yamllint
+  if [[ -d tests/unit ]]; then
+    bash scripts/tests.sh paths tests/unit
+  else
+    echo "test:quick: tests/unit does not exist; no unit tests to run"
+  fi
+  test_behaviour_coverage
+}
+
+# test:integration: the functional and integration suites, whichever exist.
+test_integration() {
+  local -a dirs=()
+  local d
+  for d in tests/functional tests/integration; do
+    if [[ -d $d ]]; then dirs+=("$d"); fi
+  done
+  ((${#dirs[@]} > 0)) || die "test:integration: neither tests/functional nor tests/integration exists"
+  bash scripts/tests.sh paths "${dirs[@]}"
+}
+
+main() {
+  local cmd="${1:-}"
+  shift || true
+  case "$cmd" in
+  gate) gate "$@" ;;
+  list) list ;;
+  wiring) exec bash "$ROOT/scripts/check-wiring.sh" ;;
+  health) exec bash "$ROOT/scripts/health.sh" ;;
+  bootstrap) exec bash "$ROOT/scripts/bootstrap.sh" ;;
+  test:quick) test_quick ;;
+  test:integration) test_integration ;;
+  test:behaviour:coverage) test_behaviour_coverage ;;
+  *)
+    usage
+    exit 2
+    ;;
+  esac
+}
+
+main "$@"

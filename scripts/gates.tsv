@@ -1,0 +1,20 @@
+# The single gate registry (contract C1). scripts/run.sh dispatches it; scripts/check-wiring.sh checks it.
+# Columns: surface, entry-id, type, command, separated by one TAB each. A line starting with # is a comment.
+# Types: format, message-lint, leak-scan, check, test. Local surfaces hold their default types only (C6):
+#   pre-commit=format, commit-msg=message-lint, pre-push=leak-scan. Override with: #allowed <surface> <type>[,<type>]
+# Commands run from the repository root. The runner passes the arguments after "gate <surface> -- " as "$@".
+# Order is declaration order. The pull-request surface runs as one CI job per entry (run.sh gate pull-request --entry).
+pre-commit	format-staged	format	bash scripts/format-staged.sh
+commit-msg	commit-message	message-lint	bash scripts/check-commit-message.sh "$@"
+pre-push	leak-scan-range	leak-scan	bash scripts/leak-scan.sh pre-push
+pull-request	format-verify	check	bash scripts/format-verify.sh
+pull-request	lint-luacheck	check	luacheck lua tests
+pull-request	lint-yamllint	check	bash scripts/lint-yaml.sh
+pull-request	docs-vale	check	bash scripts/lint.sh check-docs
+pull-request	commit-messages	check	bash scripts/check-commit-range.sh
+pull-request	leak-scan	leak-scan	bash scripts/leak-scan.sh pull-request
+pull-request	wiring	check	bash scripts/check-wiring.sh
+pull-request	test-quick	test	bash scripts/run.sh test:quick
+pull-request	test-integration	test	bash scripts/run.sh test:integration
+pull-request	behaviour-coverage	check	bash scripts/run.sh test:behaviour:coverage
+pull-request	mermaid	check	./rhino md mermaid validate

@@ -129,7 +129,7 @@ Output.stub = function()
 end
 
 Output.run = function(f, ...)
-  _ = Output._spy and Output[f](...)
+  if Output._spy then Output[f](...) end
   for _, c in ipairs { ... } do
     _ = not c:match("^\n+$") and table.insert(Output.log, c)
   end
@@ -216,9 +216,9 @@ function Curl.request(job)
 
   local curl_flags = parse_curl_cmd(cmd)
 
-  _ = (mappings.headers and curl_flags.headers_path) and fs.write_file(curl_flags.headers_path, mappings.headers)
-  _ = (mappings.body and curl_flags.body_path) and fs.write_file(curl_flags.body_path, mappings.body)
-  _ = (mappings.cookies and curl_flags.body_path) and fs.write_file(globals.COOKIES_JAR_FILE, mappings.cookies)
+  if mappings.headers and curl_flags.headers_path then fs.write_file(curl_flags.headers_path, mappings.headers) end
+  if mappings.body and curl_flags.body_path then fs.write_file(curl_flags.body_path, mappings.body) end
+  if mappings.cookies and curl_flags.body_path then fs.write_file(globals.COOKIES_JAR_FILE, mappings.cookies) end
 
   vim.list_extend(Curl.paths, { curl_flags.headers_path, curl_flags.body_path })
 
@@ -268,11 +268,12 @@ function Jobstart.run(cmd, opts)
   local job_id = "job_id_" .. tostring(math.random(10000))
   Jobstart.jobs[job_id] = true
 
-  _ = Jobstart.opts.on_call and Jobstart.opts.on_call(Jobstart)
+  if Jobstart.opts.on_call then Jobstart.opts.on_call(Jobstart) end
 
-  _ = opts.on_stdout and opts.on_stdout(_, h.to_table(Jobstart.opts.on_stdout), _)
-  _ = opts.on_stderr and opts.on_stderr(_, h.to_table(Jobstart.opts.on_stderr))
-  _ = opts.on_exit and opts.on_exit(_, Jobstart.opts.on_exit)
+  -- The stub starts no job, so the callbacks get nil where Neovim passes the job id.
+  if opts.on_stdout then opts.on_stdout(nil, h.to_table(Jobstart.opts.on_stdout), nil) end
+  if opts.on_stderr then opts.on_stderr(nil, h.to_table(Jobstart.opts.on_stderr)) end
+  if opts.on_exit then opts.on_exit(nil, Jobstart.opts.on_exit) end
 
   Jobstart.jobs[job_id] = nil
 
@@ -317,7 +318,7 @@ function System.run(cmd, opts, on_exit)
   local job_id = "job_id_" .. tostring(math.random(10000))
   System.jobs[job_id] = true
 
-  _ = System.opts.on_call and System.opts.on_call(System)
+  if System.opts.on_call then System.opts.on_call(System) end
 
   System.completed = {
     code = System.code,
@@ -326,9 +327,9 @@ function System.run(cmd, opts, on_exit)
     stdout = System.stdout,
   }
 
-  _ = opts.stdout and opts.stdout(_, System.stdout)
-  _ = opts.stderr and opts.stderr(_, System.stderr)
-  _ = on_exit and not System.async and on_exit(System.completed)
+  if opts.stdout then opts.stdout(nil, System.stdout) end
+  if opts.stderr then opts.stderr(nil, System.stderr) end
+  if on_exit and not System.async then on_exit(System.completed) end
 
   System.jobs[job_id] = nil
   return System

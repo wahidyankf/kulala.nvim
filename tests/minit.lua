@@ -1,32 +1,116 @@
 #!/usr/bin/env -S nvim -l
 
+-- Test entry point. It never downloads: every runtime it loads is a pinned copy that scripts/bootstrap.sh
+-- placed under .tests. A missing piece stops the run with a message naming the bootstrap.
+
 vim.env.LAZY_STDPATH = ".tests"
+-- lazy.setup would otherwise run lazy.update() and fetch every plugin, which moves the pinned commits.
+vim.env.LAZY_OFFLINE = "1"
 
-local bootstrap = "./" .. vim.env.LAZY_STDPATH .. "/data/nvim/lazy/lazy.nvim/bootstrap.lua"
+local root = vim.uv.cwd()
+local tests = root .. "/.tests"
 
-if vim.fn.filereadable(bootstrap) == 1 then
-  load(io.open(bootstrap, "r"):read("*all"))()
-else
-  load(vim.fn.system("curl -s https://raw.githubusercontent.com/folke/lazy.nvim/main/bootstrap.lua"))()
+-- Keep every stdpath inside .tests before any kulala module reads its cache or state directory.
+for _, name in ipairs { "config", "data", "state", "cache" } do
+  vim.env["XDG_" .. name:upper() .. "_HOME"] = tests .. "/" .. name
 end
 
+local function exists(path)
+  return vim.uv.fs_stat(path) ~= nil
+end
+
+local function missing(what)
+  io.stderr:write("minit: missing " .. what .. "; run scripts/bootstrap.sh\n")
+  os.exit(1)
+end
+
+local function read_json(path)
+  local file = io.open(path, "r")
+  if not file then return nil end
+  local ok, value = pcall(vim.json.decode, file:read("*a"))
+  file:close()
+  return ok and value or nil
+end
+
+local function read_pins()
+  local file = io.open(root .. "/scripts/tool-pins.conf", "r")
+  if not file then missing("scripts/tool-pins.conf") end
+  local pins = {}
+  for line in file:lines() do
+    local key, value = line:match("^([A-Z][A-Z0-9_]*)=(.*)$")
+    if key then pins[key] = value end
+  end
+  file:close()
+  return pins
+end
+
+local pins = read_pins()
+local busted_version = pins.BUSTED_VERSION or missing("BUSTED_VERSION in scripts/tool-pins.conf")
+local lua_env = tests .. "/tools/lua"
+local lazy_dir = tests .. "/data/nvim/lazy/lazy.nvim"
+
+-- Every pinned piece is checked before anything is loaded from it.
+if not exists(lazy_dir .. "/lua/lazy/minit.lua") then missing("pinned lazy.nvim in .tests") end
+if not exists(tests .. "/data/nvim/lazy/nvim-treesitter/lua/nvim-treesitter") then
+  missing("pinned nvim-treesitter in .tests")
+end
+if not exists(lua_env .. "/lib/luarocks/rocks-5.1/busted/" .. busted_version) then
+  missing("pinned busted " .. busted_version .. " in .tests/tools/lua")
+end
+if not exists(tests .. "/data/nvim/site/parser/kulala_http.so") then missing("kulala_http parser in .tests") end
+
+-- The JS script engine is only used when its build matches the plugin; a mismatch means bootstrap has not run.
+local js_version = (read_json(root .. "/lua/kulala/parser/scripts/engines/javascript/lib/package.json") or {}).version
+local js_build = tests .. "/cache/nvim/kulala/scripts/build"
+local settings = read_json(tests .. "/state/nvim/kulala/settings.json") or {}
+if
+  not js_version
+  or settings.js_build_ver_local ~= js_version
+  or not exists(js_build .. "/dist/pre_request.js")
+  or not exists(js_build .. "/dist/post_request.js")
+then
+  missing("JS script engine build " .. tostring(js_version) .. " in .tests")
+end
+
+-- The formatter's kulala-fmt build must match the fmt submodule; bootstrap builds it.
+local fmt_version = (read_json(root .. "/fmt/package.json") or {}).version
+if
+  not fmt_version
+  or settings.fmt_build_ver_local ~= fmt_version
+  or not exists(tests .. "/cache/nvim/kulala/fmt/node_modules")
+then
+  missing("kulala-fmt build " .. tostring(fmt_version) .. " in .tests")
+end
+
+-- busted and its rocks come from the pinned hererocks tree.
+package.path = lua_env .. "/share/lua/5.1/?.lua;" .. lua_env .. "/share/lua/5.1/?/init.lua;" .. package.path
+package.cpath = lua_env .. "/lib/lua/5.1/?.so;" .. package.cpath
+
+vim.opt.rtp:prepend(lazy_dir)
+vim.opt.rtp:append(root)
 package.path = "./tests/?.lua;./tests/?/?.lua;" .. package.path
-vim.opt.rtp:append(vim.uv.cwd())
 
-_, _G.DevTools = pcall(require, "log")
+_G.DevTools = select(2, pcall(require, "log"))
 
--- Install JS scripts dependencies
+-- Returns at once: the build above is current, so nothing is installed.
 require("kulala.parser.scripts.engines.javascript").install_dependencies(true)
 
-require("lazy.minit").busted({
+require("lazy.minit").setup {
   headless = {
     process = false,
     log = false, -- show log messages
     task = false, -- show task start/end
     colors = true, -- use ansi colors
   },
+  -- The repository is not a lazy spec: a dir spec would read its lazy.lua and register upstream kulala.nvim,
+  -- which lazy then sets up mid-run (and would clone). The repository is on the runtime path above.
   spec = {
-    { dir = vim.uv.cwd() }, -- Current working directory for tests
     { "nvim-treesitter/nvim-treesitter" },
   },
-}, { install = { missing = true } })
+  install = { missing = false },
+  rocks = { enabled = false },
+  performance = { rtp = { paths = { root } } },
+  lockfile = tests .. "/lazy-lock.json",
+}
+
+require("lazy.minit").busted.run()

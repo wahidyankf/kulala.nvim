@@ -13,7 +13,7 @@ local function run_cli(args)
 end
 
 describe("cli", function()
-  local curl, system
+  local curl, system, exit_stub
   local output, exit_code
   local result
 
@@ -21,7 +21,7 @@ describe("cli", function()
     h.delete_all_bufs()
     Db.global_update().responses = {}
 
-    stub(os, "exit", function(code)
+    exit_stub = stub(os, "exit", function(code)
       exit_code = code
     end)
 
@@ -39,8 +39,8 @@ describe("cli", function()
     }
 
     system = h.System.stub({ "curl" }, {
-      on_call = function(system)
-        curl.request(system)
+      on_call = function(sys)
+        curl.request(sys)
       end,
     })
 
@@ -53,7 +53,7 @@ describe("cli", function()
     system.reset()
     output.reset()
 
-    os.exit:revert()
+    exit_stub:revert()
   end)
 
   it("runs all requests in file", function()
@@ -148,8 +148,7 @@ describe("cli", function()
     assert.has_string(output.log, "Status: FAIL")
   end)
 
-  -- pending, as fmt-dependencies install in minit.lua gives weird errors in lazy.nvim async runner
-  pending("it::imports HTTP files", function()
+  it("imports HTTP files", function()
     local file = h.expand_path("fixtures/export/export.json")
     run_cli { "import", "--from", "postman", file }
 

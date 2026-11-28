@@ -6,8 +6,7 @@ local Globals = require("kulala.globals")
 local h = {}
 
 local function extend_table(tbl)
-  local mt = {}
-  mt = {
+  local mt = {
     to_string = h.to_string,
   }
   mt.__index = mt
@@ -15,7 +14,7 @@ local function extend_table(tbl)
 end
 
 --Remove tabs and spaces as tabs
-string.clean = function(str) --luacheck: ignore
+string.clean = function(str)
   str = vim.trim(str:gsub("\t", "")):gsub("^%s+", ""):gsub("%s+$", "")
   return tostring(str)
 end
