@@ -12,7 +12,7 @@ POST https://httpbin.org/post HTTP/1.1
 Content-Type: application/json
 Accept: application/json
 
-< /home/giraffe/Downloads/test-include.json
+< ~/Downloads/test-include.json
 
 ```
 The content of the `test-include.json` file will

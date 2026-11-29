@@ -20,7 +20,7 @@ title="include-file.http"
     Content-Type: application/json
     Accept: application/json
     
-    < /home/giraffe/Downloads/test-include.json
+    < ~/Downloads/test-include.json
 <
 
 The content of the `test-include.json` file will be used as the request body.

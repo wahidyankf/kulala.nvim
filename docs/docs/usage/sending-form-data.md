@@ -30,7 +30,7 @@ Content-Type: multipart/form-data; boundary=----WebKitFormBoundary{{$timestamp}}
 Content-Disposition: form-data; name="logo"; filename="logo.png"
 Content-Type: image/jpeg
 
-< /home/giraffe/Pictures/logo.png
+< ~/Pictures/logo.png
 
 ------WebKitFormBoundary{{$timestamp}}
 Content-Disposition: form-data; name="x"
