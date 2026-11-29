@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Red and green fixtures for scripts/check-wiring.sh: a clean repository, then one case per rule (W01 to W09), the
+# Red and green fixtures for scripts/check-wiring.sh: a clean repository, then one case per rule (W01 to W10), the
 # planted pre-push test entry, malformed registry rows, and usage errors. Fixtures are built under TMPDIR (default
 # /var/tmp) and removed on exit.
 set -uo pipefail
@@ -92,7 +92,27 @@ trigger() {
   missing) printf '%s\n%s\n' 'name: release' "$jobs" ;;
   double-quoted) printf '%s\n%s\n%s\n' 'name: release' '"on": push' "$jobs" ;;
   single-quoted) printf '%s\n%s\n%s\n' 'name: release' "'on': push" "$jobs" ;;
+  inline) printf '%s\n' 'name: release' 'on: push' "$jobs" ;;
+  flow) printf '%s\n' 'name: release' 'on: [push, pull_request]' "$jobs" ;;
+  block) printf '%s\n' 'name: release' 'on:' '  push:' "    tags: ['v*']" "$jobs" ;;
+  commented-events) printf '%s\n' 'name: release' 'on:' '  # push:' "  #   tags: ['v*']" "$jobs" ;;
   *) echo "unknown trigger variant $1" >&2; exit 1 ;;
+  esac > "$FIX/.github/workflows/release.yml"
+}
+
+# doc VARIANT: writes .github/workflows/release.yml with one trigger, varying its YAML document markers (W10).
+doc() {
+  local jobs='jobs:
+  create-release:
+    steps:
+      - name: release
+        run: echo release'
+  case "$1" in
+  two-starts) printf '%s\n' '---' '# note' '---' 'name: release' 'on: push' "$jobs" ;;
+  one-start) printf '%s\n' '---' '# note' 'name: release' 'on: push' "$jobs" ;;
+  no-start) printf '%s\n' 'name: release' 'on: push' "$jobs" ;;
+  end-then-content) printf '%s\n' 'name: release' 'on: push' '...' "$jobs" ;;
+  *) echo "unknown doc variant $1" >&2; exit 1 ;;
   esac > "$FIX/.github/workflows/release.yml"
 }
 
@@ -146,6 +166,14 @@ fixture w09-commented; trigger commented; check "W09: a workflow whose on: block
 fixture w09-missing; trigger missing; check "W09: a workflow with no on: key" "$FIX" 1 "W09" ".github/workflows/release.yml"
 fixture w09-double-quoted; trigger double-quoted; check "W09: a quoted \"on\": key is an active trigger" "$FIX" 0 "clean"
 fixture w09-single-quoted; trigger single-quoted; check "W09: a quoted 'on': key is an active trigger" "$FIX" 0 "clean"
+fixture w09-inline; trigger inline; check "W09: an inline on: value is an active trigger" "$FIX" 0 "clean"
+fixture w09-flow; trigger flow; check "W09: a flow-style on: list is an active trigger" "$FIX" 0 "clean"
+fixture w09-block; trigger block; check "W09: a block on: with an indented event is an active trigger" "$FIX" 0 "clean"
+fixture w09-commented-events; trigger commented-events; check "W09: an on: block whose events are all commented out" "$FIX" 1 "W09" ".github/workflows/release.yml"
+fixture w10-two-starts; doc two-starts; check "W10: a workflow with a second document start marker" "$FIX" 1 ".github/workflows/release.yml:3 W10" "GitHub rejects a multi-document workflow"
+fixture w10-one-start; doc one-start; check "W10: one document start marker after comments is one document" "$FIX" 0 "clean"
+fixture w10-no-start; doc no-start; check "W10: no document start marker is one document" "$FIX" 0 "clean"
+fixture w10-end-then-content; doc end-then-content; check "W10: content after a document end marker" "$FIX" 1 ".github/workflows/release.yml:4 W10" "line 3"
 
 check "usage: an unknown root is a usage error" "$work/does-not-exist" 2
 out="$(bash "$checker" extra 2>&1)" && rc=0 || rc=$?
