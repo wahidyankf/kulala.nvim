@@ -11,6 +11,7 @@ pull-request	format-verify	check	bash scripts/format-verify.sh
 pull-request	lint-luacheck	check	luacheck lua tests
 pull-request	lint-yamllint	check	bash scripts/lint-yaml.sh
 pull-request	docs-vale	check	bash scripts/lint.sh check-docs
+pull-request	docs-generated	check	bash scripts/docs-generated.sh
 pull-request	commit-messages	check	bash scripts/check-commit-range.sh
 pull-request	leak-scan	leak-scan	bash scripts/leak-scan.sh pull-request
 pull-request	wiring	check	bash scripts/check-wiring.sh

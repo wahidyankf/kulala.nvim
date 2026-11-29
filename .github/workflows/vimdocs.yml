@@ -1,6 +1,8 @@
 ---
 # yamllint disable rule:line-length
 # Pinned action lines (full commit SHA plus a tag comment) run past 80 columns.
+# This workflow builds the Vimdoc help and fails when the build changes doc/. It pushes no branch and opens no pull
+# request: the generated help is a checked artifact, and the docs-generated gate in pr-quality-gate.yml checks it too.
 name: Vimdoc
 
 on:
@@ -15,8 +17,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   vimdocs:
@@ -24,16 +25,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
-      - name: Install pandoc and Lua
+      - name: Install Lua 5.4
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pandoc lua5.4
+          sudo apt-get install -y --no-install-recommends lua5.4
           sudo ln -sfn /usr/bin/lua5.4 /usr/local/bin/lua
+      - name: Install the pinned pandoc
+        run: |
+          bash scripts/install-pandoc.sh
+          sudo ln -sfn "$PWD/.tests/tools/bin/pandoc" /usr/local/bin/pandoc
       - name: Build vimdocs
         run: ./scripts/vimdocs.sh
-
-      - name: Create PR
-        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676  # v7.0.11
-        with:
-          commit-message: "docs: Auto-generate vimdocs + vimtags"
-          branch: "autogen/vimdocs"
+      - name: Fail when the build changed doc/
+        run: |
+          test -z "$(git status --porcelain -- doc)" || {
+            git status --porcelain -- doc >&2
+            echo "vimdocs: the build changed doc/; run bash scripts/vimdocs.sh and commit doc/" >&2
+            exit 1
+          }
