@@ -4,6 +4,7 @@
 # kulala.nvim adopts RHINO as a pinned tool only (rhino.lock). It keeps its own
 # runner (scripts/run.sh), so this file declares policy values and no gate
 # registry.
+---
 
 schema: rhino/repo-config/v2
 
@@ -28,7 +29,8 @@ policies:
       integration:
         - tests/functional/**/*_spec.lua
         - tests/integration/**/*_spec.lua
-      e2e: []
+      e2e:
+        - tests/e2e/**/*_spec.lua
   markdown:
     mermaid:
       authoring-rule: rendered

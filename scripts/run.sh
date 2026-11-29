@@ -2,11 +2,11 @@
 # The runner: the one entrypoint for gates and standard test targets (contract C1). Hooks and the pull-request
 # workflow call it; neither copies a command list. Usage:
 #   run.sh gate <surface> [--entry <id>] [-- args...]  run a surface's registry entries, in declaration order
-#   run.sh list                                        print the registry
+#   run.sh list                                        print the registry and the test targets
 #   run.sh wiring | health | bootstrap                 the wiring check, hook health, the pinned-tool bootstrap
-#   run.sh test:quick | test:integration | test:behaviour:coverage
-# There is no test:e2e target: the repository has no end-to-end tests. Typecheck is not adopted: no type checker is
-# pinned, so no typecheck target exists and none stands in for one.
+#   run.sh test:quick | test:integration | test:e2e | test:behaviour:coverage
+# test:e2e is not a registry entry: its workflow runs it on a schedule and on main, never per pull request. Typecheck is
+# not adopted: no type checker is pinned, so no typecheck target exists and none stands in for one.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,7 +29,7 @@ Usage:
   scripts/run.sh gate <surface> [--entry <id>] [-- args...]
   scripts/run.sh list
   scripts/run.sh wiring | health | bootstrap
-  scripts/run.sh test:quick | test:integration | test:behaviour:coverage
+  scripts/run.sh test:quick | test:integration | test:e2e | test:behaviour:coverage
 Surfaces: pre-commit commit-msg pre-push pull-request
 USAGE
 }
@@ -118,11 +118,15 @@ gate() {
 
 list() {
   printf '%-13s %-20s %-13s %s\n' SURFACE ID TYPE COMMAND
-  local row
+  local row target
   while IFS= read -r row; do
     registry_split "$row" || true
     printf '%-13s %-20s %-13s %s\n' "$R_SURFACE" "$R_ID" "$R_TYPE" "$R_CMD"
   done < <(registry_rows)
+  printf '\n%-24s %s\n' TARGET COMMAND
+  for target in test:quick test:integration test:e2e test:behaviour:coverage; do
+    printf '%-24s %s\n' "$target" "bash scripts/run.sh $target"
+  done
 }
 
 # test:behaviour:coverage: the static behaviour-corpus check. It runs no test.
@@ -151,6 +155,13 @@ test_integration() {
   bash scripts/tests.sh paths "${dirs[@]}"
 }
 
+# test:e2e: the end-to-end suite in tests/e2e. Each test sends a real request, through the real curl, to a loopback server
+# that it starts, so no internet is needed. It runs without coverage. Only the scheduled and main-branch workflow calls it.
+test_e2e() {
+  [[ -d tests/e2e ]] || die "test:e2e: tests/e2e does not exist"
+  bash scripts/tests.sh paths tests/e2e
+}
+
 main() {
   local cmd="${1:-}"
   shift || true
@@ -162,6 +173,7 @@ main() {
   bootstrap) exec bash "$ROOT/scripts/bootstrap.sh" ;;
   test:quick) test_quick ;;
   test:integration) test_integration ;;
+  test:e2e) test_e2e ;;
   test:behaviour:coverage) test_behaviour_coverage ;;
   *)
     usage

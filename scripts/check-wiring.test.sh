@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Red and green fixtures for scripts/check-wiring.sh: a clean repository, then one case per rule (W01 to W07), the
+# Red and green fixtures for scripts/check-wiring.sh: a clean repository, then one case per rule (W01 to W08), the
 # planted pre-push test entry, malformed registry rows, and usage errors. Fixtures are built under TMPDIR (default
 # /var/tmp) and removed on exit.
 set -uo pipefail
@@ -28,6 +28,7 @@ fixture() {
   printf 'YAMLLINT_VERSION=1.38.0\n' > "$FIX/scripts/tool-pins.conf"
   for s in pre-commit commit-msg pre-push; do hook "$s" "exec bash scripts/run.sh gate $s"; done
   ci green
+  e2e green
 }
 
 # hook SURFACE LINE: writes .githooks/SURFACE with LINE as its command, executable.
@@ -63,6 +64,20 @@ jobs:
   old-pin) printf '%s\n%s\n%s\n      - name: install\n        run: pip install yamllint==1.37.0\n' "$head" "$one" "$two" ;;
   *) echo "unknown ci variant $1" >&2; exit 1 ;;
   esac > "$FIX/.github/workflows/ci.yml"
+}
+
+# e2e VARIANT: writes the end-to-end workflow of a fixture. Green runs test:e2e; renamed runs another target.
+e2e() {
+  local head='name: e2e
+on: workflow_dispatch
+jobs:
+  test-e2e:
+    steps:'
+  case "$1" in
+  green) printf '%s\n      - name: e2e\n        run: bash scripts/run.sh test:e2e\n' "$head" ;;
+  renamed) printf '%s\n      - name: e2e\n        run: bash scripts/run.sh test:integration\n' "$head" ;;
+  *) echo "unknown e2e variant $1" >&2; exit 1 ;;
+  esac > "$FIX/.github/workflows/e2e.yml"
 }
 
 # check LABEL DIR WANT_EXIT [TEXT...]: runs the checker on DIR; the exit status and each TEXT must match.
@@ -107,6 +122,9 @@ fixture w07; row pre-push test test true >> "$FIX/scripts/gates.tsv"; check "W07
 fixture w07-allowed; { printf '#allowed pre-push leak-scan,test\n'; row pre-push test test true; } >> "$FIX/scripts/gates.tsv"; check "W07: a '#allowed' override permits the type" "$FIX" 0 "clean"
 fixture reg-malformed; row pre-push only-two >> "$FIX/scripts/gates.tsv"; check "REG: a registry row with too few fields" "$FIX" 1 "REG"
 fixture reg-surface; row nightly nightly-run check true >> "$FIX/scripts/gates.tsv"; check "REG: an unknown surface in the registry" "$FIX" 1 "REG" "nightly"
+
+fixture w08-missing; rm "$FIX/.github/workflows/e2e.yml"; check "W08: no end-to-end workflow" "$FIX" 1 "W08" "e2e.yml"
+fixture w08-renamed; e2e renamed; check "W08: the end-to-end workflow runs another target" "$FIX" 1 "W08" "does not run"
 
 check "usage: an unknown root is a usage error" "$work/does-not-exist" 2
 out="$(bash "$checker" extra 2>&1)" && rc=0 || rc=$?

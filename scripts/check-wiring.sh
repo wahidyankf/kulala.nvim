@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runner-native wiring check (contract C1, C2, C6, C8 and rules W01 to W07 of the test and gate contract) for a
+# Runner-native wiring check (contract C1, C2, C6, C8 and rules W01 to W08 of the test and gate contract) for a
 # repository whose gate registry is scripts/gates.tsv. Prints 'path:line RULE message' for each finding.
 # Exit: 0 clean, 1 findings, 2 usage error. WIRING_ROOT overrides the repository root (the test script uses it).
 set -uo pipefail
@@ -217,6 +217,14 @@ if [[ -f $PINS ]]; then
       done
     done < "$wf"
   done
+fi
+
+# ---- W08: the end-to-end workflow exists and runs the test:e2e target ----------------------------------------------
+E2E_WF=".github/workflows/e2e.yml"
+if [[ ! -f $ROOT/$E2E_WF ]]; then
+  report "$E2E_WF" 1 W08 "no end-to-end workflow; it must run 'bash scripts/run.sh test:e2e' on a schedule or on main"
+elif ! grep -Eq '^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]*bash[[:space:]]+scripts/run\.sh[[:space:]]+test:e2e([[:space:]]|$)' "$ROOT/$E2E_WF"; then
+  report "$E2E_WF" 1 W08 "the end-to-end workflow does not run 'bash scripts/run.sh test:e2e'"
 fi
 
 if ((findings == 0)); then
