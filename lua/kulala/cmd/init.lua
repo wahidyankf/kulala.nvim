@@ -189,7 +189,8 @@ local function inject_payload(errors, request)
   local lnum
 
   for i, line in ipairs(lines) do
-    if line:find("^>") and not lines[i + 1]:find("^>") then
+    local next_line = lines[i + 1] or "" -- a trace that ends on a request line has no next line
+    if line:find("^>") and not next_line:find("^>") then
       lnum = i
       break
     end
@@ -293,7 +294,37 @@ local function process_response(request_status, parsed_request, callback)
   return response.status
 end
 
+-- The index of curl's error line: "curl: (N) ..." when curl writes one, else the last info line of the verbose trace
+-- that is not its closing line. With -v, curl reports a failed connection only as "* Failed to connect ...".
+local function curl_error_index(lines)
+  local info
+  for i = #lines, 1, -1 do
+    if lines[i]:find("^curl: %(") then return i end
+    if not info and lines[i]:find("^%* ") and not lines[i]:find("^%* [Cc]losing") then info = i end
+  end
+
+  return info
+end
+
+-- Splits the stderr of a failed request into the line that says why it failed, and the rest. The reason is the timeout,
+-- or the curl error line. The notice shows two lines at the default debug level, so the reason is the second line.
+local function split_reason(request_status)
+  local lines = vim.split(request_status.errors or "", "\n", { plain = true })
+
+  if request_status.code == 124 then
+    return ("Request timed out (%s ms)"):format(CONFIG.get().request_timeout or ""), table.concat(lines, "\n")
+  end
+
+  local index = curl_error_index(lines)
+  if not index then return nil, table.concat(lines, "\n") end
+
+  local reason = table.remove(lines, index)
+  return reason, table.concat(lines, "\n")
+end
+
 local function process_errors(request, request_status, processing_errors)
+  local reason, details = split_reason(request_status)
+
   if request_status.code == 124 then
     request_status.errors = ("%s\nRequest timed out (%s ms)"):format(
       request_status.errors or "",
@@ -301,11 +332,16 @@ local function process_errors(request, request_status, processing_errors)
     )
   end
 
-  local message = ("Errors in request %s at line: %s\n%s"):format(
-    request.url,
-    request.request_line or request.show_icon_line_number or "-",
-    request_status.errors or ""
-  )
+  local lines = {
+    ("Errors in request %s at line: %s"):format(
+      request.url,
+      request.request_line or request.show_icon_line_number or "-"
+    ),
+  }
+  if reason then table.insert(lines, reason) end
+  table.insert(lines, details)
+
+  local message = table.concat(lines, "\n")
 
   Logger.error(message, 2)
   if processing_errors then Logger.error(processing_errors, 2, { report = true }) end
