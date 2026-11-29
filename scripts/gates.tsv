@@ -14,6 +14,7 @@ pull-request	docs-vale	check	bash scripts/lint.sh check-docs
 pull-request	commit-messages	check	bash scripts/check-commit-range.sh
 pull-request	leak-scan	leak-scan	bash scripts/leak-scan.sh pull-request
 pull-request	wiring	check	bash scripts/check-wiring.sh
+pull-request	script-tests	check	bash scripts/run.sh script-tests
 pull-request	test-quick	test	bash scripts/run.sh test:quick
 pull-request	test-integration	test	bash scripts/run.sh test:integration
 pull-request	behaviour-coverage	check	bash scripts/run.sh test:behaviour:coverage

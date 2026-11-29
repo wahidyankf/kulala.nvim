@@ -4,6 +4,7 @@
 #   run.sh gate <surface> [--entry <id>] [-- args...]  run a surface's registry entries, in declaration order
 #   run.sh list                                        print the registry and the test targets
 #   run.sh wiring | health | bootstrap                 the wiring check, hook health, the pinned-tool bootstrap
+#   run.sh script-tests                                the self-tests of scripts/*.test.sh
 #   run.sh test:quick | test:integration | test:e2e | test:behaviour:coverage
 # test:e2e is not a registry entry: its workflow runs it on a schedule and on main, never per pull request. Typecheck is
 # not adopted: no type checker is pinned, so no typecheck target exists and none stands in for one.
@@ -29,6 +30,7 @@ Usage:
   scripts/run.sh gate <surface> [--entry <id>] [-- args...]
   scripts/run.sh list
   scripts/run.sh wiring | health | bootstrap
+  scripts/run.sh script-tests
   scripts/run.sh test:quick | test:integration | test:e2e | test:behaviour:coverage
 Surfaces: pre-commit commit-msg pre-push pull-request
 USAGE
@@ -129,6 +131,23 @@ list() {
   done
 }
 
+# script-tests: runs every scripts/*.test.sh self-test in name order. It fails, and names each failing file, if any
+# one fails.
+script_tests() {
+  local t failed=""
+  local -a tests=("$ROOT"/scripts/*.test.sh)
+  [[ -e ${tests[0]} ]] || die "script-tests: no scripts/*.test.sh"
+  for t in "${tests[@]}"; do
+    printf '[script-tests] %s\n' "${t#"$ROOT"/}"
+    bash "$t" || failed+=" ${t#"$ROOT"/}"
+  done
+  if [[ -n $failed ]]; then
+    printf 'run: script-tests failed:%s\n' "$failed" >&2
+    exit 1
+  fi
+  printf '[script-tests] passed: %d files\n' "${#tests[@]}"
+}
+
 # test:behaviour:coverage: the static behaviour-corpus check. It runs no test.
 test_behaviour_coverage() {
   "$ROOT/rhino" behaviour coverage validate --root "$ROOT"
@@ -175,6 +194,7 @@ main() {
   test:integration) test_integration ;;
   test:e2e) test_e2e ;;
   test:behaviour:coverage) test_behaviour_coverage ;;
+  script-tests) script_tests ;;
   *)
     usage
     exit 2

@@ -112,6 +112,7 @@ Run `bash scripts/run.sh list` to print it.
 | `pull-request` | `commit-messages` | check | `bash scripts/check-commit-range.sh` | `commit-messages` |
 | `pull-request` | `leak-scan` | leak-scan | `bash scripts/leak-scan.sh pull-request` | `leak-scan` |
 | `pull-request` | `wiring` | check | `bash scripts/check-wiring.sh` | `wiring` |
+| `pull-request` | `script-tests` | check | `bash scripts/run.sh script-tests` | `script-tests` |
 | `pull-request` | `test-quick` | test | `bash scripts/run.sh test:quick` | `test-quick` |
 | `pull-request` | `test-integration` | test | `bash scripts/run.sh test:integration` | `test-integration` |
 | `pull-request` | `behaviour-coverage` | check | `bash scripts/run.sh test:behaviour:coverage` | `behaviour-coverage` |
