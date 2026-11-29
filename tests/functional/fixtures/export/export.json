@@ -1,12 +1,12 @@
 {
   "info": {
-    "description": "Exported from Kulala: /home/yaro/projects/kulala.nvim/tests/functional/fixtures/export",
+    "description": "Exported from Kulala: /path/to/kulala.nvim/tests/functional/fixtures/export",
     "name": "export",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/"
   },
   "item": [
     {
-      "description": "Kulala Export: /home/yaro/projects/kulala.nvim/tests/functional/fixtures/export/export_1.http",
+      "description": "Kulala Export: /path/to/kulala.nvim/tests/functional/fixtures/export/export_1.http",
       "item": [
         {
           "event": [
@@ -78,7 +78,7 @@
       "name": "export_1"
     },
     {
-      "description": "Kulala Export: /home/yaro/projects/kulala.nvim/tests/functional/fixtures/export/export_2.http",
+      "description": "Kulala Export: /path/to/kulala.nvim/tests/functional/fixtures/export/export_2.http",
       "item": [
         {
           "event": [],
