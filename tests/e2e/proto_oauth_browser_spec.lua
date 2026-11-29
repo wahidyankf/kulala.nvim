@@ -63,8 +63,12 @@ describe("end-to-end: browser sign-in for OAuth", function()
   it("logs a failure when the default browser cannot be started", function()
     local port = P.free_port()
     server = provider("http://localhost:" .. port .. "/callback")
-    -- An empty folder on PATH, so no system opener can start.
-    restore_path = P.prepend_path(P.new_dir())
+    -- PATH is an empty folder: the flow needs no tool before the browser step, and no opener can start. The pinned
+    -- runtime's vim/ui.lua tries these names on Linux, in this order: xdg-open, wslview, explorer.exe and lemonade.
+    restore_path = P.isolate_path {}
+    for _, opener in ipairs { "xdg-open", "wslview", "explorer.exe", "lemonade" } do
+      assert.are.equal(0, vim.fn.executable(opener), opener .. " is still found on the test PATH")
+    end
     local config = code_config("http://localhost:" .. port .. "/callback", nil, { ["Browser CMD"] = nil })
     scratch = P.open_request(P.bearer_lines(server.url("/api")), { config = config })
 

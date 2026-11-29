@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runner-native wiring check (contract C1, C2, C6, C8 and rules W01 to W08 of the test and gate contract) for a
+# Runner-native wiring check (contract C1, C2, C6, C8 and rules W01 to W09 of the test and gate contract) for a
 # repository whose gate registry is scripts/gates.tsv. Prints 'path:line RULE message' for each finding.
 # Exit: 0 clean, 1 findings, 2 usage error. WIRING_ROOT overrides the repository root (the test script uses it).
 set -uo pipefail
@@ -92,6 +92,16 @@ done
 workflows=("$ROOT"/.github/workflows/*.yml "$ROOT"/.github/workflows/*.yaml)
 for wf in "${workflows[@]}"; do
   scan_file ".github/workflows/${wf##*/}" "$wf"
+done
+
+# ---- W09: every workflow holds an active top-level trigger; a commented-out on: block never runs --------------
+# YAML reads the bare key and the quoted keys "on" and 'on' alike, so all three count.
+re_trigger='^(on|"on"|'\''on'\''):'
+for wf in "${workflows[@]}"; do
+  if ! grep -Eq -- "$re_trigger" "$wf"; then
+    report ".github/workflows/${wf##*/}" 1 W09 \
+      "workflow has no active on: trigger; GitHub reports a failed run with no jobs on every push"
+  fi
 done
 
 # ---- W02: a hook or workflow names a surface, or an entry, the registry does not declare -----------------------

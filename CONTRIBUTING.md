@@ -95,6 +95,13 @@ The pull-request workflow, `.github/workflows/pr-quality-gate.yml`, runs on ever
 It has one job for each gate entry in the table below, and each job is named by its entry id.
 The `quality-gate` job is the one result to require: it fails unless every other job succeeded.
 
+### Releases
+
+Run `make release` from a clean `main`. It runs `scripts/tag.sh`, which reads the version
+in `lua/kulala/globals/init.lua`, creates the tag `vX.Y.Z`, and pushes it. The push starts
+`.github/workflows/release.yml`, which creates the GitHub release with generated notes. The wiring check fails any
+workflow that has no active trigger (rule W09 of `scripts/check-wiring.sh`).
+
 ### Gate inventory
 
 The registry is `scripts/gates.tsv`. Hooks and the workflow both call `scripts/run.sh`, so the list lives only there.

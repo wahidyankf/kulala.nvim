@@ -220,6 +220,10 @@ jobs:
             'tests/tools/package-lock.json') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
+      - name: Install Lua 5.4
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lua5.4
       - name: Run the gate entry
         run: bash scripts/run.sh gate pull-request --entry script-tests
 
