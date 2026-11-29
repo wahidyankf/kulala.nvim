@@ -1,12 +1,12 @@
 {
   "info": {
-    "description": "Exported from Kulala: /home/yaro/projects/kulala.nvim/tests/functional/fixtures/export/export_1.http",
+    "description": "Exported from Kulala: /path/to/kulala.nvim/tests/functional/fixtures/export/export_1.http",
     "name": "export_1",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/"
   },
   "item": [
     {
-      "description": "Kulala Export: /home/yaro/projects/kulala.nvim/tests/functional/fixtures/export/export_1.http",
+      "description": "Kulala Export: /path/to/kulala.nvim/tests/functional/fixtures/export/export_1.http",
       "item": [
         {
           "event": [
@@ -253,7 +253,7 @@
                 }
               ],
               "mode": "formdata",
-              "raw": "------WebKitFormBoundary{{$timestamp}}\r\nContent-Disposition: form-data; name=\"logo\"; filename=\"logo.png\"\r\nContent-Type: image/jpeg\r\n\r\n< /home/yaro/projects/kulala.nvim/tests/functional/fixtures/export/../../requests/demo.png\n\r\n------WebKitFormBoundary{{$timestamp}}\r\nContent-Disposition: form-data; name=\"x\"\r\n\r\n0\r\n------WebKitFormBoundary{{$timestamp}}\r\nContent-Disposition: form-data; name=\"y\"\r\n\r\n1.4333333333333333\r\n------WebKitFormBoundary{{$timestamp}}\r\nContent-Disposition: form-data; name=\"w\"\r\n\r\n514.5666666666667\r\n------WebKitFormBoundary{{$timestamp}}\r\nContent-Disposition: form-data; name=\"h\"\r\n\r\n514.5666666666667\r\n------WebKitFormBoundary{{$timestamp}}--"
+              "raw": "------WebKitFormBoundary{{$timestamp}}\r\nContent-Disposition: form-data; name=\"logo\"; filename=\"logo.png\"\r\nContent-Type: image/jpeg\r\n\r\n< /path/to/kulala.nvim/tests/functional/fixtures/export/../../requests/demo.png\n\r\n------WebKitFormBoundary{{$timestamp}}\r\nContent-Disposition: form-data; name=\"x\"\r\n\r\n0\r\n------WebKitFormBoundary{{$timestamp}}\r\nContent-Disposition: form-data; name=\"y\"\r\n\r\n1.4333333333333333\r\n------WebKitFormBoundary{{$timestamp}}\r\nContent-Disposition: form-data; name=\"w\"\r\n\r\n514.5666666666667\r\n------WebKitFormBoundary{{$timestamp}}\r\nContent-Disposition: form-data; name=\"h\"\r\n\r\n514.5666666666667\r\n------WebKitFormBoundary{{$timestamp}}--"
             },
             "description": "",
             "header": [],

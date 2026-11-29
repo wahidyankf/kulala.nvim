@@ -175,6 +175,7 @@ describe("format", function()
       assert.is_same(result, h.load_fixture("fixtures/formatted.http"))
     end)
 
+    -- @scenario specs/behaviours/cli-formatter.feature: A block with no URL is formatted and keeps its variables, metadata and scripts
     it("allows blocks without url", function()
       h.delete_all_bufs()
       buf = h.create_buf(
@@ -252,7 +253,8 @@ describe("format", function()
 
       assert.is_same(
         ([[
-          ### 
+          ###]] .. " " .. [[
+
 
           GET http://httpbin.org/post HTTP/1.1
 

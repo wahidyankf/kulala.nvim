@@ -1,10 +1,6 @@
 ## Description
 
-Briefly describe what this PR does
-
-> [!NOTE]
-> Please open your PR against `develop` branch.  It will be merged into develop and in ~5-7 days merged into main 
-> as part of `Weekly updates PR`.
+Briefly describe what this PR does.
 
 ## Type of Change
 
@@ -17,10 +13,10 @@ Briefly describe what this PR does
 ## Checklist
 
 - [ ] I have read the [CONTRIBUTING.md](../CONTRIBUTING.md) guidelines
-- [ ] Code follows the project style (run `./scripts/lint.sh check-code`)
-- [ ] Tests pass locally (`make test`)
-- [ ] Documentation is updated (if applicable)
-- [ ] Docs follow the style guide (run `./scripts/lint.sh check-docs`)
+- [ ] The change is on a task branch and targets `main`
+- [ ] `bash scripts/run.sh test:quick` and `bash scripts/run.sh test:integration` pass locally
+- [ ] Documentation is updated in the Markdown sources (the `doc/*.txt` files are generated)
+- [ ] The `quality-gate` check is green
 
 > [!NOTE]
 > Neovim help files will be generated automatically from `.md` documentation, so no need to edit `.txt` files manually.

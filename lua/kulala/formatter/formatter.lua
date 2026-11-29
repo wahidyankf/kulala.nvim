@@ -4,8 +4,11 @@ local Config = require("kulala.config")
 local Formatter = require("kulala.formatter")
 local Logger = require("kulala.logger")
 
-local format_opts = Config.options.lsp.formatter
-format_opts = type(format_opts) == "table" and format_opts or { sort = { json = true } }
+-- Read at each use, so an option set after this module loads (a later setup, or a test) is the one that applies.
+local function format_opts()
+  local opts = Config.options.lsp.formatter
+  return type(opts) == "table" and opts or { sort = { json = true } }
+end
 
 local M = {}
 
@@ -29,8 +32,8 @@ local function trim(str, collapse)
   return collapse and str:gsub("[ \t]+", " ") or str
 end
 
-local function indent(str, n)
-  n = Config.options.lsp.formatter.indent
+local function indent(str)
+  local n = Config.options.lsp.formatter.indent
 
   return vim.iter(vim.split(str, "\n")):fold("", function(acc, line)
     return acc .. string.rep(" ", n) .. line .. "\n"
@@ -101,7 +104,7 @@ local function format(ft, text, opts)
     stop_formatters()
 
     id = get_formatter_id(ft, opts)
-    status, ret = pcall(vim.fn.chansend, id, text)
+    ret = select(2, pcall(vim.fn.chansend, id, text))
   end
 
   if ret == 0 then return end
@@ -112,7 +115,12 @@ local function format(ft, text, opts)
 
   if formatter_output.err then
     Logger.error(
-      ("Formatter error for %s at line %s: %s\n%s"):format(ft, opts.line or "", (formatter_output.err or ""), text)
+      ("Formatter error for %s at line %s: %s\n%s"):format(
+        ft,
+        opts.line and opts.line + 1 or "",
+        (formatter_output.err or ""),
+        text
+      )
     )
 
     reset_formatter_output()
@@ -147,6 +155,16 @@ local function get_fields(node, names)
   end)
 
   return unpack(values)
+end
+
+-- The query parameters of a URL at any depth: the grammar nests each one under a query string or a continuation.
+local function count_query_params(node)
+  local count = 0
+  for child in node:iter_children() do
+    if child:type() == "query_param" then count = count + 1 end
+    count = count + count_query_params(child)
+  end
+  return count
 end
 
 local function previous_node(node)
@@ -302,7 +320,7 @@ format_rules = {
     local variable_declaration = ("@%s = %s"):format(name or "", value or "")
 
     table.insert(current_section().variables, variable_declaration)
-    _ = format_opts.sort.variables and table.sort(current_section().variables)
+    if format_opts().sort.variables then table.sort(current_section().variables) end
 
     return variable_declaration
   end,
@@ -326,7 +344,7 @@ format_rules = {
     local metadata = str:format(name, value)
 
     table.insert(current_section().metadata, metadata)
-    _ = format_opts.sort.metadata and table.sort(current_section().metadata)
+    if format_opts().sort.metadata then table.sort(current_section().metadata) end
 
     return metadata
   end,
@@ -339,7 +357,7 @@ format_rules = {
     formatted = vars and formatted .. " (" .. vars .. ")" or formatted
 
     table.insert(current_section().commands, formatted)
-    _ = format_opts.sort.commands and table.sort(current_section().commands)
+    if format_opts().sort.commands then table.sort(current_section().commands) end
 
     return formatted
   end,
@@ -347,9 +365,9 @@ format_rules = {
   ["target_url"] = function(node)
     local request = current_section().request
     local url = get_text(node)
-    local split_params = format_opts.split_params and (tonumber(format_opts.split_params) or 4)
+    local split_params = format_opts().split_params and (tonumber(format_opts().split_params) or 4)
 
-    if split_params and node:child() and node:child():child_count() > split_params then
+    if split_params and count_query_params(node) > split_params then
       request.url = url:gsub("%?.*$", ""):gsub("%#.*$", "")
       format_children(node)
     else
@@ -382,15 +400,17 @@ format_rules = {
       request.url = ("%s %s %s"):format(method, request.url, http_version)
     end
 
-    _ = #request.pre_request_script > 0
-      and table.insert(formatted, table.concat(request.pre_request_script, "\n\n") .. "\n")
+    if #request.pre_request_script > 0 then
+      table.insert(formatted, table.concat(request.pre_request_script, "\n\n") .. "\n")
+    end
 
-    _ = #request.url > 0 and table.insert(formatted, request.url)
+    if #request.url > 0 then table.insert(formatted, request.url) end
 
-    _ = #request.headers > 0 and table.insert(formatted, table.concat(request.headers, "\n"))
-    _ = #request.body > 0 and table.insert(formatted, "\n" .. request.body)
-    _ = #request.res_handler_script > 0
-      and table.insert(formatted, "\n" .. table.concat(request.res_handler_script, "\n\n"))
+    if #request.headers > 0 then table.insert(formatted, table.concat(request.headers, "\n")) end
+    if #request.body > 0 then table.insert(formatted, "\n" .. request.body) end
+    if #request.res_handler_script > 0 then
+      table.insert(formatted, "\n" .. table.concat(request.res_handler_script, "\n\n"))
+    end
 
     current_section().request.formatted = table.concat(formatted, "\n")
     return current_section().request.formatted
@@ -417,7 +437,7 @@ format_rules = {
     local body = get_text(node, false)
     local request = current_section().request
 
-    if format_opts.split_params then
+    if format_opts().split_params then
       format_children(node)
     else
       request.body = #request.body > 0 and (request.body .. "\n\n" .. body) or body
@@ -461,7 +481,7 @@ format_rules = {
     local json = get_text(node, false)
     local line = node:range()
 
-    if format_opts.quote_json_variables then
+    if format_opts().quote_json_variables then
       local lcurly, rcurly = "X7BX7B", "X7DX7D"
 
       local encoded_braces = json:gsub('%b""', function(quoted_string)
@@ -472,7 +492,7 @@ format_rules = {
       json = quoted_variables:gsub(lcurly, "{{"):gsub(rcurly, "}}")
     end
 
-    local formatted = format("json", json, { sort = format_opts.sort.json, line = line }) or json
+    local formatted = format("json", json, { sort = format_opts().sort.json, line = line }) or json
     formatted = formatted:gsub("\n*$", "")
 
     local request = current_section().request
@@ -565,8 +585,8 @@ format_rules = {
 }
 
 local function get_nodes_in_range(line_s, line_e, node)
-  local function contains(_node)
-    local start_row, _, end_row, _ = _node:range()
+  local function contains(candidate)
+    local start_row, _, end_row, _ = candidate:range()
     return start_row >= line_s and end_row <= line_e + 1
   end
 
@@ -586,6 +606,15 @@ local function get_nodes_in_range(line_s, line_e, node)
   return nodes
 end
 
+-- A request part, other than a header, has no text of its own: range formatting edits the section that holds it.
+local function section_of(node)
+  while node and node:type() ~= "section" do
+    node = node:parent()
+  end
+
+  return node
+end
+
 local function make_text_edit(text, ls, cs, le, ce)
   return {
     range = {
@@ -596,10 +625,10 @@ local function make_text_edit(text, ls, cs, le, ce)
   }
 end
 
-local function add_request_separator(buf)
-  for i, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+local function add_request_separator(bufnr)
+  for i, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
     if line:match("^###") then return end
-    if not line:match("^%s*$") then return vim.api.nvim_buf_set_lines(buf, i - 1, i - 1, false, { "###" }) end
+    if not line:match("^%s*$") then return vim.api.nvim_buf_set_lines(bufnr, i - 1, i - 1, false, { "###" }) end
   end
 end
 
@@ -638,9 +667,18 @@ M.format = function(buffer, params)
   local line_s = params.range and params.range.start.line or 0
   local line_e = params.range and params.range["end"].line or vim.api.nvim_buf_line_count(buffer) - 1
 
-  local nodes = get_nodes_in_range(line_s, line_e)
+  local sections, seen = {}, {}
 
-  local result = vim.iter(nodes):fold({}, function(acc, node)
+  vim.iter(get_nodes_in_range(line_s, line_e)):each(function(node)
+    local target = node:type() ~= "header" and section_of(node) or node
+
+    if not seen[target:id()] then
+      seen[target:id()] = true
+      table.insert(sections, target)
+    end
+  end)
+
+  local result = vim.iter(sections):fold({}, function(acc, node)
     local formatted = format_node(node) .. "\n"
     table.insert(acc, make_text_edit(formatted, node:range()))
     return acc

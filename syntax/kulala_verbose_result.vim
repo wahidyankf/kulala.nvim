@@ -5,8 +5,8 @@ endif
 
 syntax clear
 
-" Highlight connection details
-syntax match ConnectionDetails /^\*.*$/ containedin=ALL
+" Highlight connection details; TLS lines are left to the TLS rule below
+syntax match ConnectionDetails /^\*\%( TLSv\)\@!.*$/ containedin=ALL
 hi def link ConnectionDetails Comment
 
 " Highlight IPv4 and IPv6 details

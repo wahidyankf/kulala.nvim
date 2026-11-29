@@ -56,7 +56,7 @@ function M.connect(request, response, callback, opts)
   opts = opts or {}
   response.body = ""
 
-  _ = M.connection and M.close()
+  if M.connection then M.close() end
 
   local function handler(event)
     return function(system, data)
@@ -81,7 +81,7 @@ function M.connect(request, response, callback, opts)
   M.connection = result
   M.response = response
 
-  _ = #request.body_computed > 0 and M.send(request.body_computed)
+  if #request.body_computed > 0 then M.send(request.body_computed) end
   set_welcome_message()
 
   return result.pid
@@ -129,7 +129,7 @@ function M.close()
   local conn = M.connection
   if not conn then return false end
 
-  _ = not conn:is_closing() and conn:kill(15) -- SIGTERM
+  if not conn:is_closing() then conn:kill(15) end -- SIGTERM
   M.connection = nil
 
   return true

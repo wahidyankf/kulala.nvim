@@ -78,7 +78,7 @@ local M = {
     ["application/graphql-response+json"] = "application/json",
     ["application/xml"] = {
       ft = "xml",
-      formatter = vim.fn.executable("xmllint") == 1 and { "xmllint", "--format", "-" },
+      formatter = { "xmllint", "--format", "-" },
       pathresolver = vim.fn.executable("xmllint") == 1 and { "xmllint", "--xpath", "{{path}}", "-" },
     },
     ["text/html"] = {
@@ -92,11 +92,14 @@ local M = {
   format_json_on_redirect = true,
 
   -- enable/disable/customize before_request hook.  Default hook is request highlight.
-  before_request = true, ---@type boolean|fun(request: DocumentRequest):boolean - return true to continue request execution, false to stop
+  ---@type boolean|fun(request: DocumentRequest):boolean -- return true to continue request execution, false to stop
+  before_request = true,
 
   scripts = {
-    -- resolves "NODE_PATH" environment variable for node scripts. Defaults to the first "node_modules" directory found upwards from "script_file_dir".
-    node_path_resolver = nil, ---@type fun(http_file_dir: string, script_file_dir: string, script_data: ScriptData): string|nil
+    -- resolves "NODE_PATH" environment variable for node scripts. Defaults to the first "node_modules"
+    -- directory found upwards from "script_file_dir".
+    ---@type fun(http_file_dir: string, script_file_dir: string, script_data: ScriptData): string|nil
+    node_path_resolver = nil,
   },
 
   ui = {
@@ -258,7 +261,8 @@ local M = {
   -- enable/disable bug reports on all errors
   generate_bug_report = false,
 
-  -- set to true to enable default keymaps (check docs or {plugins_path}/kulala.nvim/lua/kulala/config/keymaps.lua for details)
+  -- set to true to enable default keymaps
+  -- (check docs or {plugins_path}/kulala.nvim/lua/kulala/config/keymaps.lua for details)
   -- or override default keymaps as shown in the example below.
   ---@type boolean|table
   global_keymaps = false,
@@ -288,7 +292,8 @@ local M = {
   -- Prefix for global keymaps
   global_keymaps_prefix = "<leader>R",
 
-  -- Kulala UI keymaps, override with custom keymaps as required (check docs or {plugins_path}/kulala.nvim/lua/kulala/config/keymaps.lua for details)
+  -- Kulala UI keymaps, override with custom keymaps as required
+  -- (check docs or {plugins_path}/kulala.nvim/lua/kulala/config/keymaps.lua for details)
   ---@type boolean|table
   kulala_keymaps = true,
   --[[

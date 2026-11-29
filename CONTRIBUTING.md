@@ -1,10 +1,9 @@
-# Contributing to Kulala
+# Contributing to kulala.nvim
 
-Thanks for checking out Kulala!
-We're excited to hear and learn from you.
+Thanks for checking out this fork of Kulala!
+We are glad to hear from you.
 
-We've put together the following guidelines to
-help you figure out where you can best be helpful.
+Read the [Fork Policy](#fork-policy) first. This fork does not send pull requests upstream.
 
 ## Table of Contents
 
@@ -12,14 +11,14 @@ help you figure out where you can best be helpful.
 0. [Ground rules & expectations](#ground-rules--expectations)
 0. [How to contribute](#how-to-contribute)
 0. [Style guide](#style-guide)
-  1. [Documentation](#documentation)
-  2. [Code](#code)
 0. [Setting up your environment](#setting-up-your-environment)
+0. [Development and pull requests](#development-and-pull-requests)
+0. [Fork Policy](#fork-policy)
 0. [Community](#community)
 
 ## Types of contributions we're looking for
 
-There are many ways you can directly contribute to Kulala:
+There are many ways you can directly contribute to this fork:
 
 - Feature requests
 - Bug reports
@@ -37,53 +36,157 @@ here are a few things we expect from you (and that you should expect from others
   Try to listen to others rather than convince them that your way is correct.
 - Kulala is released with a [Contributor Code of Conduct](./CODE_OF_CONDUCT.md).
   By participating in this project, you agree to abide by its terms.
-- Please ensure that your contribution passes all tests if you open a pull request.
-  If there are test failures, you will need to address them before we can merge your contribution.
+- Your change must pass the pull-request quality gate.
+  The `quality-gate` check must be green before a change merges.
 - When adding content, please consider if it is widely valuable.
   Please don't add references or links to things you or your employer have created,
   as others will do so if they appreciate it.
 
 ## How to contribute
 
-If you'd like to contribute,
-start by searching through the [pull requests](https://github.com/mistweaverco/kulala.nvim/pulls) to
+Start by searching through this repository's pull requests to
 see whether someone else has raised a similar idea or question.
 
-If you don't see your idea listed, and you think it fits into the goals of this guide, open a pull request.
+If you don't see your idea listed, and you think it fits into the goals of this project,
+create a task branch and open a pull request against `main`.
+Never push straight to `main`.
 
 ## Style guide
 
 ### Documentation
 
-If you're writing documentation,
-see the [style guide](./docs/.vale/styles) (which uses [vale](https://vale.sh)) to
-help your prose match the rest of the documentation.
+Write documentation in Markdown under `docs/docs`, `NEWS.md`, and `README.md`.
+The `doc/*.txt` help files are generated from that Markdown, so do not edit them.
+Prose must match the [Vale](https://vale.sh) style in `docs/.vale/styles`; the `docs-vale` gate checks it.
+
+Mermaid diagrams are validated with `./rhino md mermaid validate`.
+The palette and label limits are in `policies.markdown.mermaid` of `repo-config.yml`.
 
 ### Code
 
-When writing code,
-please follow these configurations:
+When writing code, please follow these configurations:
 
-- [stylua](./stylua.toml)
-- [luacheck](./.luacheckrc)
+- [stylua](./stylua.toml): `format-verify` checks every tracked Lua file with `stylua --check`.
+- [luacheck](./.luacheckrc): the `lint-luacheck` gate.
 - [EditorConfig](./.editorconfig)
-- [yaml-lint](./.yamllint.yaml)
+- [yamllint](./.yamllint.yaml): the `lint-yamllint` gate.
 
-Most of them are automatically checked by the CI,
-so you don't need to worry about them.
+The pull-request gate runs these checks, so you do not need to run them by hand, though `test:quick` runs two of them.
+
+## Setting up your environment
+
+You need Linux on x86_64, `git`, `curl`, `gcc`, `python3`, `node`, `npm`, `tar`, and `sha256sum`.
+Windows is not a test platform: the runner is bash-only, and the pinned tools are for x86_64 Linux.
+
+1. Run `bash scripts/bootstrap.sh`. It fills `.tests/` with the pinned tools and sets `core.hooksPath` to `.githooks`.
+   This is the only step that uses the network. Running it again changes nothing once the tools are present.
+2. Run `bash scripts/run.sh health`. It checks the hooks path, the hook files, and the pinned tools.
+   It exits non-zero and names each finding. Run the bootstrap again to repair them.
+3. Optional: run `bash scripts/install-neovim.sh` to install the pinned Neovim 0.11.7 into `.tests/tools`.
+   The pull-request workflow uses it. Local developers use their own Neovim, and the runner uses `.tests/tools/bin`
+   first when that directory holds one.
+
+## Development and pull requests
+
+### Delivery
+
+Make each change on a task branch and open a pull request against `main`.
+The pull-request workflow, `.github/workflows/pr-quality-gate.yml`, runs on every pull request to `main`.
+It has one job for each gate entry in the table below, and each job is named by its entry id.
+The `quality-gate` job is the one result to require: it fails unless every other job succeeded.
+
+### Gate inventory
+
+The registry is `scripts/gates.tsv`. Hooks and the workflow both call `scripts/run.sh`, so the list lives only there.
+Run `bash scripts/run.sh list` to print it.
+
+| Surface | Entry id | Type | Command | Runs as |
+| --- | --- | --- | --- | --- |
+| `pre-commit` | `format-staged` | format | `bash scripts/format-staged.sh` | local hook |
+| `commit-msg` | `commit-message` | message-lint | `bash scripts/check-commit-message.sh "$@"` | local hook |
+| `pre-push` | `leak-scan-range` | leak-scan | `bash scripts/leak-scan.sh pre-push` | local hook |
+| `pull-request` | `format-verify` | check | `bash scripts/format-verify.sh` | `format-verify` |
+| `pull-request` | `lint-luacheck` | check | `luacheck lua tests` | `lint-luacheck` |
+| `pull-request` | `lint-yamllint` | check | `bash scripts/lint-yaml.sh` | `lint-yamllint` |
+| `pull-request` | `docs-vale` | check | `bash scripts/lint.sh check-docs` | `docs-vale` |
+| `pull-request` | `commit-messages` | check | `bash scripts/check-commit-range.sh` | `commit-messages` |
+| `pull-request` | `leak-scan` | leak-scan | `bash scripts/leak-scan.sh pull-request` | `leak-scan` |
+| `pull-request` | `wiring` | check | `bash scripts/check-wiring.sh` | `wiring` |
+| `pull-request` | `script-tests` | check | `bash scripts/run.sh script-tests` | `script-tests` |
+| `pull-request` | `test-quick` | test | `bash scripts/run.sh test:quick` | `test-quick` |
+| `pull-request` | `test-integration` | test | `bash scripts/run.sh test:integration` | `test-integration` |
+| `pull-request` | `behaviour-coverage` | check | `bash scripts/run.sh test:behaviour:coverage` | `behaviour-coverage` |
+| `pull-request` | `mermaid` | check | `./rhino md mermaid validate` | `mermaid` |
+| weekly schedule and `main` | none (target `test:e2e`) | test | `bash scripts/run.sh test:e2e` | `test-e2e` (e2e.yml) |
+
+The `test:e2e` row is not a registry entry. Its workflow runs it on a weekly schedule and on pushes to `main`,
+never on a pull request.
+
+The local hooks in `.githooks` run the entries of their own surface only:
+`pre-commit` formats staged Lua files and restages them, `commit-msg` checks the message,
+and `pre-push` scans the pushed commits for leaks.
+
+### Test levels
+
+The tests run at three levels.
+
+- Unit: `tests/unit`. Each test is hermetic. `bash scripts/unit.sh [path ...]` runs them with LuaCov line coverage,
+  and `scripts/coverage-floor.sh` checks the 99 percent floor in `scripts/coverage.conf` against the unit run alone.
+- Integration: `tests/functional` and `tests/integration`, whichever exist. They run without coverage.
+- End-to-end: `tests/e2e`. Each test runs the plugin in a real Neovim with the real `curl`, against a loopback server
+  that it starts. `.github/workflows/e2e.yml` runs it on a weekly schedule, on pushes to `main`, and by hand. It never
+  runs on a pull request.
+
+### Test targets
+
+Run the targets with `bash scripts/run.sh <target>`.
+
+- `test:quick` runs luacheck, yamllint, the unit tests with the coverage floor, and the behaviour coverage check.
+- `test:integration` runs the busted suites in `tests/functional` and `tests/integration`, whichever exist.
+- `test:e2e` runs the end-to-end suite in `tests/e2e`.
+- `test:behaviour:coverage` checks the behaviour corpus statically. It runs no test.
+
+Each test process stops after `KULALA_TEST_TIMEOUT` seconds (default 1200). The run then exits 124.
+To run one spec, use `bash scripts/tests.sh paths <path>`, for example
+`bash scripts/tests.sh paths tests/unit/behaviours/cli-run_spec.lua`. `bash scripts/unit.sh` writes its report to
+`.tests/coverage`, or to `KULALA_COVERAGE_DIR` when that is set.
+
+### Behaviour specs
+
+Behaviour specs are Gherkin files in `specs/behaviours`. The corpus and its test levels are set in
+`policies.behaviour` of `repo-config.yml`. A test binds a scenario with a comment
+`-- @scenario specs/behaviours/<file>.feature: <name>` directly above the test. Each scenario needs a unit binding.
+At the integration and e2e levels it needs a binding or an exemption: a comment
+`# Exemption(<level>): <reason>; alternative-proof: <path>` directly above the scenario's `@<level>-exempt` tag in
+the feature file. `test:behaviour:coverage` fails for any scenario that lacks one of these.
+
+### Hooks and bootstrap
+
+Bootstrap installs the hooks path. If the health check reports a missing hook or tool, run bootstrap again.
+Do not skip a hook with `--no-verify`. A failing hook means the change is not ready.
+
+### Commit messages
+
+A commit header reads `<type>(<scope>)!: <subject>`. The scope and the `!` are optional.
+The types are `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, and `revert`.
+Leave one blank line after the header, and keep every line at 100 characters or fewer.
+The `commit-msg` hook checks each message, and the `commit-messages` gate checks every commit in a pull request.
+
+### Leak scan
+
+The `pre-push` hook and the `leak-scan` gate screen commits with the public-safety checks in `scripts/public-safety`.
+Never commit credentials, private keys, or tokens.
+
+### Containers
+
+CI runs on GitHub-hosted Ubuntu runners with no container. Nothing in this repository builds or pulls an image.
+
+## Fork Policy
+
+This fork does not track upstream compatibility, because the upstream moved to a closed-source backend. So changes are
+never shaped to ease an upstream merge, and no pull request goes to upstream.
 
 ## Community
 
-Discussions about the Kulala take place on:
-
-- This repository's [Issues](https://github.com/mistweaverco/kulala.nvim/issues) and
-  [Pull Requests](https://github.com/mistweaverco/kulala.nvim/pulls) sections
-- The [Kulala Discord server](https://discord.gg/QyVQmfY4Rt)
-
-Anybody is welcome to join these conversations.
-
-Wherever possible,
-do not take these conversations to private channels,
-including contacting the maintainers directly.
-
-Keeping communication public means everybody can benefit and learn from the conversation.
+Discussions about this fork take place in its issues and pull requests in this repository.
+Keep them public, and do not move them to private channels.

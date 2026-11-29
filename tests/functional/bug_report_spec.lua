@@ -37,6 +37,7 @@ describe("send bug report", function()
     })
   end)
 
+  -- @scenario specs/behaviours/editor-bug-report.feature: The bug report command builds a report and offers a GitHub issue
   it("generates a bug report", function()
     local _, error = xpcall(vim.fn.NIL, debug.traceback)
     bug_report.generate_bug_report(error)

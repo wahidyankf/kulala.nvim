@@ -1,13 +1,11 @@
-stds.nvim = {
-  read_globals = { "jit" },
-}
-
-std = "lua51+nvim"
-
+-- Neovim plugin in LuaJIT: the runtime is LuaJIT and Neovim provides the `vim` global.
+std = "luajit"
+max_line_length = 120
 read_globals = {
   "vim",
 }
 
+-- Plugin code writes these Neovim tables on purpose (options, variables, environment).
 globals = {
   "vim.g",
   "vim.b",
@@ -17,4 +15,50 @@ globals = {
   "vim.wo",
   "vim.go",
   "vim.env",
+}
+
+-- Vendored or generated code is not linted; each entry names its category.
+exclude_files = {
+  "lua/cli/argparse.lua", -- vendored: third-party argparse module
+  "lua/kulala/lib/shlex/**", -- vendored: third-party shlex module
+  "lua/tree-sitter/**", -- generated: tree-sitter parser output
+}
+
+-- Busted supplies the test globals. The test helpers replace these functions and extend these
+-- library tables on purpose; their reset functions restore the originals.
+files["tests/**"] = {
+  std = "+busted",
+  globals = {
+    "io.write",
+    "vim.fn",
+    "vim.notify",
+    "vim.print",
+    "vim.system",
+    "string.clean",
+    "string.deindent",
+    "string.to_string",
+    "string.to_table",
+    "string.to_object",
+  },
+}
+
+-- Hermetic unit specs (contract C21). io and os are out of scope in every unit spec, so each use is an undefined-global
+-- finding. math.random and the vim host API cannot be removed by luacheck; tests/unit/hermetic.lua stubs them at run
+-- time. The helper itself is not a spec, so it keeps io and os: it is the enforcement that replaces them.
+files["tests/unit/**/*_spec.lua"] = {
+  not_globals = { "io", "os" },
+}
+
+-- Binding comments carry each scenario name verbatim (`-- @scenario ...`), so spec comments get a 200-column limit.
+-- Code lines keep max_line_length.
+files["tests/unit/**"] = { max_comment_line_length = 200 }
+files["tests/functional/**"] = { max_comment_line_length = 200 }
+files["tests/e2e/**"] = { max_comment_line_length = 200 }
+
+-- Script fixtures run inside the plugin's Lua script environment, which provides `request` and `client`.
+files["tests/functional/scripts/*.lua"] = {
+  globals = {
+    "request",
+    "client",
+  },
 }

@@ -276,7 +276,7 @@ Example:
     {
       "mistweaverco/kulala.nvim",
       opts = {
-        curl_path = "/home/bonobo/.local/bin/curl",
+        curl_path = "/usr/local/bin/curl",
       },
     }
 <
@@ -319,7 +319,7 @@ Example:
     {
       "mistweaverco/kulala.nvim",
       opts = {
-        grpcurl_path = "/home/bonobo/.local/bin/grpcurl",
+        grpcurl_path = "/usr/local/bin/grpcurl",
       },
     }
 <
@@ -487,9 +487,9 @@ Example:
             cacert = vim.fn.stdpath("config") .. "/certs/ca-bundle.pem",
           },
           ["www.somewhere.com:8443"] = {
-            cert = "/home/userx/certs/somewhere.crt",
-            key = "/home/userx/certs/somewhere.key",
-            cacert = "/home/userx/certs/ca-cert.pem",
+            cert = "/path/to/certs/somewhere.crt",
+            key = "/path/to/certs/somewhere.key",
+            cacert = "/path/to/certs/ca-cert.pem",
           },
         },
       },

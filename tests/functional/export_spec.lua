@@ -196,7 +196,8 @@ describe("export to Postman", function()
     sort(item.request.body.urlencoded, "key")
 
     assert.has_properties(item.request.body, {
-      raw = "username=foo&password=bar&client_id=foo&colors[]=red&colors[]=blue&levels[0]=top&levels[1]=bottom&skill=jump&skill=run",
+      raw = "username=foo&password=bar&client_id=foo&colors[]=red&colors[]=blue&levels[0]=top&levels[1]"
+        .. "=bottom&skill=jump&skill=run",
       mode = "urlencoded",
 
       urlencoded = {
@@ -382,46 +383,6 @@ describe("export to Postman", function()
 
       local collection = export.export_requests() or {}
       local request = collection.item[1].item[2].request
-
-      sort(request.auth, "key")
-
-      assert.has_properties(request.auth, {
-        type = "bearer",
-        bearer = {
-          {
-            key = "token",
-            value = "secret_token",
-          },
-        },
-      })
-    end)
-
-    pending("digest token", function()
-      local file = h.expand_path("fixtures/export/export_3.http")
-      vim.cmd.edit(file)
-
-      local collection = export.export_requests() or {}
-      local request = collection.item[1].item[3].request
-
-      sort(request.auth, "key")
-
-      assert.has_properties(request.auth, {
-        type = "bearer",
-        bearer = {
-          {
-            key = "token",
-            value = "secret_token",
-          },
-        },
-      })
-    end)
-
-    pending("oauth2 token", function()
-      local file = h.expand_path("fixtures/export/export_3.http")
-      vim.cmd.edit(file)
-
-      local collection = export.export_requests() or {}
-      local request = collection.item[1].item[4].request
 
       sort(request.auth, "key")
 

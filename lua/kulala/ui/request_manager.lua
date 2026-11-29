@@ -15,7 +15,7 @@ local function get_requests()
   DB.set_current_buffer()
 
   local _requests = Parser.get_document()
-  if not _requests then return Logger.watn("No requests found in the document") end
+  if not _requests or #_requests == 0 then return Logger.warn("No requests found in the document") end
 
   requests, names = {}, {}
 
@@ -38,11 +38,11 @@ local goto_request = function(request)
   vim.cmd("normal! " .. start_line .. "Gzz")
 end
 
-local set_request = function(bufnr, requests, name)
-  local request = requests[name]
+local set_request = function(bufnr, request_list, name)
+  local request = request_list[name]
   if not request then return end
 
-  local lines = vim.api.nvim_buf_get_lines(DB.get_current_buffer(), request.start_line - 1, request.end_line - 1, false)
+  local lines = vim.api.nvim_buf_get_lines(DB.get_current_buffer(), request.start_line - 1, request.end_line, false)
 
   vim.api.nvim_set_option_value("filetype", "http", { buf = bufnr })
   vim.api.nvim_set_option_value("modifiable", true, { buf = bufnr })
@@ -50,7 +50,7 @@ local set_request = function(bufnr, requests, name)
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
 end
 
-local function run_request(ctx, item, action)
+local function run_request(ctx, item)
   ctx:close()
   goto_request(requests[item.label])
   Ui.open()
@@ -68,6 +68,7 @@ local maps = {
 
 local open_snacks = function()
   requests, names = get_requests()
+  if not names then return end
 
   local items = vim.iter(names):fold({}, function(acc, name)
     table.insert(acc, { text = name, label = name })
@@ -133,6 +134,7 @@ local open_telescope = function()
   local config = require("telescope.config").values
 
   requests, names = get_requests()
+  if not names then return end
 
   pickers
     .new({}, {
@@ -165,11 +167,13 @@ local open_telescope = function()
 end
 
 local function open_selector()
-  local requests, names = get_requests()
+  local request_list, request_names = get_requests()
+  if not request_names then return end
+
   local opts = { prompt = "Search requests" }
 
-  vim.ui.select(names, opts, function(result)
-    if result then goto_request(requests[result]) end
+  vim.ui.select(request_names, opts, function(result)
+    if result then goto_request(request_list[result]) end
   end)
 end
 

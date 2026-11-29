@@ -1,4 +1,5 @@
 ---@diagnostic disable: undefined-field, redefined-local
+local CMD = require("kulala.cmd")
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local Fs = require("kulala.utils.fs")
@@ -50,15 +51,18 @@ describe("requests", function()
       }
 
       system = h.System.stub({ "curl" }, {
-        on_call = function(system)
-          curl.request(system)
+        on_call = function(sys)
+          curl.request(sys)
         end,
       })
 
       wait_for_requests = function(requests_no, predicate)
         system:wait(3000, function()
           ui_buf = vim.fn.bufnr(kulala_name)
-          return curl.requests_no == requests_no and ui_buf > 0 and (predicate == nil or predicate())
+          return curl.requests_no == requests_no
+            and ui_buf > 0
+            and CMD.queue.status ~= "running"
+            and (predicate == nil or predicate())
         end)
       end
 
@@ -70,6 +74,10 @@ describe("requests", function()
     end)
 
     after_each(function()
+      -- a run ends after its last response is handled; let that finish before the next test starts
+      vim.wait(3000, function()
+        return CMD.queue.status ~= "running"
+      end, 10)
       h.delete_all_bufs()
       curl.reset()
       system.reset()
@@ -130,6 +138,7 @@ describe("requests", function()
       })
     end)
 
+    -- @scenario specs/behaviours/script-filter-env.feature: The jq directive replaces the response body with the filter output
     it("filters response with @jq", function()
       h.create_buf(
         ([[
@@ -235,6 +244,7 @@ describe("requests", function()
       assert.has_string(result, expected)
     end)
 
+    -- @scenario specs/behaviours/http-request-variables.feature: A named response body path reads a value from an earlier response
     it("has access to request and response data through request variables", function()
       vim.cmd.edit(h.expand_path("requests/advanced_F.http"))
 
@@ -293,6 +303,7 @@ describe("requests", function()
       assert.has_string(result, expected)
     end)
 
+    -- @scenario specs/behaviours/http-scripts-and-flow.feature: A request.skip call in a pre-request script stops that request
     it("skips request conditionally", function()
       kulala_config.halt_on_error = false
       curl.stub { ["*"] = { body = '{ "foo": "bar" }' } }
@@ -350,6 +361,8 @@ describe("requests", function()
       assert.is_same(2, curl.requests_no)
     end)
 
+    -- @scenario specs/behaviours/http-curl-flags.feature: An accept chunked tag streams the response as chunks arrive
+    -- @scenario specs/behaviours/script-run.feature: The accept chunked setting shows each chunk as it arrives
     it("shows chunks as they arrive", function()
       local lines = h.to_table(
         [[
@@ -360,11 +373,11 @@ describe("requests", function()
       )
 
       local last_result = "none"
-      local assert_chunk = function(system, errors, chunk, expected)
+      local assert_chunk = function(sys, errors, chunk, expect)
         curl.stub { ["*"] = { body = chunk } }
-        curl.request(system)
+        curl.request(sys)
 
-        system.args.opts.stderr(_, errors)
+        sys.args.opts.stderr(nil, errors)
 
         vim.wait(1000, function()
           ui_buf = h.get_kulala_buf()
@@ -372,17 +385,17 @@ describe("requests", function()
         end)
 
         result = ui_buf ~= -1 and h.get_buf_lines(ui_buf):to_string() or ""
-        assert.has_string(result, expected)
+        assert.has_string(result, expect)
 
         last_result = result
       end
 
       system.stub({ "curl" }, {
-        on_call = function(system)
-          if vim.tbl_contains(system.args.cmd, "-N") then
-            assert_chunk(system, "Waiting..", "Waiting..", "")
-            assert_chunk(system, "Connected..", "Body 1", "Body 1")
-            assert_chunk(system, "Connected..", "Body 1 Body 2", "Body 1 Body 2")
+        on_call = function(sys)
+          if vim.tbl_contains(sys.args.cmd, "-N") then
+            assert_chunk(sys, "Waiting..", "Waiting..", "")
+            assert_chunk(sys, "Connected..", "Body 1", "Body 1")
+            assert_chunk(sys, "Connected..", "Body 1 Body 2", "Body 1 Body 2")
           end
         end,
       })
@@ -433,6 +446,7 @@ describe("requests", function()
       assert.has_string(result, expected)
     end)
 
+    -- @scenario specs/behaviours/editor-api-and-import.feature: The g key downloads the GraphQL schema next to the http file
     it("downloads GraphQL schema", function()
       curl.stub {
         ["https://countries.trevorblades.com"] = {
@@ -578,6 +592,7 @@ describe("requests", function()
       assert.has_string(request.body_computed, '"variables":{"id":1}')
     end)
 
+    -- @scenario specs/behaviours/editor-api-and-import.feature: after_next_request callbacks run for one request only
     it("runs API callbacks", function()
       curl.stub {
         ["https://httpbin.org/simple"] = {
@@ -771,11 +786,11 @@ describe("requests", function()
     end)
 
     describe("shared request block", function()
-      local output
+      local shared_output
 
       before_each(function()
         curl.stub { ["*"] = { body = '{ "json": { "document_var": "var"} }' } }
-        output = h.Output.stub()
+        shared_output = h.Output.stub()
 
         h.create_buf(
           ([[
@@ -853,7 +868,7 @@ describe("requests", function()
       end)
 
       after_each(function()
-        output.reset()
+        shared_output.reset()
       end)
 
       it("runs all requests with shared block - once", function()
@@ -878,9 +893,10 @@ describe("requests", function()
           "JS: PRE TEST\n",
           "post request 2\n",
           "JS: POST TEST\n",
-        }, output.log)
+        }, shared_output.log)
       end)
 
+      -- @scenario specs/behaviours/http-shared-blocks.feature: A Shared each block runs its shared requests before each request
       it("runs all requests with shared block - each", function()
         h.delete_all_bufs()
         h.create_buf(
@@ -930,11 +946,11 @@ describe("requests", function()
           "JS: PRE TEST\n",
           "post request 1\n",
           "JS: POST TEST\n",
-        }, output.log)
+        }, shared_output.log)
 
         curl.requests = {}
         curl.requests_no = 0
-        output.log = {}
+        shared_output.log = {}
 
         h.send_keys("50j") -- request 2
         kulala.run()
@@ -952,7 +968,7 @@ describe("requests", function()
           "JS: PRE TEST\n",
           "post request 2\n",
           "JS: POST TEST\n",
-        }, output.log)
+        }, shared_output.log)
       end)
 
       describe("executes shared block without url", function()
@@ -983,7 +999,7 @@ describe("requests", function()
           assert.is_same({
             "pre request 0\n",
             "JS: PRE TEST\n",
-          }, output.log)
+          }, shared_output.log)
         end)
 
         it("with nested requests", function()
@@ -1078,7 +1094,7 @@ describe("requests", function()
         assert.is_same({
           "post request 0\n",
           "JS: PRE TEST\n",
-        }, output.log)
+        }, shared_output.log)
       end)
     end)
   end)

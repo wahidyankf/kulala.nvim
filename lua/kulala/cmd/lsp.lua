@@ -56,10 +56,7 @@ local function generic_source(source)
 
     if global then
       label = label:gsub("^([^%-]+)", "%1-global")
-      table.insert(
-        items,
-        table.insert(items, make_item(label, description, kind, text, documentation, text, format, score))
-      )
+      table.insert(items, make_item(label, description, kind, text, documentation, text, format, score))
     end
   end)
 
@@ -157,7 +154,6 @@ local function document_variables()
 end
 
 local function dynamic_variables()
-  local kind = lsp_kind.Variable
   local items = {}
 
   local auth_vars = {
@@ -172,7 +168,7 @@ local function dynamic_variables()
     table.insert(items, make_item(name, "Dynamic var", lsp_kind.Variable, name, value, name))
   end)
 
-  kind = lsp_kind.Snippet
+  local kind = lsp_kind.Snippet
   local format = lsp_format.Snippet
 
   vim.iter(auth_vars):each(function(name, value)
@@ -182,13 +178,18 @@ local function dynamic_variables()
   return items
 end
 
+-- The buffer and line that cache.env_variables was read for. get_document moves the cache key to the request first, so
+-- the environment keeps its own key: a value read for an earlier document is not used for this one.
+local env_key
+
 local function env_variables()
   local kind = lsp_kind.Variable
   local items = {}
 
-  if not cache:is_fresh() or not cache.env_variables then
+  local key = state.current_buffer .. ":" .. state.current_line
+  if key ~= env_key or not cache.env_variables then
     cache.env_variables = Env.get_env() or {}
-    cache:update()
+    env_key = key
   end
 
   vim.iter(cache.env_variables):each(function(name, value)
@@ -272,13 +273,14 @@ local function get_graphql_fields(req_name, fields)
       local details = { "`type`: " .. get_graphql_type(req_name, field.name, field.type) }
       local args = get_graphql_args(req_name, field.name, field.args)
 
-      _ = #args > 0
-        and table.insert(details, "\n**args**:\n" .. vim
+      if #args > 0 then
+        table.insert(details, "\n**args**:\n" .. vim
           .iter(args)
           :fold("", function(acc, item)
             return acc .. item.documentation.value .. "\n"
           end)
           :gsub("\n$", ""))
+      end
 
       local item = make_item(field.name, "GQL:field", kind, field.name, table.concat(details, "\n"), field.name)
       item.args = args
@@ -298,12 +300,13 @@ local function get_graphql_types(req_name, types)
       local details = {}
 
       table.insert(details, "**kind**: " .. type.kind)
-      _ = type.description and table.insert(details, "**description:** " .. type.description)
+      if type.description then table.insert(details, "**description:** " .. type.description) end
 
-      _ = #fields > 0
-        and table.insert(details, "\n**fields:**\n\n" .. vim.iter(fields):fold("", function(acc, item)
+      if #fields > 0 then
+        table.insert(details, "\n**fields:**\n\n" .. vim.iter(fields):fold("", function(acc, item)
           return acc .. item.documentation.value .. "\n"
         end))
+      end
 
       local item = make_item(type.name, "GQL:type", kind, type.name, table.concat(details, "\n"), type.name)
       item.fields = fields
@@ -341,8 +344,9 @@ local function graphql()
 
     if not schema then
       -- show warining only once
-      _ = not cache.graphql[schema_name]
-        and Logger.warn("Cannot find " .. schema_path .. ". LSP GraphQL features will not be available.")
+      if not cache.graphql[schema_name] then
+        Logger.warn("Cannot find " .. schema_path .. ". LSP GraphQL features will not be available.")
+      end
       cache.graphql[schema_name] = "no_schema"
       return {}
     end
@@ -745,11 +749,13 @@ local function new_server()
     function srv.request(method, params, handler)
       local status, error = xpcall(function()
         set_current_buf(params)
-        _ = handlers[method] and handler(nil, handlers[method](params))
+        if handlers[method] then handler(nil, handlers[method](params)) end
       end, debug.traceback)
 
       if not status then
         require("kulala.logger").error("Errors in Kulala LSP:\n" .. (error or ""), 2, { report = true })
+        -- A request that gets no reply leaves the client waiting for its timeout, so it hears the failure.
+        handler({ code = -32603, message = vim.split(error or "", "\n")[1] }, nil)
       end
 
       return true
@@ -780,28 +786,25 @@ end
 function M.start_lsp(buf, ft)
   local server = new_server()
 
-  local dispatchers = {
-    on_exit = function(code, signal)
-      Logger.error("Server exited with code " .. code .. " and signal " .. signal)
-    end,
-  }
-
   local actions = vim.list_extend(code_actions_http(), code_actions_fmt())
 
-  local client_id = vim.lsp.start({
+  local client_id = vim.lsp.start {
     name = "kulala",
     cmd = server,
     root_dir = ft,
     bufnr = buf,
+    on_exit = function(code, signal)
+      Logger.error("Server exited with code " .. code .. " and signal " .. signal)
+    end,
     on_attach = function(client, bufnr)
-      _ = (ft == "http" or ft == "rest") and Diagnostics.setup(bufnr)
-      _ = Config.options.lsp.on_attach and Config.options.lsp.on_attach(client, bufnr)
+      if ft == "http" or ft == "rest" then Diagnostics.setup(bufnr) end
+      if Config.options.lsp.on_attach then Config.options.lsp.on_attach(client, bufnr) end
     end,
     commands = vim.iter(actions):fold({}, function(acc, action)
       acc[action.command] = action.fn
       return acc
     end),
-  }, dispatchers)
+  }
 
   return client_id
 end

@@ -7,8 +7,6 @@ local Parser = require("kulala.parser.document")
 local Parser_utils = require("kulala.parser.utils")
 local Var_parser = require("kulala.parser.string_variables_parser")
 
-local lsp = vim.lsp
-
 local M = {}
 
 local Postman = {
@@ -194,7 +192,7 @@ local function get_url(request)
   url.host = host or authority
   url.port = port
 
-  if not path_query_fragment then
+  if not path_query_fragment or path_query_fragment == "" then
     url.path = "/"
   else
     local path = path_query_fragment:match("^([^?#]*)")
@@ -236,8 +234,8 @@ local function parse_formdata(body, boundary)
     body = body:sub(4 + #boundary + #part)
   end
 
-  for _, part in ipairs(parts) do
-    local headers, content = part:match("(.-)\r\n\r\n(.*)")
+  for _, section in ipairs(parts) do
+    local headers, content = section:match("(.-)\r\n\r\n(.*)")
 
     if headers and content then
       local name = headers:match('name="([^"]+)"')
@@ -249,7 +247,7 @@ local function parse_formdata(body, boundary)
       --TODO: get file contents as value
       if filename then
         item.type = "file"
-        item.src = filename
+        item.src = vim.fs.basename(filename)
       else
         item.type = "text"
         item.value = content
@@ -328,6 +326,9 @@ local function get_auth(request)
     table.insert(auth.bearer, { key = "token", value = token })
   end
 
+  -- A request with no supported authorization is marked as No Auth: an empty type is not a Postman auth type.
+  if auth.type == "" then auth.type = "noauth" end
+
   return auth
 end
 
@@ -390,7 +391,7 @@ local function get_env(path)
   Db.set_current_buffer(temp_buf or current_buf)
   local env = Env.get_env() or {}
 
-  _ = temp_buf and vim.api.nvim_buf_delete(temp_buf, { force = true })
+  if temp_buf then vim.api.nvim_buf_delete(temp_buf, { force = true }) end
   return env
 end
 
@@ -406,19 +407,19 @@ local function to_postman(path, export_type)
 
   local env = get_env(files[1])
 
-  vim.iter(files):each(function(path)
-    local lines = vim.split(Fs.read_file(path) or "", "\n")
+  vim.iter(files):each(function(file_path)
+    local lines = vim.split(Fs.read_file(file_path) or "", "\n")
 
     local requests = Parser.get_document(lines)
     local variables = {}
 
     if #requests == 0 then return end
 
-    local filename = vim.fn.fnamemodify(path, ":t:r")
+    local filename = vim.fn.fnamemodify(file_path, ":t:r")
 
     local item_group = new(Postman.item_group, {
       name = filename,
-      description = "Kulala Export: " .. path,
+      description = "Kulala Export: " .. file_path,
     })
 
     vim.iter(requests):each(function(request)
@@ -440,7 +441,7 @@ local function to_postman(path, export_type)
       table.insert(item_group.item, item)
 
       Parser.apply_shared_data(request.shared, request)
-      variables = vim.tbl_extend("force", request.variables, get_variables(request, env))
+      variables = vim.tbl_extend("force", variables, request.variables, get_variables(request, env))
     end)
 
     table.insert(collection.item, item_group)

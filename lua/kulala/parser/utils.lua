@@ -89,19 +89,6 @@ M.get_header_value = function(headers, header, dont_ignore_case)
   end
 end
 
----Get the name of a header from the request
----@param headers table The headers to check
----@param header string The header name to check
----@param dont_ignore_case boolean|nil If true, the header name will be case sensitive
----@return string|nil
-M.get_header_name = function(headers, header, dont_ignore_case)
-  header = dont_ignore_case and header or header:lower()
-  for k, _ in pairs(headers) do
-    if k:lower() == header then return k end
-  end
-  return nil
-end
-
 ---Get a header from the request
 ---@param headers table The headers to check
 ---@param header string The header name to check

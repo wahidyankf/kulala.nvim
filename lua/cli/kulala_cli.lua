@@ -2,14 +2,33 @@
 
 --TODO: make windows compatible: paths and install scripts
 
---# selene: allow(unscoped_variables)
---# selene: allow(unused_variable)
---# selene: allow(undefined_variable)
-
 local kulala_path
+local request_timeout
+local Argparse, Cmd, Colors, Config, Db, Export, Fmt, Globals, Logger, Parser, Ui, UI_utils
 
 local args = {}
 local opts = {}
+
+-- The file-system reads of a run, in one table: a unit test replaces them, so the run reaches no disk.
+local host = {
+  file_exists = function(path)
+    local file = io.open(path)
+    if file then file:close() end
+    return file ~= nil
+  end,
+  is_dir = function(path)
+    return vim.fn.isdirectory(path) == 1
+  end,
+  glob = function(pattern)
+    return vim.fn.glob(pattern, false, true)
+  end,
+  edit = function(path)
+    vim.cmd.edit(path)
+  end,
+  root = function(path)
+    return vim.fs.root(path, ".gitignore")
+  end,
+}
 
 local setup = function()
   pcall(require, "nvim-treesitter")
@@ -26,7 +45,7 @@ local setup = function()
   UI_utils = require("kulala.ui.utils")
   Logger = require("kulala.logger")
 
-  Request_timout = 10000
+  request_timeout = 10000
   vim.o.columns = 120
 
   Config = Config.setup(vim.tbl_deep_extend("force", opts, {
@@ -44,7 +63,7 @@ end
 
 local function init()
   local script_path = debug.getinfo(1).source:sub(2)
-  kulala_path = vim.fs.root(script_path, ".gitignore")
+  kulala_path = host.root(script_path)
 
   if not kulala_path then
     vim.print("Kulala is not found. Please install Kulala.nvim")
@@ -59,7 +78,7 @@ local function init()
   local plugins = vim.fn.stdpath("data")
   local treesitter_path = vim.fs.find("nvim-treesitter", { path = plugins, type = "directory", limit = 1 })[1]
 
-  _ = treesitter_path and vim.opt.rtp:prepend(treesitter_path)
+  if treesitter_path then vim.opt.rtp:prepend(treesitter_path) end
 end
 
 local function get_args()
@@ -143,7 +162,7 @@ local function print_response()
   pcall(vim.treesitter.start, ui_buf, filetype)
   vim.bo[ui_buf].syntax = "on"
 
-  _ = Config.ui.default_view == "verbose" and vim.cmd("so " .. kulala_path .. "/syntax/kulala_verbose_result.vim")
+  if Config.ui.default_view == "verbose" then vim.cmd("so " .. kulala_path .. "/syntax/kulala_verbose_result.vim") end
   vim.cmd("redraw")
 
   io.write("\n\n")
@@ -193,8 +212,8 @@ local function is_last()
 end
 
 local function run_file(file)
-  if not io.open(file) then return Logger.error("File not found: " .. file) end
-  vim.cmd.edit(file)
+  if not host.file_exists(file) then return Logger.error("File not found: " .. file) end
+  host.edit(file)
 
   local buf = vim.fn.bufnr(file)
   Db.set_current_buffer(buf)
@@ -222,7 +241,7 @@ local function run_file(file)
     if is_last() then processing = false end
   end)
 
-  vim.wait(Request_timout * #requests, function()
+  vim.wait(request_timeout * #requests, function()
     io.write(".")
     return not processing
   end)
@@ -242,8 +261,8 @@ end
 local function run_command()
   if #args.input == 0 then return Logger.error("No input file specified") end
 
-  _ = args.command == "export" and Export.export_requests(args.input[1])
-  _ = args.command == "import" and Fmt.convert(args.from, args.input[1])
+  if args.command == "export" then Export.export_requests(args.input[1]) end
+  if args.command == "import" then Fmt.convert(args.from, args.input[1]) end
 
   return true
 end
@@ -256,8 +275,8 @@ local function run()
   vim.iter(args.input):each(function(path)
     path = vim.fs.normalize(vim.fs.abspath(path))
 
-    if vim.fn.isdirectory(path) == 1 then
-      local files = vim.fn.glob(path .. "/*.http", false, true)
+    if host.is_dir(path) then
+      local files = host.glob(path .. "/*.http")
       if #files == 0 then return Logger.error("No HTTP files found in " .. path) end
 
       for _, file in ipairs(files) do
@@ -271,8 +290,9 @@ local function run()
   return status
 end
 
-local function main()
-  init()
+-- Runs one command line with the CLI config it is given. A unit test calls it directly.
+local function execute(cli_opts)
+  opts = cli_opts or {}
   get_args()
   setup()
 
@@ -281,6 +301,14 @@ local function main()
   vim.g.kulala_cli = nil
   return result
 end
+
+local function main()
+  init()
+  return execute(opts)
+end
+
+-- A test that requires this file gets the entry points and runs nothing; a run of the file executes it.
+if ... then return { execute = execute, host = host, init = init } end
 
 io.write("\n")
 os.exit(main() and 0 or 1)

@@ -40,8 +40,8 @@ describe("UI", function()
     }
 
     system = h.System.stub({ "curl" }, {
-      on_call = function(system)
-        curl.request(system)
+      on_call = function(sys)
+        curl.request(sys)
       end,
     })
 
@@ -86,6 +86,7 @@ describe("UI", function()
   end)
 
   describe("show output of requests", function()
+    -- @scenario specs/behaviours/editor-result-settings.feature: default_view picks the pane shown after each request
     it("in headers mode", function()
       kulala_config.default_view = "headers"
 
@@ -167,7 +168,7 @@ describe("UI", function()
         ([[
           -- @foobar=bar
           ;; @ENV_PROJECT = project_name
-          
+
           ## POST https://httpbin.org/advanced_1 HTTP/1.1
           /* Content-Type: application/json
         ]]):to_table(true),
@@ -319,6 +320,7 @@ describe("UI", function()
       assert.has_string(result, expected)
     end)
 
+    -- @scenario specs/behaviours/http-inspect-and-replay.feature: Replay sends the last request again from any buffer
     it("replays last request", function()
       kulala.run()
       wait_for_requests(1)
@@ -508,6 +510,7 @@ describe("UI", function()
       assert.has_string(result, "Status: 500")
     end)
 
+    -- @scenario specs/behaviours/editor-session-state.feature: Clearing the response history leaves no stored responses
     it("it clears responses history", function()
       h.create_buf(
         ([[
@@ -533,6 +536,7 @@ describe("UI", function()
   end)
 
   describe("UI features", function()
+    -- @scenario specs/behaviours/editor-result-settings.feature: display_mode decides whether results open as a split or a float
     it("opens results in split", function()
       kulala_config.display_mode = "split"
 
@@ -543,6 +547,7 @@ describe("UI", function()
       assert.is_truthy(win_config.split)
     end)
 
+    -- @scenario specs/behaviours/editor-result-settings.feature: display_mode decides whether results open as a split or a float
     it("opens results in float", function()
       kulala.run()
       wait_for_requests(1)
@@ -574,6 +579,7 @@ describe("UI", function()
       assert.is_false(vim.fn.bufexists(ui_buf) > 0)
     end)
 
+    -- @scenario specs/behaviours/http-inspect-and-replay.feature: Inspect shows the method, URL, headers and body of a request
     it("shows inspect window", function()
       h.set_buf_lines(
         http_buf,
@@ -619,16 +625,21 @@ describe("UI", function()
     it("pastes curl command", function()
       vim.fn.setreg(
         "+",
-        ([[curl -X 'POST' -v -s --data '{ "foo": "bar" }' -H 'Content-Type:application/json' -b 'cookie_key=value' --http1.1 -A 'kulala.nvim/4.10.0' 'https://httpbin.org/post']]):to_string(
-          true
-        )
+        (
+          [[curl -X 'POST' -v -s --data '{ "foo": "bar" }' -H 'Content-Type:application/json' -b 'cookie_key=value' ]]
+          .. [[--http1.1 -A 'kulala.nvim/4.10.0' 'https://httpbin.org/post']]
+        ):to_string(true)
       )
       h.set_buf_lines(http_buf, {})
 
       kulala.from_curl()
 
-      expected = ([[
-          # curl -X 'POST' -v -s --data '{ "foo": "bar" }' -H 'Content-Type:application/json' -b 'cookie_key=value' --http1.1 -A 'kulala.nvim/4.10.0' 'https://httpbin.org/post'
+      local curl_line = table.concat {
+        [[          # curl -X 'POST' -v -s --data '{ "foo": "bar" }' -H 'Content-Type:application/json' ]],
+        [[-b 'cookie_key=value' --http1.1 -A 'kulala.nvim/4.10.0' 'https://httpbin.org/post']],
+      }
+
+      expected = (curl_line .. "\n" .. [[
           POST https://httpbin.org/post HTTP/1.1
           content-type: application/json
           user-agent: kulala.nvim/4.10.0
@@ -657,15 +668,25 @@ describe("UI", function()
 
       kulala.copy()
 
-      expected = vim.fn.has("win32") == 1
-          and [[curl -X "POST" -v -s -H "Content-Type:application/json" --data-binary "{""foo"": ""bar""}" --cookie "cookie_key=value" -A "kulala.nvim/%s" "http://localhost:3001/request_1"]]
-        or [[curl -X 'POST' -v -s -H 'Content-Type:application/json' --data-binary '{"foo": "bar"}' --cookie 'cookie_key=value' -A 'kulala.nvim/%s' 'http://localhost:3001/request_1']]
+      local win_curl = table.concat {
+        [[curl -X "POST" -v -s -H "Content-Type:application/json" ]],
+        [[--data-binary "{""foo"": ""bar""}" --cookie "cookie_key=value" ]],
+        [[-A "kulala.nvim/%s" "http://localhost:3001/request_1"]],
+      }
+
+      local posix_curl = table.concat {
+        [[curl -X 'POST' -v -s -H 'Content-Type:application/json' --data-binary '{"foo": "bar"}' ]],
+        [[--cookie 'cookie_key=value' -A 'kulala.nvim/%s' 'http://localhost:3001/request_1']],
+      }
+
+      expected = vim.fn.has("win32") == 1 and win_curl or posix_curl
 
       expected = (expected):format(GLOBALS.VERSION):gsub("\n", "")
       result = vim.fn.getreg("+"):gsub("\n", "")
       assert.is.same(expected, result)
     end)
 
+    -- @scenario specs/behaviours/editor-result-settings.feature: With the winbar off the result window shows a help hint
     it("it shows help hint and window", function()
       kulala_config.winbar = false
 
@@ -684,6 +705,7 @@ describe("UI", function()
       assert.has_string(result, "Kulala Help")
     end)
 
+    -- @scenario specs/behaviours/editor-result-settings.feature: Winbar shows each pane tab with its key and the navigation hints
     it("shows winbar", function()
       kulala_config.winbar = true
       kulala_config.default_view = "body"
@@ -693,8 +715,9 @@ describe("UI", function()
       wait_for_requests(1)
 
       result = vim.api.nvim_get_option_value("winbar", { win = vim.fn.bufwinid(ui_buf) })
-      expected =
-        "%#KulalaTabSel# %1@v:lua.require'kulala.ui.winbar'.select_winbar_tab@Body (B) %*%X %#KulalaTab# %2@v:lua.require'kulala.ui.winbar'.select_winbar_tab@Report (R) %*%X %#KulalaTab# %3@v:lua.require'kulala.ui.winbar'.select_winbar_tab@Help (?) %*%X <- [ ] ->"
+      expected = "%#KulalaTabSel# %1@v:lua.require'kulala.ui.winbar'.select_winbar_tab@Body (B) %*%X %#KulalaTab# "
+        .. "%2@v:lua.require'kulala.ui.winbar'.select_winbar_tab@Report (R) %*%X %#KulalaTab# "
+        .. "%3@v:lua.require'kulala.ui.winbar'.select_winbar_tab@Help (?) %*%X <- [ ] ->"
       assert.same(expected, result)
     end)
   end)

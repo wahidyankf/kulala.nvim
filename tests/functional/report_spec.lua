@@ -30,8 +30,8 @@ describe("requests report", function()
     }
 
     system = h.System.stub({ "curl" }, {
-      on_call = function(system)
-        curl.request(system)
+      on_call = function(sys)
+        curl.request(sys)
       end,
     })
 
@@ -88,6 +88,7 @@ describe("requests report", function()
       assert.is_true(h.has_highlight(ui_buf, 0, report_config.headersHighlight))
     end)
 
+    -- @scenario specs/behaviours/editor-result-settings.feature: Report pane lists line, URL, status, time and duration for each request
     it("has request summary", function()
       vim.uv.os_setenv("TZ", "UTC")
 
@@ -119,6 +120,7 @@ describe("requests report", function()
       assert.is_true(h.has_highlight(ui_buf, 17, report_config.successHighlight))
     end)
 
+    -- @scenario specs/behaviours/script-report.feature: ui.report.show_asserts_output decides when assert output is shown
     it("correctly executes assertions", function()
       result = h.get_buf_lines(ui_buf):to_string()
 
@@ -149,6 +151,7 @@ describe("requests report", function()
       assert.is_true(h.has_highlight(ui_buf, 20, report_config.successHighlight))
     end)
 
+    -- @scenario specs/behaviours/editor-result-settings.feature: Report summary totals the requests and asserts when show_summary is on
     it("has summary stats", function()
       result = h.get_buf_lines(ui_buf)
       result = h.get_buf_lines(ui_buf)[24]
@@ -177,6 +180,8 @@ describe("requests report", function()
       assert.is_true(h.has_highlight(ui_buf, 24, report_config.errorHighlight))
     end)
 
+    -- @scenario specs/behaviours/editor-result-settings.feature: Report options show or hide script and assert output
+    -- @scenario specs/behaviours/script-report.feature: ui.report.show_script_output decides when script output is shown
     it("follows report config options - script output", function()
       report_config.show_script_output = true
       kulala.open()
@@ -203,6 +208,8 @@ describe("requests report", function()
       assert.is_not.has_string(result, "Test Script Output 2")
     end)
 
+    -- @scenario specs/behaviours/editor-result-settings.feature: Report options show or hide script and assert output
+    -- @scenario specs/behaviours/script-report.feature: ui.report.show_asserts_output decides when assert output is shown
     it("follows report config options - asserts output", function()
       report_config.show_asserts_output = false
       kulala.open()
@@ -224,6 +231,7 @@ describe("requests report", function()
       assert.is_not.has_string(result, '7: hasString: expected "Develop", got "Developer"')
     end)
 
+    -- @scenario specs/behaviours/script-report.feature: ui.report.show_summary set to false hides the Summary table
     it("has summary stats", function()
       report_config.show_summary = false
       kulala.open()

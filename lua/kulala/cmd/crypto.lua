@@ -6,6 +6,19 @@ local Logger = require("kulala.logger")
 
 local M = {}
 
+-- The process and temp-file calls, behind one table so a unit test can double them (tests/unit/README.md).
+M.boundary = {
+  tmpname = function()
+    return os.tmpname()
+  end,
+  execute = function(cmd)
+    return os.execute(cmd)
+  end,
+  remove = function(path)
+    return os.remove(path)
+  end,
+}
+
 ---Base64 encode the input string (standard encoding for OAuth2 Basic auth)
 ---@param input string Input string to be encoded
 ---@return string Standard Base64 encoded string
@@ -24,19 +37,24 @@ local function openssl_path()
   return Config.get().openssl_path or "openssl"
 end
 
+-- os.execute gives the raw wait status in Lua 5.1 (LuaJIT), where 0 is the only success. Lua 5.2 and later give true.
+local function succeeded(status)
+  return status == 0 or status == true
+end
+
 ---Generate a random PKCE verifier
 ---@return string|nil PKCE verifier
 M.pkce_verifier = function()
   local err_msg = "Failure to generate PKCE verifier: "
 
-  local output_file = os.tmpname()
+  local output_file = M.boundary.tmpname()
   local cmd = ("%s rand -out %s 32"):format(openssl_path(), output_file)
 
-  local ret = os.execute(cmd)
-  if not ret then return Logger.error(err_msg .. "failed to generate random bytes") end
+  local ret = M.boundary.execute(cmd)
+  if not succeeded(ret) then return Logger.error(err_msg .. "openssl rand failed") end
 
   local verifier = Fs.read_file(output_file, true)
-  os.remove(output_file)
+  M.boundary.remove(output_file)
 
   if not verifier then return Logger.error(err_msg .. "failed to read random bytes") end
 
@@ -50,31 +68,31 @@ end
 M.pkce_challenge = function(verifier, method)
   method = method or "S256"
 
-  if method == "Plain" then return verifier end
+  if method:lower() == "plain" then return verifier end
   if method:lower() ~= "s256" then return Logger.error("Unsupported PKCE method: " .. method) end
 
   local err_msg = "Failure to generate PKCE challenge: "
 
-  local input_file = os.tmpname()
+  local input_file = M.boundary.tmpname()
   if not Fs.write_file(input_file, verifier, true) then return Logger.error(err_msg .. "failed to open temp file") end
 
-  local output_file = os.tmpname()
+  local output_file = M.boundary.tmpname()
   local cmd = ("%s dgst -sha256 -binary -out %s %s"):format(openssl_path(), output_file, input_file)
 
-  local ret = os.execute(cmd)
-  if not ret then
-    os.remove(input_file)
+  local ret = M.boundary.execute(cmd)
+  if not succeeded(ret) then
+    M.boundary.remove(input_file)
     return Logger.error(err_msg .. "failed to generate SHA256 hash")
   end
 
   local hash = Fs.read_file(output_file, true)
   if not hash then
-    os.remove(input_file)
+    M.boundary.remove(input_file)
     return Logger.error(err_msg .. "failed to open hash output file")
   end
 
-  os.remove(input_file)
-  os.remove(output_file)
+  M.boundary.remove(input_file)
+  M.boundary.remove(output_file)
 
   return M.base64_encode(hash)
 end
@@ -107,41 +125,39 @@ M.jwt_encode = function(header, payload, key)
 
   -- Save the signing input to a temp file
   local signing_input = header_b64 .. "." .. payload_b64
-  local input_file = os.tmpname()
+  local input_file = M.boundary.tmpname()
 
   if not Fs.write_file(input_file, signing_input, false, true) then
     return Logger.error(err_msg .. "failed to open temp file")
   end
 
   -- Save the key to a temp file
-  local key_file = os.tmpname()
+  local key_file = M.boundary.tmpname()
   if not Fs.write_file(key_file, key, false, true) then
     return Logger.error(err_msg .. "failed to write key temp file")
   end
 
-  key_file = method == "sign" and key_file or '"' .. key .. '"'
+  -- An HMAC key goes to openssl as hex, so no shell reads its quotes or dollar signs.
+  local key_arg = method == "sign" and ("-sign " .. key_file)
+    or ("-mac HMAC -macopt hexkey:" .. (key:gsub(".", function(c)
+      return ("%02x"):format(c:byte())
+    end)))
 
   -- Sign with OpenSSL
-  local signature_file = os.tmpname()
-  local cmd = ("%s dgst -sha256 -%s %s -binary -out %s %s"):format(
-    openssl_path(),
-    method,
-    key_file,
-    signature_file,
-    input_file
-  )
+  local signature_file = M.boundary.tmpname()
+  local cmd = ("%s dgst -sha256 %s -binary -out %s %s"):format(openssl_path(), key_arg, signature_file, input_file)
 
-  local ret = os.execute(cmd)
-  if not ret then return Logger.error(err_msg .. "failed to sign with OpenSSL") end
+  local ret = M.boundary.execute(cmd)
+  if not succeeded(ret) then return Logger.error(err_msg .. "failed to sign with OpenSSL") end
 
   -- Read the signature
   local signature = Fs.read_file(signature_file, true)
   if not signature then return Logger.error(err_msg .. "failed to read signature") end
 
   -- Clean up temp files
-  os.remove(input_file)
-  os.remove(key_file)
-  os.remove(signature_file)
+  M.boundary.remove(input_file)
+  M.boundary.remove(key_file)
+  M.boundary.remove(signature_file)
 
   if not signature then return Logger.error(err_msg .. "failed to read signature") end
 

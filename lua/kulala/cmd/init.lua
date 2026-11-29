@@ -35,6 +35,11 @@ local queue = {
     table.insert(self.tasks, 1, self.previous_task)
     self:run_next()
   end,
+  cancel = function(self)
+    if self.job then self.job:kill(15) end -- SIGTERM to the running request
+    self.cancelled_job, self.job = self.job, nil
+    return self:reset()
+  end,
 }
 
 M.queue = queue:reset()
@@ -54,7 +59,12 @@ function queue.add(self, data, fn, pos, callback)
 end
 
 function queue.run_next(self)
-  if #self.tasks == 0 or self.status == "paused" then return end
+  if self.status == "paused" then return end
+  -- No task is left: the run has ended, including the response handling of its last request.
+  if #self.tasks == 0 then
+    self.status = "idle"
+    return
+  end
 
   local task = table.remove(self.tasks, 1)
 
@@ -179,7 +189,8 @@ local function inject_payload(errors, request)
   local lnum
 
   for i, line in ipairs(lines) do
-    if line:find("^>") and not lines[i + 1]:find("^>") then
+    local next_line = lines[i + 1] or "" -- a trace that ends on a request line has no next line
+    if line:find("^>") and not next_line:find("^>") then
       lnum = i
       break
     end
@@ -190,7 +201,7 @@ local function inject_payload(errors, request)
   local body = FS.read_file(request.body_temp_file) or ""
   body = #body > 1000 and request.body or body
 
-  _ = #vim.trim(body) > 0 and table.insert(lines, lnum + 1, "> Payload:\n\n" .. body .. "\n")
+  if #vim.trim(body) > 0 then table.insert(lines, lnum + 1, "> Payload:\n\n" .. body .. "\n") end
 
   return table.concat(lines, "\n")
 end
@@ -213,7 +224,8 @@ local function save_response(request_status, parsed_request)
 
   local responses = DB.global_update().responses
   if #responses > 0 and responses[#responses].id == id and responses[#responses].code == -1 then
-    table.remove(responses) -- remove the last response if it's the same request and status was unfinished (for chunked response)
+    -- remove the last response if it's the same request and status was unfinished (for chunked response)
+    table.remove(responses)
   end
 
   ---@type Response
@@ -282,7 +294,37 @@ local function process_response(request_status, parsed_request, callback)
   return response.status
 end
 
+-- The index of curl's error line: "curl: (N) ..." when curl writes one, else the last info line of the verbose trace
+-- that is not its closing line. With -v, curl reports a failed connection only as "* Failed to connect ...".
+local function curl_error_index(lines)
+  local info
+  for i = #lines, 1, -1 do
+    if lines[i]:find("^curl: %(") then return i end
+    if not info and lines[i]:find("^%* ") and not lines[i]:find("^%* [Cc]losing") then info = i end
+  end
+
+  return info
+end
+
+-- Splits the stderr of a failed request into the line that says why it failed, and the rest. The reason is the timeout,
+-- or the curl error line. The notice shows two lines at the default debug level, so the reason is the second line.
+local function split_reason(request_status)
+  local lines = vim.split(request_status.errors or "", "\n", { plain = true })
+
+  if request_status.code == 124 then
+    return ("Request timed out (%s ms)"):format(CONFIG.get().request_timeout or ""), table.concat(lines, "\n")
+  end
+
+  local index = curl_error_index(lines)
+  if not index then return nil, table.concat(lines, "\n") end
+
+  local reason = table.remove(lines, index)
+  return reason, table.concat(lines, "\n")
+end
+
 local function process_errors(request, request_status, processing_errors)
+  local reason, details = split_reason(request_status)
+
   if request_status.code == 124 then
     request_status.errors = ("%s\nRequest timed out (%s ms)"):format(
       request_status.errors or "",
@@ -290,14 +332,19 @@ local function process_errors(request, request_status, processing_errors)
     )
   end
 
-  local message = ("Errors in request %s at line: %s\n%s"):format(
-    request.url,
-    request.show_icon_line_number or "-",
-    request_status.errors or ""
-  )
+  local lines = {
+    ("Errors in request %s at line: %s"):format(
+      request.url,
+      request.request_line or request.show_icon_line_number or "-"
+    ),
+  }
+  if reason then table.insert(lines, reason) end
+  table.insert(lines, details)
+
+  local message = table.concat(lines, "\n")
 
   Logger.error(message, 2)
-  _ = processing_errors and Logger.error(processing_errors, 2, { report = true })
+  if processing_errors then Logger.error(processing_errors, 2, { report = true }) end
 
   request_status.errors = processing_errors and request_status.errors .. "\n" .. processing_errors
     or request_status.errors
@@ -314,15 +361,19 @@ local function handle_response(request_status, parsed_request, callback)
     success = code and process_response(request_status, parsed_request, callback)
   end, debug.traceback)
 
-  _ = not (code and processing_status) and process_errors(parsed_request, request_status, processing_errors)
-  _ = (not success and config.halt_on_error) and M.queue:reset() or M.queue:run_next()
+  if not (code and processing_status) then process_errors(parsed_request, request_status, processing_errors) end
+
+  local halted = (not success and config.halt_on_error) and M.queue:reset()
+  if not halted then M.queue:run_next() end
 
   callback(success, request_status.duration, parsed_request.show_icon_line_number)
 end
 
 local function received_unbffured(request, response)
   local unbuffered = vim.tbl_contains(request.cmd, "-N")
-  return unbuffered and response:find("Connected") and FS.file_exists(GLOBALS.BODY_FILE)
+  -- curl 8 prints "Established connection to" where older versions printed "Connected to"
+  local connected = response:find("Connected") or response:find("Established connection to")
+  return unbuffered and connected and FS.file_exists(GLOBALS.BODY_FILE)
 end
 
 local function process_pre_request_commands(request)
@@ -411,13 +462,17 @@ function process_request(requests, request, callback)
   local start_time = vim.uv.hrtime()
   local errors
 
-  if not check_executable(parsed_request.cmd) then return callback(false, 0, parsed_request.show_icon_line_number) end
+  if not check_executable(parsed_request.cmd) then
+    callback(false, 0, parsed_request.show_icon_line_number)
+    return config.halt_on_error and M.queue:reset() or M.queue:run_next()
+  end
 
   if parsed_request.method == "WS" or parsed_request.method == "WEBSOCKET" then
     return process_ws_request(parsed_request, callback)
   end
 
-  vim.system(parsed_request.cmd, {
+  local job
+  job = vim.system(parsed_request.cmd, {
     text = true,
     timeout = CONFIG.get().request_timeout,
     stderr = function(_, data)
@@ -433,11 +488,17 @@ function process_request(requests, request, callback)
       end
     end,
   }, function(job_status)
+    -- A request that Ctrl-c cancelled stores no response.
+    if job and M.queue.cancelled_job == job then return end
+    if M.queue.job == job then M.queue.job = nil end
+
     job_status.errors = errors
     job_status.duration = vim.uv.hrtime() - start_time
 
     handle_response(job_status, parsed_request, callback)
   end)
+
+  M.queue.job = job
 end
 
 ---@param request DocumentRequest
@@ -478,6 +539,8 @@ M.run_parser = function(requests, line_nr, callback)
       if execute_before_request(request) then
         initialize()
         process_request(requests, request, callback)
+      else
+        M.queue:run_next() -- a request that the hook stops does not hold up the requests after it
       end
     end)
   end

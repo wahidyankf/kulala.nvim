@@ -37,7 +37,14 @@ end
 local function get_http_client_env()
   create_env_file()
   Env.get_env()
-  return DB.find_unique("http_client_env") or Logger.error("No environment found")
+
+  -- An empty table is truthy, so the check counts environments, not the table.
+  local env = DB.find_unique("http_client_env") or {}
+  for key in pairs(env) do
+    if key ~= "$schema" and key ~= "$shared" then return env end
+  end
+
+  return Logger.error("No environment found")
 end
 
 local function get_env()
@@ -144,7 +151,7 @@ local open_telescope = function()
         actions.select_default:replace(function()
           local selection = action_state.get_selected_entry()
           actions.close(prompt_bufnr)
-          _ = selection and select_env(selection.value)
+          if selection then select_env(selection.value) end
         end)
 
         return true
@@ -215,7 +222,11 @@ end
 
 M.open = function()
   if has_snacks then
-    _ = snacks_picker.config.get().ui_select and open_snacks() or open_selector()
+    if snacks_picker.config.get().ui_select then
+      open_snacks()
+    else
+      open_selector()
+    end
   elseif has_fzf then
     open_fzf()
   elseif has_telescope then

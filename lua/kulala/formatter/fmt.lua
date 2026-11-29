@@ -58,16 +58,16 @@ M.check_formatter = function(callback, wait)
       vim.g.kulala_fmt_installing = false
     end)
 
-    _ = callback and callback()
+    if callback then callback() end
     progress.hide()
   end)
 
   Async.co_resume(co)
 
-  _ = wait and cmd_install:wait()
+  if wait then cmd_install:wait() end
   if not cmd_build then return false end -- close coutine if install failed ?
 
-  _ = wait and cmd_build:wait()
+  if wait then cmd_build:wait() end
 
   return false
 end
@@ -90,18 +90,20 @@ end
 ---@param from string|nil "postman"|"openapi"|"bruno"
 ---@param path string|nil Path to the file to convert
 M.convert = function(from, path)
-  local status, result = xpcall(M.check_formatter, debug.traceback, nil, true)
-  if not status then return Logger.error(("Errors updating formatter: %s"):format(result), 1, { report = true }) end
+  local status, check_result = xpcall(M.check_formatter, debug.traceback, nil, true)
+  if not status then
+    return Logger.error(("Errors updating formatter: %s"):format(check_result), 1, { report = true })
+  end
 
   path = type(path) == "string" and path or vim.fn.expand("%:p")
 
   local ext = vim.fn.fnamemodify(path, ":e")
-  local ft = ext:match("ya?ml") and "yaml" or ext:match("bruno") and "bruno"
+  local ft = ext:match("ya?ml") and "yaml" or ext:match("^bru") and "bruno"
   local cmd = vim.list_extend(vim.deepcopy(FMT_CMD), { "convert" })
 
   if ft == "bruno" then
     from = "bruno"
-    path = vim.fs.dirname(path)
+    path = vim.fn.isdirectory(path) == 1 and path or vim.fs.dirname(path)
   elseif ft == "yaml" then
     from = "openapi"
   end
@@ -118,7 +120,7 @@ M.convert = function(from, path)
   Logger.info(out)
 
   local file = table.remove(vim.split(out, " "))
-  _ = vim.fn.filereadable(file) == 1 and vim.cmd.edit(file)
+  if vim.fn.filereadable(file) == 1 then vim.cmd.edit(file) end
 end
 
 return M

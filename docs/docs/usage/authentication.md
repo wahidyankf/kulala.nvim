@@ -570,8 +570,8 @@ Example:
         key = vim.fn.stdpath("config") .. "/certs/localhost.key",
       },
       ["www.somewhere.com:8443"] = {
-        cert = "/home/userx/certs/somewhere.crt",
-        key = "/home/userx/certs/somewhere.key",
+        cert = "/path/to/certs/somewhere.crt",
+        key = "/path/to/certs/somewhere.key",
       },
     },
   },

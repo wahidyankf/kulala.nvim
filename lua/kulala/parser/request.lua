@@ -28,7 +28,8 @@ local M = {}
 ---
 ---@field headers table<string, string> -- The headers with variables and dynamic variables replaced
 ---@field headers_raw table<string, string> -- The headers as they appear in the document
----@field headers_display table<string, string> -- The headers with variables and dynamic variables replaced and sanitized
+---The headers with variables and dynamic variables replaced and sanitized
+---@field headers_display table<string, string>
 ---@field cookie string -- The cookie as it appears in the document
 ---
 ---@field body string|nil -- The body with variables and dynamic variables replaced
@@ -38,6 +39,7 @@ local M = {}
 ---(e.g. with binary files replaced with a placeholder)
 ---
 ---@field show_icon_line_number number|nil -- The line number to show the icon
+---@field request_line number|nil -- The line of the document where the request line starts
 ---
 ---@field redirect_response_body_to_files ResponseBodyToFile[]
 ---
@@ -58,7 +60,8 @@ local M = {}
 ---@class GrpcCommand
 ---@field address string|nil -- host:port, can be omitted if proto|proto-set is provided
 ---@field command string|nil -- describe|list
----@field symbol string|nil -- service method in service.method or service/method format, can be omitted if command is provided
+---Service method in service.method or service/method format, can be omitted if command is provided
+---@field symbol string|nil
 ---@field flags table <string,string>--- flags: import-path|proto|proto-set|plaintext
 local default_grpc_command = {
   address = nil,
@@ -117,8 +120,9 @@ local function encode_url(url, method)
   local urlencode = CONFIG.get().urlencode == "always"
   if urlencode and vim.uri_decode(url) ~= url then return url end
 
-  local index
-  local scheme, authority, path, query, fragment = "", "", "", "", ""
+  local _, index
+  local scheme, authority, query, fragment = "", "", "", ""
+  local path
   local url_encode = urlencode and STRING_UTILS.url_encode or STRING_UTILS.url_encode_skipencoded
 
   if method == "GRPC" then return url_encode(url, "/:%s") end
@@ -214,7 +218,7 @@ local function save_body_with_files(request)
   local graphql = false
   local result_path = FS.get_binary_temp_file("")
 
-  local result = io.open(result_path, "a+b")
+  local result = FS.open_handle(result_path, "a+b")
   if not result then return end
 
   local lines = vim.split(request.body_computed, "\n")
@@ -237,7 +241,8 @@ local function save_body_with_files(request)
         result:write("\n") -- to separate query and variables
       end
     else
-      line = (i ~= #lines or line:find("\r$")) and (line .. "\n") or line -- add newline only for multipart/form-data and if not last line
+      -- add newline only for multipart/form-data and if not last line
+      line = (i ~= #lines or line:find("\r$")) and (line .. "\n") or line
       ---@diagnostic disable-next-line: cast-local-type
       status = status and result:write(line)
     end
@@ -313,7 +318,13 @@ end
 local function process_pre_request_scripts(request)
   if #request.scripts.pre_request.inline + #request.scripts.pre_request.files == 0 then return true end
 
+  local raw_headers_before = vim.deepcopy(request.headers_raw or {})
   Scripts.run("pre_request", request)
+
+  -- A header that a script wrote to headers_raw is the one sent, as the docs describe
+  for name, value in pairs(request.headers_raw or {}) do
+    if raw_headers_before[name] ~= value then request.headers[name] = value end
+  end
 
   -- Process variables and headers again in case pre-request scripts modified them
   process_variables(request)
@@ -328,7 +339,7 @@ end
 local function process_body(request)
   local content_type_header_name, content_type_header_value = PARSER_UTILS.get_header(request.headers, "content-type")
 
-  if content_type_header_name and content_type_header_value and request.body and #request.body_computed > 0 then
+  if request.body and #request.body_computed > 0 then
     if content_type_header_value == "application/x-www-form-urlencoded" then
       request.body_computed = request.body_computed:gsub("\n", "")
     end
@@ -337,8 +348,19 @@ local function process_body(request)
 
     if status then
       request.body_temp_file = path
-      table.insert(request.cmd, request.curl.flags["data-urlencode"] and "--data-urlencode" or "--data-binary")
-      table.insert(request.cmd, "@" .. path)
+      local form = content_type_header_value == "application/x-www-form-urlencoded"
+      -- curl adds its own Content-Type to a body with none; an empty header turns that off, so the body goes as written
+      if not content_type_header_name then vim.list_extend(request.cmd, { "-H", "Content-Type:" }) end
+      if request.curl.flags["data-urlencode"] and form then
+        -- curl encodes a whole @file as one value, which would encode the = of each name=value pair too, so each pair
+        -- goes to curl as its own argument, where curl encodes only the value.
+        for _, pair in ipairs(vim.split(FS.read_file(path) or "", "&", { plain = true })) do
+          vim.list_extend(request.cmd, { "--data-urlencode", pair })
+        end
+      else
+        table.insert(request.cmd, request.curl.flags["data-urlencode"] and "--data-urlencode" or "--data-binary")
+        table.insert(request.cmd, "@" .. path)
+      end
     else
       Logger.error("Failed to create a temporary file for the request body")
     end
@@ -365,7 +387,7 @@ local function process_auth_headers(request)
         request.headers[auth_header_name] = nil
       end
     elseif authtype == "aws" then
-      local key, secret, optional = auth_header_value:match("^%w+%s([^%s]+)%s*([^%s]+)[%s$]+(.*)$")
+      local key, secret, optional = auth_header_value:match("^%w+%s+(%S+)%s+(%S+)%s*(.*)$")
       local token = optional:match("token:([^%s]+)")
       local region = optional:match("region:([^%s]+)")
       local service = optional:match("service:([^%s]+)")
@@ -469,16 +491,19 @@ local function process_custom_curl_flags(request)
   end
 
   vim.iter(request.curl.flags):each(function(flag, value)
-    if flag == "-k" or flag == "--insecure" then return end
-
     if flag == "data-urlencode" then
       request.curl.flags["data-urlencode"] = ""
       return
     end
 
-    local prefix = #flag > 1 and "--" or "-"
-    table.insert(flags, prefix .. flag)
-    _ = (value and #value > 0) and table.insert(flags, value)
+    -- A tag names its flag without dashes, so the insecure names are compared with the dashes added, and an insecure
+    -- flag that the config already adds is not added twice.
+    local name = (#flag > 1 and "--" or "-") .. flag
+    local already_insecure = vim.tbl_contains(flags, "--insecure") or vim.tbl_contains(flags, "-k")
+    if already_insecure and (name == "--insecure" or name == "-k") then return end
+
+    table.insert(flags, name)
+    if value and #value > 0 then table.insert(flags, value) end
   end)
 
   vim.iter(flags):each(function(flag)
@@ -503,7 +528,8 @@ end
 -- GPRC localhost:50051 helloworld.Greeter/SayHello
 -- GRPC localhost:50051 describe helloworld.Greeter.SayHello
 -- GRPC localhost:50051 describe|list
--- GRPC -d '{"name": "world"}' -import-path ../protos -proto helloworld.proto -plaintext localhost:50051 helloworld.Greeter/SayHello
+-- GRPC -d '{"name": "world"}' -import-path ../protos -proto helloworld.proto
+-- -plaintext localhost:50051 helloworld.Greeter/SayHello
 local function parse_grpc_command(request)
   local grpc_cmd = vim.deepcopy(default_grpc_command)
 
@@ -511,9 +537,9 @@ local function parse_grpc_command(request)
   local previous_flag = nil
 
   return vim.iter(vim.split(request.url, " ")):fold(grpc_cmd, function(cmd, part)
-    if part:find("GRPC") then -- method
-      -- skip
-    elseif part:find(":") and not part:find("=") then -- address
+    if part:find("GRPC") then return cmd end -- method
+
+    if part:find(":") and not part:find("=") then -- address
       cmd.address = part
       address_parsed = true
     elseif part:match("^describe$") or part:match("^list$") then -- command
@@ -547,7 +573,7 @@ local function build_grpc_command(request)
   vim.iter(flags):each(function(flag_value)
     local f, v = unpack(flag_value)
     table.insert(request.cmd, "-" .. f)
-    _ = (v and #v > 1) and table.insert(request.cmd, v)
+    if v and #v > 1 then table.insert(request.cmd, v) end
   end)
 
   vim.iter(request.headers):each(function(key, value)
@@ -556,9 +582,9 @@ local function build_grpc_command(request)
     table.insert(request.cmd, key .. value)
   end)
 
-  _ = grpc_command.address and table.insert(request.cmd, grpc_command.address)
-  _ = grpc_command.command and table.insert(request.cmd, grpc_command.command)
-  _ = grpc_command.symbol and table.insert(request.cmd, grpc_command.symbol)
+  if grpc_command.address then table.insert(request.cmd, grpc_command.address) end
+  if grpc_command.command then table.insert(request.cmd, grpc_command.command) end
+  if grpc_command.symbol then table.insert(request.cmd, grpc_command.symbol) end
 end
 
 local function build_curl_command(request)
@@ -570,13 +596,13 @@ local function build_curl_command(request)
   table.insert(request.cmd, "-w")
   table.insert(request.cmd, "@" .. FS.normalize_path(CURL_FORMAT_FILE))
 
-  _ = #request.request_target > 0 and vim.list_extend(request.cmd, { "--request-target", request.request_target })
+  if #request.request_target > 0 then vim.list_extend(request.cmd, { "--request-target", request.request_target }) end
 
   table.insert(request.cmd, "-X")
   table.insert(request.cmd, request.method)
   table.insert(request.cmd, "-v") -- verbose mode
 
-  _ = request.http_version and table.insert(request.cmd, "--http" .. request.http_version)
+  if request.http_version then table.insert(request.cmd, "--http" .. request.http_version) end
 
   toggle_chunked_mode(request)
 
@@ -592,7 +618,8 @@ local function build_curl_command(request)
   table.insert(request.cmd, request.url)
 end
 
----Gets data from specified DocumentRequest or a request within specified line or the first request in the list if no request or line is provided
+---Gets data from specified DocumentRequest or a request within specified line or the first request
+---in the list if no request or line is provided
 ---@param requests DocumentRequest[] List of document requests
 ---@param document_request DocumentRequest|nil The request to parse
 ---@param line_nr number|nil The line number where the request starts
@@ -610,8 +637,10 @@ function M.get_basic_request_data(requests, document_request, line_nr)
 
   request = vim.tbl_extend("keep", request, document_request)
 
-  request.url_raw = request.url_raw or document_request.url -- url_raw may be already set if the request is being replayed
-  request.body_raw = request.body_raw or document_request.body -- body_raw may be already set if the request is being replayed
+  -- url_raw may be already set if the request is being replayed
+  request.url_raw = request.url_raw or document_request.url
+  -- body_raw may be already set if the request is being replayed
+  request.body_raw = request.body_raw or document_request.body
 
   Table.remove_keys(request, { "comments", "body", "inlined_files" })
 
@@ -640,6 +669,10 @@ M.parse = function(requests, document_request)
   if not request then return end
 
   DB.current_request = request
+
+  -- A request line with no URL (a bare method) cannot be sent: the caller logs it as not parsed.
+  -- An asterisk target ("OPTIONS *") has no URL but is sent with its request target.
+  if request.url == "" and request.request_target == "" then return nil end
 
   local empty_request = false
   if not request.url then empty_request = true end -- shared blocks with no URL

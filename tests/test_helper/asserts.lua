@@ -73,7 +73,7 @@ local function has_strings(state, args)
 
     local found = o:find(pattern, 1, true) and true or false
     result = result and found
-    _ = not found and table.insert(mismatch, pattern)
+    if not found then table.insert(mismatch, pattern) end
   end)
 
   if not (mod and result) then

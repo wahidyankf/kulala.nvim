@@ -22,14 +22,14 @@ M.parse = function(body, path)
       local index = tonumber(key)
       if index then
         -- Lua arrays are 1-based, so we need to adjust the index
-        if result[index + 1] then
+        if result[index + 1] ~= nil then
           result = result[index + 1]
         else
           return nil -- Return nil if the index is out of bounds
         end
       else
         -- Otherwise, assume it's a key in an object
-        if result[key] then
+        if result[key] ~= nil then
           result = result[key]
         else
           return nil -- Return nil if the key is not found

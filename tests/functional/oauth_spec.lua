@@ -35,6 +35,17 @@ local parse_params = function(str)
   end)
 end
 
+-- The raw values of every `key=` parameter in an encoded query or form body, in order. Each repeated key gives its own
+-- entry, and nothing is joined.
+local raw_values = function(str, key)
+  local values = {}
+  for param in (str or ""):gmatch("[^&]+") do
+    local k, v = param:match("^([^=]*)=(.*)$")
+    if k == key then table.insert(values, v) end
+  end
+  return values
+end
+
 local update_env = function(tbl, private)
   local path = private and http_client_private_path or http_client_path
   local env = fs.read_json(path) or {}
@@ -79,26 +90,28 @@ describe("oauth", function()
         vim.wait(3000, function()
           return on_request
         end)
-        _ = on_request and on_request(redirect_request)
+        if on_request then on_request(redirect_request) end
       end)
 
       return true
     end)
 
     system = h.System.stub({ "curl" }, {
-      on_call = function(system)
-        local params = parse_params(system.args.cmd[#system.args.cmd - 1])
-        params.headers = system.args.cmd[8]
-        params.url = system.args.cmd[#system.args.cmd]
-        params.cmd = system.args.cmd
+      on_call = function(sys)
+        local body = sys.args.cmd[#sys.args.cmd - 1]
+        local params = parse_params(body)
+        params.raw_body = body
+        params.headers = sys.args.cmd[8]
+        params.url = sys.args.cmd[#sys.args.cmd]
+        params.cmd = sys.args.cmd
 
-        system.async = true
+        sys.async = true
 
-        system.add_log(params)
-        curl.request(system)
+        sys.add_log(params)
+        curl.request(sys)
 
         vim.schedule(function()
-          system.args.on_exit(system.completed)
+          sys.args.on_exit(sys.completed)
         end)
       end,
     })
@@ -132,7 +145,7 @@ describe("oauth", function()
     system.reset()
     on_request = nil
 
-    _ = type(cmd.queue.resume) == "table" and cmd.queue.resume:revert()
+    if type(cmd.queue.resume) == "table" then cmd.queue.resume:revert() end
     vim.ui.open:revert()
     tcp.server:revert()
 
@@ -168,6 +181,7 @@ describe("oauth", function()
     assert.is.same("stored_id_token", get_auth_header())
   end)
 
+  -- @scenario specs/behaviours/proto-oauth-tokens.feature: An expired access token is refreshed before the request is sent
   it("refreshes access token if it is expired", function()
     cmd.queue.resume:revert()
 
@@ -189,7 +203,8 @@ describe("oauth", function()
     assert.has_properties(get_request(), {
       audience = "kulala_api",
       client_id = "client_id",
-      client_secret = "client_secret",
+      -- The secret is sent in the Basic header by default, not in the body (RFC 6749 section 2.3.1).
+      headers = "Authorization: Basic Y2xpZW50X2lkOmNsaWVudF9zZWNyZXQ=",
       grant_type = "refresh_token",
       refresh_token = "refresh_token",
     })
@@ -215,11 +230,12 @@ describe("oauth", function()
       assert.has_properties(get_request(), {
         audience = "kulala_api",
         client_id = "client_id",
-        client_secret = "client_secret",
+        -- The secret is sent in the Basic header by default, not in the body (RFC 6749 section 2.3.1).
+        headers = "Authorization: Basic Y2xpZW50X2lkOmNsaWVudF9zZWNyZXQ=",
         grant_type = "password",
         password = "client_password",
-        scope = "scope:sample",
-        username = "test@mail.com",
+        scope = "scope%3Asample",
+        username = "test%40mail.com",
       })
 
       assert.has_properties(get_env(), {
@@ -276,7 +292,8 @@ describe("oauth", function()
         assert.has_properties(get_request(), {
           audience = "kulala_api",
           grant_type = "client_credentials",
-          headers = "Authorization: Basic dXNlcjEyMzo/cGFzcz4+",
+          -- The secret is form-encoded before base64 (RFC 6749 section 2.3.1): "?pass>>" is "%3Fpass%3E%3E".
+          headers = "Authorization: Basic dXNlcjEyMzolM0ZwYXNzJTNFJTNF",
           url = "https://token.url",
         })
 
@@ -315,6 +332,7 @@ describe("oauth", function()
         assert.is.same("new_access_token", get_auth_header())
       end)
 
+      -- @scenario specs/behaviours/http-oauth-crypto.feature: JWT is signed with HS256 or RS256
       it("generate JWT - HS256", function()
         cmd.queue.resume:revert()
 
@@ -347,7 +365,9 @@ describe("oauth", function()
           audience = "kulala_api",
           grant_type = "urn:ietf:params:oauth:grant-type:jwt-bearer",
           url = "https://token.url",
-          assertion = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJodHRwczovL3Rva2VuLnVybCIsImV4cCI6MTc0NjM2MDUwMCwiaWF0IjoxNzQ2MzYwNDk1LCJpc3MiOiJrdWxhbGEtc2VydmljZS1hY2NvdW50Iiwic2NvcGUiOiJkZXZzdG9yYWdlLnJlYWRfb25seSJ9.y58lczQ-y660InDrAy8kLMJa-sIKtWAhIwq5Pa199gE",
+          assertion = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJodHRwczovL3Rva2VuLnVybCIsImV4cCI6MTc0NjM2M"
+            .. "DUwMCwiaWF0IjoxNzQ2MzYwNDk1LCJpc3MiOiJrdWxhbGEtc2VydmljZS1hY2NvdW50Iiwic2NvcGUiOiJkZXZzdG9"
+            .. "yYWdlLnJlYWRfb25seSJ9.y58lczQ-y660InDrAy8kLMJa-sIKtWAhIwq5Pa199gE",
         })
 
         assert.has_properties(get_env(), {
@@ -358,13 +378,33 @@ describe("oauth", function()
         assert.is.same("new_access_token", get_auth_header())
       end)
 
+      -- @scenario specs/behaviours/http-oauth-crypto.feature: JWT is signed with HS256 or RS256
       it("generate JWT - RS256", function()
         cmd.queue.resume:revert()
 
         update_env {
           ["Grant Type"] = "Client Credentials",
           ["Client Credentials"] = "jwt",
-          private_key = "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC5cHDxLOlZKpgT\nLNEF18AlQkxOHwYuP3VOuAeCxwCMlICSmfVRCzl5Zv+36fVTnvSF5tp1J46JI6jD\nM3WIE9UmjcRA13TVfzkoRuEKOfd20/PVEoxAXt4h5xgT4yuuJB1+C+R4xcZY4ul7\neCar1YJ12JJEt8vnZRGEhpjE8FtGvCBdDQ2+d7Qhr2LL8PIYW6mS6++5uCBAno+4\nevOmE2GkeQAfosrkDLSjOtNzF9pEYA5BzW1ZuZJJyWukUvaze4MqFH/6XfqzFPtr\n5XfQo8Olifljteic6JQx9KcvhXI7v1owtCpjkqcXMtiXtR23mRws0h//outYR0o4\nfJuOmouVAgMBAAECggEALJ/lXfRb1yxL2llvl4Na5tx0dlw65Yg5146rqAnxlOLr\nqdvI0A7ubsudgAmaEtxupYZvTcAOKexd4VOR1gRHx/ZXou72W6Y4//tGjmpypbLN\nu5myDI+HzwrInYiOa2KfgkSkX3fgimVYoHDChZlkwq0yTb0ZIX8N3yFww/u/S17y\n4sP3/+94dR6KWZTuufsmknAvByVGtVe3bGszYo77DC3m7+Kx2mR88anuP9a2H3Jf\nldzVCPvJ4bboncTFItxERRiHX/N7xwmNO7MzL5WZRL+GPe9+P/Hr/PKokeQc+yEg\n0cfWqKG0tyTLArRGOOHZ3wHLGuqjSFc+RZiXoL3dxQKBgQDwGSMjdhKa+Ck6SwkU\n26vvTLN5XTwleG9w5Mhj3esKs0DROEGfksFmSCCkFNboDl11RJuUldNwa4AVyZoc\nPbA96jRJGK7AEcNOV9FwdEs8rc0Berfn6klQuE66gsVonIM9fRiq8pYnnZ552Urh\nuHxgQoQL5iWCdl/IZ4kai8FHJwKBgQDFuI/Dv7HjFS9bOkIP7pg/KKYzl6VsUSlp\nEkd67V9TLHwIToq+k2cjmPMRCKD6KYkhbyOMN3GJpk348h9xdY9reIOBAb7hotbs\nQCRYFmuiksKeDoaP8N7MSIjs2C1AMO80RbyB2jLF8R9VIE64xZmUs0RBki5vqvtZ\naqQbpqxs4wKBgQCMbmd7Ckh/k76pddHt/T5nTPl8dugDEpo78dSzdM1RCN9UgA8C\nAphT9sQAtJ+uQxiuyl4lXiy5iGb2V2BoPDylOiMyzdkIRltxqzO5DowjBZTu1JRU\ndVhEekiyFmLYeRLaGB0hf5oLuclDg7CkrX8x3jXVr9son4wOb2BlwnBd6QKBgALs\nZKvHRNEPuiCGLv3fUD720eZHYrnERXF5RLdLlTI8oSTaTHDe6xJ6q3VgBElOnelx\npDvpgfNAEz0QD2j1DQbQxFj+9pyNdNIPbLoksri3pMsDeffc3t50YBnoZFrjnlXO\nhigBWujUVNtEXAWdXlT1hZfWmnsqMwcybXS/NSNzAoGBAJekqSCvUQHdiNWq1BPp\nM998rdujTGmfYCdKLT+c0i1/s3YuGu/h87tTSjXi7Jmq/iNVM2+RoTaGvvD1b+ZC\nGLcVcsqa6qD77WRQZ3q+2sF8v2vSd9oHT0R2jA4U/zVyF9dFOV4tT09xrFh7vLXM\nfYsrQTaSEta7ynoUI5/9NJTJ\n-----END PRIVATE KEY-----\n",
+          private_key = "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC5cHDxLOlZK"
+            .. "pgT\nLNEF18AlQkxOHwYuP3VOuAeCxwCMlICSmfVRCzl5Zv+36fVTnvSF5tp1J46JI6jD\nM3WIE9UmjcRA13TVfzk"
+            .. "oRuEKOfd20/PVEoxAXt4h5xgT4yuuJB1+C+R4xcZY4ul7\neCar1YJ12JJEt8vnZRGEhpjE8FtGvCBdDQ2+d7Qhr2L"
+            .. "L8PIYW6mS6++5uCBAno+4\nevOmE2GkeQAfosrkDLSjOtNzF9pEYA5BzW1ZuZJJyWukUvaze4MqFH/6XfqzFPtr\n5"
+            .. "XfQo8Olifljteic6JQx9KcvhXI7v1owtCpjkqcXMtiXtR23mRws0h//outYR0o4\nfJuOmouVAgMBAAECggEALJ/lX"
+            .. "fRb1yxL2llvl4Na5tx0dlw65Yg5146rqAnxlOLr\nqdvI0A7ubsudgAmaEtxupYZvTcAOKexd4VOR1gRHx/ZXou72W"
+            .. "6Y4//tGjmpypbLN\nu5myDI+HzwrInYiOa2KfgkSkX3fgimVYoHDChZlkwq0yTb0ZIX8N3yFww/u/S17y\n4sP3/+9"
+            .. "4dR6KWZTuufsmknAvByVGtVe3bGszYo77DC3m7+Kx2mR88anuP9a2H3Jf\nldzVCPvJ4bboncTFItxERRiHX/N7xwm"
+            .. "NO7MzL5WZRL+GPe9+P/Hr/PKokeQc+yEg\n0cfWqKG0tyTLArRGOOHZ3wHLGuqjSFc+RZiXoL3dxQKBgQDwGSMjdhK"
+            .. "a+Ck6SwkU\n26vvTLN5XTwleG9w5Mhj3esKs0DROEGfksFmSCCkFNboDl11RJuUldNwa4AVyZoc\nPbA96jRJGK7AE"
+            .. "cNOV9FwdEs8rc0Berfn6klQuE66gsVonIM9fRiq8pYnnZ552Urh\nuHxgQoQL5iWCdl/IZ4kai8FHJwKBgQDFuI/Dv"
+            .. "7HjFS9bOkIP7pg/KKYzl6VsUSlp\nEkd67V9TLHwIToq+k2cjmPMRCKD6KYkhbyOMN3GJpk348h9xdY9reIOBAb7ho"
+            .. "tbs\nQCRYFmuiksKeDoaP8N7MSIjs2C1AMO80RbyB2jLF8R9VIE64xZmUs0RBki5vqvtZ\naqQbpqxs4wKBgQCMbmd"
+            .. "7Ckh/k76pddHt/T5nTPl8dugDEpo78dSzdM1RCN9UgA8C\nAphT9sQAtJ+uQxiuyl4lXiy5iGb2V2BoPDylOiMyzdk"
+            .. "IRltxqzO5DowjBZTu1JRU\ndVhEekiyFmLYeRLaGB0hf5oLuclDg7CkrX8x3jXVr9son4wOb2BlwnBd6QKBgALs\nZ"
+            .. "KvHRNEPuiCGLv3fUD720eZHYrnERXF5RLdLlTI8oSTaTHDe6xJ6q3VgBElOnelx\npDvpgfNAEz0QD2j1DQbQxFj+9"
+            .. "pyNdNIPbLoksri3pMsDeffc3t50YBnoZFrjnlXO\nhigBWujUVNtEXAWdXlT1hZfWmnsqMwcybXS/NSNzAoGBAJekq"
+            .. "SCvUQHdiNWq1BPp\nM998rdujTGmfYCdKLT+c0i1/s3YuGu/h87tTSjXi7Jmq/iNVM2+RoTaGvvD1b+ZC\nGLcVcsq"
+            .. "a6qD77WRQZ3q+2sF8v2vSd9oHT0R2jA4U/zVyF9dFOV4tT09xrFh7vLXM\nfYsrQTaSEta7ynoUI5/9NJTJ\n-----"
+            .. "END PRIVATE KEY-----\n",
           JWT = {
             header = {
               alg = "RS256",
@@ -391,7 +431,13 @@ describe("oauth", function()
           audience = "kulala_api",
           grant_type = "urn:ietf:params:oauth:grant-type:jwt-bearer",
           url = "https://token.url",
-          assertion = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJodHRwczovL3Rva2VuLnVybCIsImV4cCI6MTc0NjM2MDUwMCwiaWF0IjoxNzQ2MzYwNDk1LCJpc3MiOiJrdWxhbGEtc2VydmljZS1hY2NvdW50Iiwic2NvcGUiOiJkZXZzdG9yYWdlLnJlYWRfb25seSJ9.Q4G8JrXHIswxKMRu7QVEzTCGi5kL_EksoQjDGwOIBdU_Lc2XtrB0NOVhBIKPtKfkiWPlfdNBqsg1KMlfGGDFn7Ge1yARn97JELWyZN1TxCLuncyBgLxiwr8v9f1meX-Vj-Fj7DQQdgSQfBR3w0TDO74CDdtqRCozQFNudsrrVOnBgjutyQmwJeoICJTIN89Uk9RP2rkWDQES7bH2EZ4kDRqRFVTTi8N7bU4veGHlO0wYr4OB7nLclTDwzcwhL1Mzrv9wLYpDxDhbffwjVz8ZmfWBgUQFTaw_MxBOYq4Q5yhYPXLswH-NuFPDIFviKlbXJrkjARfOa3ghlKmuulTHtA",
+          assertion = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJodHRwczovL3Rva2VuLnVybCIsImV4cCI6MTc0NjM2M"
+            .. "DUwMCwiaWF0IjoxNzQ2MzYwNDk1LCJpc3MiOiJrdWxhbGEtc2VydmljZS1hY2NvdW50Iiwic2NvcGUiOiJkZXZzdG9"
+            .. "yYWdlLnJlYWRfb25seSJ9.Q4G8JrXHIswxKMRu7QVEzTCGi5kL_EksoQjDGwOIBdU_Lc2XtrB0NOVhBIKPtKfkiWPl"
+            .. "fdNBqsg1KMlfGGDFn7Ge1yARn97JELWyZN1TxCLuncyBgLxiwr8v9f1meX-Vj-Fj7DQQdgSQfBR3w0TDO74CDdtqRC"
+            .. "ozQFNudsrrVOnBgjutyQmwJeoICJTIN89Uk9RP2rkWDQES7bH2EZ4kDRqRFVTTi8N7bU4veGHlO0wYr4OB7nLclTDw"
+            .. "zcwhL1Mzrv9wLYpDxDhbffwjVz8ZmfWBgUQFTaw_MxBOYq4Q5yhYPXLswH-NuFPDIFviKlbXJrkjARfOa3ghlKmuul"
+            .. "THtA",
         })
 
         assert.has_properties(get_env(), {
@@ -428,6 +474,7 @@ describe("oauth", function()
       end)
     end)
 
+    -- @scenario specs/behaviours/proto-oauth-tokens.feature: The implicit grant returns the access token from the redirect
     it("grant type - Implicit", function()
       cmd.queue.resume:revert()
 
@@ -443,9 +490,10 @@ describe("oauth", function()
         access_type = "offline",
         audience = "kulala_api",
         client_id = "client_id",
-        redirect_uri = "http://localhost:8080",
+        -- Form values are percent-encoded: a space is %20 and ":" and "/" are %3A and %2F.
+        redirect_uri = "http%3A%2F%2Flocalhost%3A8080",
         response_type = "token",
-        scope = "scope:sample",
+        scope = "scope%3Asample",
       })
 
       -- Saves new access token
@@ -471,9 +519,9 @@ describe("oauth", function()
         access_type = "offline",
         audience = "kulala_api",
         client_id = "client_id",
-        redirect_uri = "http://localhost:8080",
+        redirect_uri = "http%3A%2F%2Flocalhost%3A8080",
         response_type = "code",
-        scope = "scope:sample",
+        scope = "scope%3Asample",
       })
 
       --- Starts tcp server to intercept the redirect request
@@ -490,10 +538,11 @@ describe("oauth", function()
       assert.has_properties(get_request(), {
         audience = "kulala_api",
         client_id = "client_id",
-        client_secret = "client_secret",
+        -- The secret is sent in the Basic header by default, not in the body (RFC 6749 section 2.3.1).
+        headers = "Authorization: Basic Y2xpZW50X2lkOmNsaWVudF9zZWNyZXQ=",
         code = "auth_code",
         grant_type = "authorization_code",
-        redirect_uri = "http://localhost:8080",
+        redirect_uri = "http%3A%2F%2Flocalhost%3A8080",
       })
 
       -- Saves new access token and refresh token
@@ -513,10 +562,10 @@ describe("oauth", function()
       curl.stub {
         ["https://device.url"] = {
           stdout = [[
-            { 
-              "device_code": "new_device_code", 
-              "user_code": "new_user_code", 
-              "verification_url": "verification_url", 
+            {
+              "device_code": "new_device_code",
+              "user_code": "new_user_code",
+              "verification_url": "verification_url",
               "interval": 1,
               "expires_in": 3600
             }
@@ -535,7 +584,7 @@ describe("oauth", function()
         access_type = "offline",
         audience = "kulala_api",
         client_id = "client_id",
-        scope = "scope:sample",
+        scope = "scope%3Asample",
       })
 
       -- Saves new device code and user code
@@ -556,7 +605,8 @@ describe("oauth", function()
         url = "https://token.url",
         audience = "kulala_api",
         client_id = "client_id",
-        client_secret = "client_secret",
+        -- The secret is sent in the Basic header by default, not in the body (RFC 6749 section 2.3.1).
+        headers = "Authorization: Basic Y2xpZW50X2lkOmNsaWVudF9zZWNyZXQ=",
         device_code = "new_device_code",
         grant_type = "urn:ietf:params:oauth:grant-type:device_code",
       })
@@ -578,7 +628,8 @@ describe("oauth", function()
       wait_for_requests(1)
 
       assert.has_properties(result.url_params, {
-        response_type = "code token",
+        -- A space in the response type is percent-encoded as %20.
+        response_type = "code%20token",
       })
     end)
 
@@ -662,8 +713,9 @@ describe("oauth", function()
         wait_for_requests(1)
 
         assert.has_properties(get_request(), {
-          client_id = "client_id client_id",
-          client_secret = "client_secret client_secret",
+          -- Each credential is sent once in the body, not twice.
+          client_id = "client_id",
+          client_secret = "client_secret",
         })
       end)
     end)
@@ -694,19 +746,26 @@ describe("oauth", function()
       kulala.run()
       wait_for_requests(1)
 
+      -- Each resource is a separate repeated parameter, in order. Values are percent-encoded:
+      -- ':' is %3A, '/' is %2F, and a space is %20.
+      local resources = {
+        "https%3A%2F%2Fmy-resource%2FresourceId1",
+        "https%3A%2F%2Fmy-resource%2FresourceId2",
+      }
+
       assert.has_properties(result.url_params, {
         ["my-custom-parameter"] = "my-custom-value",
-        resource = "https://my-resource/resourceId1 https://my-resource/resourceId2",
-        usage = "https://my-usage.com/",
+        usage = "https%3A%2F%2Fmy-usage.com%2F",
         state = "state",
       })
+      assert.same(resources, raw_values(result.url_params.url:match("%?(.+)"), "resource"))
 
       assert.has_properties(get_request(), {
         ["my-custom-parameter"] = "my-custom-value",
-        resource = "https://my-resource/resourceId1 https://my-resource/resourceId2",
-        audience = "https://my-audience.com/",
+        audience = "https%3A%2F%2Fmy-audience.com%2F",
         state = "state",
       })
+      assert.same(resources, raw_values(get_request().raw_body, "resource"))
 
       assert.has_properties(get_env(), {
         code = "auth_code",

@@ -3,6 +3,7 @@ local Db = require("kulala.db")
 local Fs = require("kulala.utils.fs")
 local Globals = require("kulala.globals")
 local Logger = require("kulala.logger")
+local ScriptUtils = require("kulala.parser.scripts.utils")
 local Table = require("kulala.utils.table")
 
 local M = {}
@@ -29,7 +30,7 @@ end
 local function get_response(_, name)
   return vim.iter(Db.global_update().responses):rfind(function(response)
     return response.name == name
-  end) or {}
+  end)
 end
 
 local assert = {
@@ -98,7 +99,9 @@ local client = {
   log = function(msg)
     msg = vim.inspect(msg)
     script_env.output[script_env.type] = script_env.output[script_env.type] .. msg .. "\n"
-    _ = not Config.options.ui.disable_script_print_output and Logger.info(msg, { title = "Kulala Lua Script Output" })
+    if not Config.options.ui.disable_script_print_output then
+      Logger.info(msg, { title = "Kulala Lua Script Output" })
+    end
   end,
   global = {},
   responses = setmetatable({}, { __index = get_response }),
@@ -137,7 +140,7 @@ local request = function()
   }
 end
 
-local function set_script_env(type, _request, _response)
+local function set_script_env(type, request_data, response_data)
   script_env.type = type
   script_env.output = vim.deepcopy(script_output)
   script_env.output.assert_output = Fs.read_json(Globals.ASSERT_OUTPUT_FILE) or script_env.output.assert_output
@@ -145,11 +148,11 @@ local function set_script_env(type, _request, _response)
   script_env.client = client
   script_env.client.global = Fs.read_json(Fs.get_global_scripts_variables_file_path()) or {}
 
-  script_env.request = _request or {}
-  script_env.request._environment = _request.environment -- make a copy of the original environment
+  script_env.request = request_data or {}
+  script_env.request._environment = request_data.environment -- make a copy of the original environment
   script_env.request.environment = nil -- clear the environment, so only new and modified variables are stored
 
-  script_env.response = _response or {}
+  script_env.response = response_data or {}
   script_env.assert = assert
 
   setmetatable(script_env, { __index = _G })
@@ -174,35 +177,37 @@ end
 
 ---@param type "pre_request" | "post_request"
 ---@param scripts ScriptData
----@param _request Request
----@param _response Response|nil
-M.run = function(type, scripts, _request, _response)
+---@param request_data Request
+---@param response_data Response|nil
+M.run = function(type, scripts, request_data, response_data)
   local status = false
-  local inline = table.concat(scripts.inline, "\n")
 
-  set_script_env(type, _request, _response)
+  set_script_env(type, request_data, response_data)
 
-  status = #inline > 0 and scripts.priority == "inline" and eval(inline, "inline script") or status
-
-  vim.iter(scripts.files):each(function(path)
-    local script = Fs.read_file(path)
-    if not script then return Logger.error("Error reading script file " .. path) end
-
-    status = eval(script, "file script") or status
-  end)
-
-  status = #inline > 0 and scripts.priority == "files" and eval(inline, "inline script") or status
+  for _, segment in ipairs(ScriptUtils.segments(scripts)) do
+    if segment.inline then
+      status = eval(table.concat(segment.inline, "\n"), "inline script") or status
+    else
+      local script = Fs.read_file(segment.file)
+      if script then
+        status = eval(script, "file script") or status
+      else
+        Logger.error("Error reading script file " .. segment.file)
+      end
+    end
+  end
 
   Fs.write_json(Fs.get_request_scripts_variables_file_path(), script_env.request.environment)
   Fs.write_json(Fs.get_global_scripts_variables_file_path(), script_env.client.global)
 
   restore_script_env()
 
-  _ = type == "pre_request" and Fs.write_file(Globals.SCRIPT_PRE_OUTPUT_FILE, script_env.output.pre_request)
-  _ = type == "post_request" and Fs.write_file(Globals.SCRIPT_POST_OUTPUT_FILE, script_env.output.post_request)
+  if type == "pre_request" then Fs.write_file(Globals.SCRIPT_PRE_OUTPUT_FILE, script_env.output.pre_request) end
+  if type == "post_request" then Fs.write_file(Globals.SCRIPT_POST_OUTPUT_FILE, script_env.output.post_request) end
 
-  _ = #script_env.output.assert_output.results > 0
-    and Fs.write_json(Globals.ASSERT_OUTPUT_FILE, script_env.output.assert_output, false, true)
+  if #script_env.output.assert_output.results > 0 then
+    Fs.write_json(Globals.ASSERT_OUTPUT_FILE, script_env.output.assert_output, false, true)
+  end
 
   return status
 end

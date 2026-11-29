@@ -10,8 +10,13 @@ local show_variable_info_text = function()
   local line = vim.api.nvim_get_current_line()
   local env = Env.get_env() or {}
 
-  local request = Parser.get_document() or {}
-  local variables = vim.tbl_extend("force", request.variables, env)
+  -- The variables of the request under the cursor, as the request sees them, with the env on top.
+  local requests = Parser.get_document() or {}
+  local cursor_line = vim.api.nvim_win_get_cursor(0)[1]
+  local request = vim.iter(requests):find(function(item)
+    return cursor_line >= item.start_line and cursor_line <= item.end_line
+  end) or requests[1] or {}
+  local variables = vim.tbl_extend("force", request.variables or {}, env)
 
   -- get variable under cursor
   -- a variable is a string that starts with two {{ and ends with two }}
@@ -32,11 +37,14 @@ local show_variable_info_text = function()
   local computed_variable = "{{" .. variable .. "}}"
   local variable_value = StringVariablesParser.parse(computed_variable, variables, env, true)
 
-  return Float.create(variable_value, { relative = "cursor", border = "rounded", auto_size = true }).win
+  return Float.create(
+    variable .. " = " .. variable_value,
+    { relative = "cursor", border = "rounded", auto_size = true }
+  ).win
 end
 
 local function hide_float(win, timer)
-  if win then vim.api.nvim_win_close(win, true) end
+  if win and vim.api.nvim_win_is_valid(win) then vim.api.nvim_win_close(win, true) end
   if timer then vim.fn.timer_stop(timer) end
 end
 

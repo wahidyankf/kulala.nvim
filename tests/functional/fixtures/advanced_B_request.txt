@@ -4,7 +4,7 @@
     body_computed = '{\n  "foo": 1,\n  "foobar": "bar"\n}',
     body_display = '{\n  "foo": 1,\n  "foobar": "bar"\n}',
     body_raw = '{\n  "foo": {{DEFAULT_TIMEOUT}},\n  "foobar": "{{foobar}}"\n}',
-    cmd = { "curl", "-s", "-D", "/home/yaro/.cache/nvim/kulala/headers.txt", "-o", "/home/yaro/.cache/nvim/kulala/body.txt", "-w", "@/home/yaro/projects/kulala.nvim/lua/kulala/utils/../parser/curl-format.json", "-X", "POST", "-v", "--data", '{\n  "foo": 1,\n  "foobar": "bar"\n}', "-H", "Accept:application/json", "-H", "Content-Type:application/json", "-H", "Date:Foobar", "--http1.1", "-A", "kulala.nvim/4.7.0", "--cookie-jar", "/home/yaro/.cache/nvim/kulala/cookies.txt", "https://httpbin.org/post" },
+    cmd = { "curl", "-s", "-D", "/path/to/.cache/nvim/kulala/headers.txt", "-o", "/path/to/.cache/nvim/kulala/body.txt", "-w", "@/path/to/projects/kulala.nvim/lua/kulala/utils/../parser/curl-format.json", "-X", "POST", "-v", "--data", '{\n  "foo": 1,\n  "foobar": "bar"\n}', "-H", "Accept:application/json", "-H", "Content-Type:application/json", "-H", "Date:Foobar", "--http1.1", "-A", "kulala.nvim/4.7.0", "--cookie-jar", "/path/to/.cache/nvim/kulala/cookies.txt", "https://httpbin.org/post" },
     ft = "text",
     headers = {
       Accept = "application/json",
