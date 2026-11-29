@@ -12,7 +12,7 @@ end
 M.get_os = function()
   if vim.fn.has("unix") == 1 then return "unix" end
   if vim.fn.has("mac") == 1 then return "mac" end
-  if vim.fn.has("win32") == 1 or vim.fn.has("win64") then return "windows" end
+  if vim.fn.has("win32") == 1 or vim.fn.has("win64") == 1 then return "windows" end
 
   return "unknown"
 end
@@ -127,7 +127,7 @@ end
 M.get_current_buffer_dir = function()
   -- Get the full path of the current buffer
   local buf_path = M.get_current_buffer_path()
-  buf_path = vim.fn.filereadable(buf_path) ~= 0 and buf_path or vim.uv.cwd()
+  if vim.fn.filereadable(buf_path) == 0 then return vim.uv.cwd() end
 
   -- Extract the directory part from the buffer path
   return vim.fn.fnamemodify(buf_path, ":p:h")
@@ -163,9 +163,16 @@ end
 M.find_all_http_files = function(path)
   path = vim.fn.isdirectory(path) == 1 and path or M.get_current_buffer_dir()
 
-  return vim.fs.find(function(name)
-    return name:match("%.http$") or name:match("%.rest$")
-  end, { path = path, type = "file", limit = 1000 })
+  -- Only the folder itself: vim.fs.find would search its subfolders too.
+  local files = {}
+  for name, kind in vim.fs.dir(path) do
+    if kind == "file" and (name:match("%.http$") or name:match("%.rest$")) then
+      table.insert(files, vim.fs.joinpath(path, name))
+      if #files == 1000 then break end
+    end
+  end
+
+  return files
 end
 
 -- Writes string to file
@@ -185,7 +192,7 @@ M.write_file = function(filename, content, append, binary)
 
   filename = M.get_file_path(filename)
 
-  f = io.open(filename, mode)
+  f = M.open_handle(filename, mode)
   if not f then return false end
 
   f:write(content)
@@ -199,7 +206,7 @@ end
 --- @return boolean
 --- @usage local p = fs.delete_file('Makefile')
 M.delete_file = function(filename)
-  return vim.fn.delete(filename) ~= 0
+  return vim.fn.delete(filename) == 0
 end
 
 -- Check if a file exists
@@ -342,6 +349,14 @@ M.get_plugin_path = function(paths)
   return vim.fs.normalize(root)
 end
 
+---Opens a file handle with io.open. A seam: unit tests double it, so no file is touched.
+---@param filename string
+---@param mode string
+---@return file*|nil
+M.open_handle = function(filename, mode)
+  return io.open(filename, mode)
+end
+
 ---Read a file with path absolute or relative to buffer dir
 ---@param filename string path absolute or relative to buffer dir
 ---@param is_binary boolean|nil
@@ -398,7 +413,7 @@ end
 M.get_temp_file = function(content, binary)
   local tmp_file = vim.fn.tempname()
   local mode = binary and "wb" or "w"
-  local f = io.open(tmp_file, mode)
+  local f = M.open_handle(tmp_file, mode)
 
   if not f then return end
 
@@ -416,7 +431,7 @@ end
 ---@param filename string
 ---@return string[]
 M.read_file_lines = function(filename)
-  local f = io.open(filename, "r")
+  local f = M.open_handle(filename, "r")
   local lines = {}
 
   if not f then return {} end
@@ -439,7 +454,7 @@ M.include_file = function(file, path)
   local status = true
   local BUFSIZE = 2 ^ 13 -- 8K
 
-  local file_to_include = io.open(path, "rb")
+  local file_to_include = M.open_handle(path, "rb")
   if not file_to_include then return end
 
   while true do

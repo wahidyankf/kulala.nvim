@@ -514,7 +514,7 @@ end
 M.interrupt_requests = function()
   if get_current_response().method == "WS" then return require("kulala.cmd.websocket").close() end
 
-  CMD.queue:reset()
+  CMD.queue:cancel()
   INLAY.clear("kulala.loading")
   hide_progress()
 end

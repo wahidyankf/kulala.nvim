@@ -112,7 +112,9 @@ export const Request = {
       return null;
     },
   },
-  method: req.method,
+  method: () => {
+    return req.method;
+  },
   url: {
     getRaw: () => {
       return req.url_raw;

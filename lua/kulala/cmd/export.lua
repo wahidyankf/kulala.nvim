@@ -192,7 +192,7 @@ local function get_url(request)
   url.host = host or authority
   url.port = port
 
-  if not path_query_fragment then
+  if not path_query_fragment or path_query_fragment == "" then
     url.path = "/"
   else
     local path = path_query_fragment:match("^([^?#]*)")
@@ -247,7 +247,7 @@ local function parse_formdata(body, boundary)
       --TODO: get file contents as value
       if filename then
         item.type = "file"
-        item.src = filename
+        item.src = vim.fs.basename(filename)
       else
         item.type = "text"
         item.value = content
@@ -325,6 +325,9 @@ local function get_auth(request)
 
     table.insert(auth.bearer, { key = "token", value = token })
   end
+
+  -- A request with no supported authorization is marked as No Auth: an empty type is not a Postman auth type.
+  if auth.type == "" then auth.type = "noauth" end
 
   return auth
 end
@@ -438,7 +441,7 @@ local function to_postman(path, export_type)
       table.insert(item_group.item, item)
 
       Parser.apply_shared_data(request.shared, request)
-      variables = vim.tbl_extend("force", request.variables, get_variables(request, env))
+      variables = vim.tbl_extend("force", variables, request.variables, get_variables(request, env))
     end)
 
     table.insert(collection.item, item_group)

@@ -51,6 +51,7 @@ M.show = function(buf, event, linenr, text)
   local show_icons = config.show_icons
 
   if not (config.show_icons and linenr) then return end
+  if not vim.api.nvim_buf_is_valid(buf) then return end
 
   local icon = config.icons.inlay[event] or ""
   linenr = math.max(linenr + (line_offset[show_icons] or 0), 1)

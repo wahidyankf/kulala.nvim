@@ -5,15 +5,17 @@ local FS = require("kulala.utils.fs")
 local Float = require("kulala.ui.float")
 local GLOBALS = require("kulala.globals")
 local Logger = require("kulala.logger")
+local ScriptUtils = require("kulala.parser.scripts.utils")
 local Shell = require("kulala.cmd.shell_utils")
 
 local M = {}
 
-local NPM_EXISTS = vim.fn.executable("npm") == 1
-local NODE_EXISTS = vim.fn.executable("node") == 1
-
-local NPM_BIN = vim.fn.exepath("npm")
-local NODE_BIN = vim.fn.exepath("node")
+-- The Node and npm executables, looked up once when the engine loads.
+-- A unit test replaces these fields (tests/unit/README.md).
+M.executables = {
+  node = { exists = vim.fn.executable("node") == 1, path = vim.fn.exepath("node") },
+  npm = { exists = vim.fn.executable("npm") == 1, path = vim.fn.exepath("npm") },
+}
 
 local SCRIPTS_DIR = FS.get_scripts_dir()
 local REQUEST_SCRIPTS_DIR = FS.get_request_scripts_dir()
@@ -63,7 +65,7 @@ M.install_dependencies = function(wait)
     FS.copy_dir(BASE_DIR, SCRIPTS_BUILD_DIR)
 
     cmd_install = Shell.run(
-      { NPM_BIN, "clean-install", "--prefix", SCRIPTS_BUILD_DIR },
+      { M.executables.npm.path, "clean-install", "--prefix", SCRIPTS_BUILD_DIR },
       { err_msg = "JS dependencies install failed: ", on_error = progress.hide },
       function()
         Async.co_resume(co)
@@ -72,7 +74,7 @@ M.install_dependencies = function(wait)
     Async.co_yield(co)
 
     cmd_build = Shell.run(
-      { NPM_BIN, "run", "build", "--prefix", SCRIPTS_BUILD_DIR },
+      { M.executables.npm.path, "run", "build", "--prefix", SCRIPTS_BUILD_DIR },
       { err_msg = "JS dependencies build failed: ", on_error = progress.hide },
       function()
         Async.co_resume(co)
@@ -152,15 +154,14 @@ local generate_all = function(script_type, scripts_data)
   local scripts = {}
   local script_path, script_cwd
 
-  for _, script_data in ipairs(scripts_data.files) do
-    script_path, script_cwd = generate_one(script_type, true, script_data)
+  for _, segment in ipairs(ScriptUtils.segments(scripts_data)) do
+    if segment.inline then
+      script_path, script_cwd = generate_one(script_type, false, segment.inline)
+    else
+      script_path, script_cwd = generate_one(script_type, true, segment.file)
+    end
     if script_path and script_cwd then table.insert(scripts, { path = script_path, cwd = script_cwd }) end
   end
-
-  script_path, script_cwd = generate_one(script_type, false, scripts_data.inline)
-
-  local pos = scripts_data.priority == "inline" and 1 or (#scripts + 1)
-  if script_path and script_cwd then table.insert(scripts, pos, { path = script_path, cwd = script_cwd }) end
 
   return scripts
 end
@@ -183,13 +184,15 @@ M.run = function(type, data)
   local disable_output = CONFIG.get().disable_script_print_output
 
   if scripts_is_empty(data) then return end
-  if not NODE_EXISTS then return Logger.error("node not found, please install nodejs") end
-  if not NPM_EXISTS then return Logger.error("npm not found, please install nodejs") end
+  if not M.executables.node.exists then return Logger.error("node not found, please install nodejs") end
+  if not M.executables.npm.exists then return Logger.error("npm not found, please install nodejs") end
 
   if not M.install_dependencies() then return end
 
   local scripts = generate_all(type, data)
   if #scripts == 0 then return end
+
+  local printed, errors = {}, nil
 
   for _, script in ipairs(scripts) do
     local buf_dir = FS.get_current_buffer_dir()
@@ -197,21 +200,25 @@ M.run = function(type, data)
 
     local output = vim
       .system(
-        { NODE_BIN, script.path },
+        { M.executables.node.path, script.path },
         { cwd = script.cwd, env = { NODE_PATH = node_path_resolver(buf_dir, script.cwd, data) } }
       )
       :wait()
 
     if output.stderr and not output.stderr:match("^%s*$") then
       if not disable_output then Logger.error(("Errors while running JS script: %s"):format(output.stderr)) end
-      FS.write_file(files[type], output.stderr)
+      errors = output.stderr
     end
 
     if output.stdout and not output.stdout:match("^%s*$") then
       _ = not disable_output and Logger.info(output.stdout, { title = "Kulala JS Script Output" })
-      if not FS.write_file(files[type], output.stdout) then return Logger.error("write " .. files[type] .. " fail") end
+      table.insert(printed, output.stdout)
     end
   end
+
+  -- The output of all the scripts of the phase, in the order they ran. Errors are kept only when nothing was printed.
+  local text = #printed > 0 and table.concat(printed) or errors
+  if text and not FS.write_file(files[type], text) then return Logger.error("write " .. files[type] .. " fail") end
 
   return true
 end

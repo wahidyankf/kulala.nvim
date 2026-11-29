@@ -11,12 +11,13 @@ syntax match ErrorNumber /\v\d+/
 highlight link ErrorNumber Number
 
 " Highlight JSON-like keys inside the details section
-syntax match JsonKey /@\=\w\+\ze":/ containedin=ALL
-highlight link JsonKey Error
+" Names are not JsonKey or JsonValue: Vim group names ignore case, so they would clash with the verbose view's JSONKey and JSONValue
+syntax match ErrorJsonKey /@\=\w\+\ze":/ containedin=ALL
+highlight link ErrorJsonKey Error
 
 " Highlight JSON-like values inside the details section
-syntax match JsonValue /: \zs".\{-}"/ containedin=ALL
-highlight link JsonValue String
+syntax match ErrorJsonValue /: \zs".\{-}"/ containedin=ALL
+highlight link ErrorJsonValue String
 
 " Highlight JSON-like structures (start and end braces)
 syntax match JsonBrace /[{}]/

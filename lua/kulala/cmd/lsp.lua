@@ -56,10 +56,7 @@ local function generic_source(source)
 
     if global then
       label = label:gsub("^([^%-]+)", "%1-global")
-      table.insert(
-        items,
-        table.insert(items, make_item(label, description, kind, text, documentation, text, format, score))
-      )
+      table.insert(items, make_item(label, description, kind, text, documentation, text, format, score))
     end
   end)
 
@@ -181,13 +178,18 @@ local function dynamic_variables()
   return items
 end
 
+-- The buffer and line that cache.env_variables was read for. get_document moves the cache key to the request first, so
+-- the environment keeps its own key: a value read for an earlier document is not used for this one.
+local env_key
+
 local function env_variables()
   local kind = lsp_kind.Variable
   local items = {}
 
-  if not cache:is_fresh() or not cache.env_variables then
+  local key = state.current_buffer .. ":" .. state.current_line
+  if key ~= env_key or not cache.env_variables then
     cache.env_variables = Env.get_env() or {}
-    cache:update()
+    env_key = key
   end
 
   vim.iter(cache.env_variables):each(function(name, value)
@@ -752,6 +754,8 @@ local function new_server()
 
       if not status then
         require("kulala.logger").error("Errors in Kulala LSP:\n" .. (error or ""), 2, { report = true })
+        -- A request that gets no reply leaves the client waiting for its timeout, so it hears the failure.
+        handler({ code = -32603, message = vim.split(error or "", "\n")[1] }, nil)
       end
 
       return true
@@ -782,19 +786,16 @@ end
 function M.start_lsp(buf, ft)
   local server = new_server()
 
-  local dispatchers = {
-    on_exit = function(code, signal)
-      Logger.error("Server exited with code " .. code .. " and signal " .. signal)
-    end,
-  }
-
   local actions = vim.list_extend(code_actions_http(), code_actions_fmt())
 
-  local client_id = vim.lsp.start({
+  local client_id = vim.lsp.start {
     name = "kulala",
     cmd = server,
     root_dir = ft,
     bufnr = buf,
+    on_exit = function(code, signal)
+      Logger.error("Server exited with code " .. code .. " and signal " .. signal)
+    end,
     on_attach = function(client, bufnr)
       if ft == "http" or ft == "rest" then Diagnostics.setup(bufnr) end
       if Config.options.lsp.on_attach then Config.options.lsp.on_attach(client, bufnr) end
@@ -803,7 +804,7 @@ function M.start_lsp(buf, ft)
       acc[action.command] = action.fn
       return acc
     end),
-  }, dispatchers)
+  }
 
   return client_id
 end

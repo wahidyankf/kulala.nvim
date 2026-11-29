@@ -44,7 +44,7 @@ M.check = function(health)
     local formatter = type(cfg) == "string" and config.contenttypes[cfg] or cfg
     formatter = formatter and formatter.formatter
 
-    if not formatter then
+    if not formatter or (type(formatter) == "table" and vim.fn.executable(formatter[1]) == 0) then
       Health.warn(("{%s} formatter not found"):format(format_type))
     else
       formatter = type(formatter) == "function" and { debug.getinfo(formatter, "S").source } or formatter

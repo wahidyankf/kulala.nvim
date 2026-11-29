@@ -108,7 +108,10 @@ local function get_current_request()
   if not request or not buf then return end
 
   local status, result = pcall(function()
-    return vim.fn.join(vim.api.nvim_buf_get_lines(buf, request.start_line - 2, request.end_line, false), "\n")
+    return vim.fn.join(
+      vim.api.nvim_buf_get_lines(buf, math.max(request.start_line - 2, 0), request.end_line, false),
+      "\n"
+    )
   end)
 
   return status and "```http\n" .. result .. "\n```" or ""

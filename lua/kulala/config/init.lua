@@ -46,7 +46,7 @@ end
 
 M.setup = function(config)
   M.user_config = config or {}
-  M.options = vim.tbl_deep_extend("force", M.defaults, M.user_config)
+  M.options = vim.tbl_deep_extend("force", vim.deepcopy(M.defaults), M.user_config)
 
   set_legacy_options()
   Parser.set_kulala_parser()

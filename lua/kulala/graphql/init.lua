@@ -23,7 +23,8 @@ M.download_schema = function()
   local filename = req.url:gsub("https?://", ""):match("([^/]+)")
   filename = Fs.get_current_buffer_dir() .. "/" .. filename .. ".graphql-schema.json"
 
-  local cmd = { Config.get().curl_path, "-s", "-o", filename, "-X", "POST" }
+  -- -f: an HTTP error page is a failed download, not a schema saved in its place.
+  local cmd = { Config.get().curl_path, "-s", "-f", "-o", filename, "-X", "POST" }
 
   for header_name, header_value in pairs(req.headers) do
     if header_name and header_value then

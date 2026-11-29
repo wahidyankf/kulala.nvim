@@ -15,8 +15,8 @@ end
 M.run = function(type, request, response)
   local scripts = request.scripts[type]
 
-  local lua = { inline = {}, files = {}, priority = scripts.priority }
-  local js = { inline = {}, files = {}, priority = scripts.priority }
+  local lua = { inline = {}, files = {}, positions = {}, priority = scripts.priority }
+  local js = { inline = {}, files = {}, positions = {}, priority = scripts.priority }
 
   local status
 
@@ -28,13 +28,11 @@ M.run = function(type, request, response)
     js.inline = scripts.inline
   end
 
-  vim.iter(scripts.files):each(function(file)
-    if file:match("%.lua$") then
-      table.insert(lua.files, file)
-    else
-      table.insert(js.files, file)
-    end
-  end)
+  for i, file in ipairs(scripts.files) do
+    local group = file:match("%.lua$") and lua or js
+    table.insert(group.files, file)
+    if scripts.positions then table.insert(group.positions, scripts.positions[i]) end
+  end
 
   local request_vars = Fs.read_json(Fs.get_request_scripts_variables_file_path()) or {}
 

@@ -114,6 +114,17 @@ local get_lower_headers_as_table = function(headers)
   return headers_table
 end
 
+-- A key equal to the Content-Type value wins. Any other key is a regular expression in Vim's very magic syntax, where
+-- ( ) | + and ? are operators, as in the documented keys. A key that is not a valid expression matches nothing.
+local function contenttype_key(contenttypes, content_type)
+  if contenttypes[content_type] then return content_type end
+
+  return vim.iter(contenttypes):find(function(k, _)
+    local ok, regex = pcall(vim.regex, "\\v" .. k)
+    return ok and regex:match_str(content_type) ~= nil
+  end)
+end
+
 M.get_config_contenttype = function(headers, view)
   headers = get_lower_headers_as_table(headers)
   local content_type = headers["content-type"]
@@ -127,9 +138,7 @@ M.get_config_contenttype = function(headers, view)
       return content_type == "kulala/grpc_error" and { ft = "kulala_grpc_error" } or { ft = "kulala_verbose_result" }
     end
 
-    local config_key = vim.iter(CONFIG.get().contenttypes):find(function(k, _)
-      return content_type:match(k)
-    end)
+    local config_key = contenttype_key(CONFIG.get().contenttypes, content_type)
 
     local config = config_key and CONFIG.get().contenttypes[config_key]
 
@@ -148,7 +157,8 @@ M.env_header_key = function(cmd)
   local value = headers[header_key:lower()]
 
   if not value then return Logger.error("env-header-key --> Header not found") end
-  DB.update().env[variable_name] = value
+  -- repeated headers join into one value, as RFC 7230 section 3.2.2 defines the combined field value
+  DB.update().env[variable_name] = table.concat(value, ", ")
 end
 
 local function format_json_response(fp)

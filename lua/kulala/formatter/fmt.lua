@@ -98,12 +98,12 @@ M.convert = function(from, path)
   path = type(path) == "string" and path or vim.fn.expand("%:p")
 
   local ext = vim.fn.fnamemodify(path, ":e")
-  local ft = ext:match("ya?ml") and "yaml" or ext:match("bruno") and "bruno"
+  local ft = ext:match("ya?ml") and "yaml" or ext:match("^bru") and "bruno"
   local cmd = vim.list_extend(vim.deepcopy(FMT_CMD), { "convert" })
 
   if ft == "bruno" then
     from = "bruno"
-    path = vim.fs.dirname(path)
+    path = vim.fn.isdirectory(path) == 1 and path or vim.fs.dirname(path)
   elseif ft == "yaml" then
     from = "openapi"
   end

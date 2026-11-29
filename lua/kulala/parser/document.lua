@@ -53,6 +53,7 @@ local M = {}
 ---@field inline string[]
 ---@field files string[]
 ---@field priority "inline"|"files"|nil -- execution order
+---@field positions integer[]|nil -- inline lines written before each file, aligned with files
 
 ---@type DocumentRequest
 local default_document_request = {
@@ -79,11 +80,13 @@ local default_document_request = {
     pre_request = {
       inline = {},
       files = {},
+      positions = {},
       priority = nil,
     },
     post_request = {
       inline = {},
       files = {},
+      positions = {},
       priority = nil,
     },
   },
@@ -274,6 +277,7 @@ local function parse_body(request, line, lnum)
 end
 
 local function infer_headers_from_body(request)
+  if not Config.options.infer_content_type then return end
   if PARSER_UTILS.get_header(request.headers, "content-type") then return end
 
   local content_type
@@ -295,9 +299,10 @@ end
 local function parse_url(request, line)
   local method, http_version
 
-  method = line:match("^([A-Z]+).+")
+  -- A bare method ("GET") has no URL: it must not become the URL.
+  method = line:match("^([A-Z]+)%s+.*") or line:match("^([A-Z]+)$")
 
-  if method then line = line:gsub("^" .. method .. "%s+", "") end
+  if method then line = line:gsub("^" .. method .. "%s*", "") end
   if method == "GRPC" then return method, line end
 
   method = method or "GET"
@@ -317,6 +322,7 @@ local function parse_request_urL_method(request, line, lnum)
   request.method, request.url, request.http_version = parse_url(request, line)
   request.name = request.name or (request.method or "") .. " " .. (request.url or "")
   request.show_icon_line_number = lnum
+  request.request_line = lnum - 1 -- lnum counts one line past the request line, as the icon line does
 end
 
 local function parse_multiline_url(request, line)
@@ -333,7 +339,15 @@ local function import_requests(path, request, lnum)
   if not file then
     local msg = "The file '" .. path .. "' was not found."
 
-    Diagnostics.add_diagnostics(DB.get_current_buffer(), msg, vim.diagnostic.WARN, lnum - 2, 0, lnum - 2, #path)
+    Diagnostics.add_diagnostics(
+      DB.get_current_buffer(),
+      msg,
+      vim.diagnostic.severity.WARN,
+      lnum - 2,
+      0,
+      lnum - 2,
+      #path
+    )
     return Logger.warn(msg)
   end
 
@@ -415,7 +429,15 @@ M.expand_included_filepath = function(path, lnum, file)
     local msg = "The file '" .. path .. "' was not found."
 
     Logger.warn(msg)
-    Diagnostics.add_diagnostics(DB.get_current_buffer(), msg, vim.diagnostic.WARN, lnum - 2, 0, lnum - 2, #path)
+    Diagnostics.add_diagnostics(
+      DB.get_current_buffer(),
+      msg,
+      vim.diagnostic.severity.WARN,
+      lnum - 2,
+      0,
+      lnum - 2,
+      #path
+    )
 
     return "[file not found] " .. path
   end
@@ -503,6 +525,7 @@ function parse_document(lines, path)
       elseif is_request_line and line:match("^< (.*)$") then
         request.scripts.pre_request.priority = request.scripts.pre_request.priority or "files"
         local scriptfile = line:match("^< (.*)$")
+        table.insert(request.scripts.pre_request.positions, #request.scripts.pre_request.inline)
         table.insert(request.scripts.pre_request.files, M.expand_included_filepath(scriptfile, lnum, request.file))
       elseif line == "" and not is_body_section then
         if not is_request_line then is_body_section = true end
@@ -516,6 +539,7 @@ function parse_document(lines, path)
       elseif line:match("^> (.*)$") then
         request.scripts.post_request.priority = request.scripts.post_request.priority or "files"
         local scriptfile = line:match("^> (.*)$")
+        table.insert(request.scripts.post_request.positions, #request.scripts.post_request.inline)
         table.insert(request.scripts.post_request.files, M.expand_included_filepath(scriptfile, lnum, request.file))
       elseif line:match("^@([%w_-]+)") then
         parse_variables(request, line)
@@ -546,6 +570,8 @@ function parse_document(lines, path)
       shared.url = #shared.url > 0 and shared.url ~= "NOP" and shared.url or nil
     elseif request.url and #request.url + #request.request_target > 0 then
       table.insert(requests, request)
+    elseif request.method ~= "" and request.url == "" then
+      table.insert(requests, request) -- a request line with no URL: kept, so that its parse reports it
     elseif #request.nested_requests > 0 then
       vim.iter(request.nested_requests or {}):each(function(r)
         r.metadata = vim.tbl_extend("force", r.metadata, request.metadata)
@@ -610,6 +636,7 @@ end
 
 local function expand_nested_requests(requests, lnum)
   requests = vim.islist(requests) and requests or { requests }
+  if #requests == 0 then return {} end -- a run or import that the nesting limit cut off leaves nothing to expand
 
   local expanded = {}
   local shared = requests[1].shared

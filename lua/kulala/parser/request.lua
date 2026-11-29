@@ -39,6 +39,7 @@ local M = {}
 ---(e.g. with binary files replaced with a placeholder)
 ---
 ---@field show_icon_line_number number|nil -- The line number to show the icon
+---@field request_line number|nil -- The line of the document where the request line starts
 ---
 ---@field redirect_response_body_to_files ResponseBodyToFile[]
 ---
@@ -217,7 +218,7 @@ local function save_body_with_files(request)
   local graphql = false
   local result_path = FS.get_binary_temp_file("")
 
-  local result = io.open(result_path, "a+b")
+  local result = FS.open_handle(result_path, "a+b")
   if not result then return end
 
   local lines = vim.split(request.body_computed, "\n")
@@ -317,7 +318,13 @@ end
 local function process_pre_request_scripts(request)
   if #request.scripts.pre_request.inline + #request.scripts.pre_request.files == 0 then return true end
 
+  local raw_headers_before = vim.deepcopy(request.headers_raw or {})
   Scripts.run("pre_request", request)
+
+  -- A header that a script wrote to headers_raw is the one sent, as the docs describe
+  for name, value in pairs(request.headers_raw or {}) do
+    if raw_headers_before[name] ~= value then request.headers[name] = value end
+  end
 
   -- Process variables and headers again in case pre-request scripts modified them
   process_variables(request)
@@ -341,8 +348,17 @@ local function process_body(request)
 
     if status then
       request.body_temp_file = path
-      table.insert(request.cmd, request.curl.flags["data-urlencode"] and "--data-urlencode" or "--data-binary")
-      table.insert(request.cmd, "@" .. path)
+      local form = content_type_header_value == "application/x-www-form-urlencoded"
+      if request.curl.flags["data-urlencode"] and form then
+        -- curl encodes a whole @file as one value, which would encode the = of each name=value pair too, so each pair
+        -- goes to curl as its own argument, where curl encodes only the value.
+        for _, pair in ipairs(vim.split(FS.read_file(path) or "", "&", { plain = true })) do
+          vim.list_extend(request.cmd, { "--data-urlencode", pair })
+        end
+      else
+        table.insert(request.cmd, request.curl.flags["data-urlencode"] and "--data-urlencode" or "--data-binary")
+        table.insert(request.cmd, "@" .. path)
+      end
     else
       Logger.error("Failed to create a temporary file for the request body")
     end
@@ -369,7 +385,7 @@ local function process_auth_headers(request)
         request.headers[auth_header_name] = nil
       end
     elseif authtype == "aws" then
-      local key, secret, optional = auth_header_value:match("^%w+%s([^%s]+)%s*([^%s]+)[%s$]+(.*)$")
+      local key, secret, optional = auth_header_value:match("^%w+%s+(%S+)%s+(%S+)%s*(.*)$")
       local token = optional:match("token:([^%s]+)")
       local region = optional:match("region:([^%s]+)")
       local service = optional:match("service:([^%s]+)")
@@ -473,15 +489,18 @@ local function process_custom_curl_flags(request)
   end
 
   vim.iter(request.curl.flags):each(function(flag, value)
-    if flag == "-k" or flag == "--insecure" then return end
-
     if flag == "data-urlencode" then
       request.curl.flags["data-urlencode"] = ""
       return
     end
 
-    local prefix = #flag > 1 and "--" or "-"
-    table.insert(flags, prefix .. flag)
+    -- A tag names its flag without dashes, so the insecure names are compared with the dashes added, and an insecure
+    -- flag that the config already adds is not added twice.
+    local name = (#flag > 1 and "--" or "-") .. flag
+    local already_insecure = vim.tbl_contains(flags, "--insecure") or vim.tbl_contains(flags, "-k")
+    if already_insecure and (name == "--insecure" or name == "-k") then return end
+
+    table.insert(flags, name)
     if value and #value > 0 then table.insert(flags, value) end
   end)
 
@@ -648,6 +667,10 @@ M.parse = function(requests, document_request)
   if not request then return end
 
   DB.current_request = request
+
+  -- A request line with no URL (a bare method) cannot be sent: the caller logs it as not parsed.
+  -- An asterisk target ("OPTIONS *") has no URL but is sent with its request target.
+  if request.url == "" and request.request_target == "" then return nil end
 
   local empty_request = false
   if not request.url then empty_request = true end -- shared blocks with no URL

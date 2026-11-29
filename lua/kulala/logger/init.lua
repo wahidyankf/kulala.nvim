@@ -18,6 +18,17 @@ local function generate_bug_report(message)
   end)
 end
 
+M.write_stdout = function(message)
+  io.write(message, "\n")
+end
+
+-- Neovim started with --headless or -l has no UI. nvim_list_uis raises in a fast event, so the arguments decide.
+M.headless = function()
+  return vim.iter(vim.v.argv):any(function(arg)
+    return arg == "--headless" or arg == "-l"
+  end)
+end
+
 M.log = function(message, level, opts)
   opts = vim.tbl_extend("force", default_options, opts or {})
   level = level or log_levels.INFO
@@ -25,7 +36,15 @@ M.log = function(message, level, opts)
   local notify = vim.notify
 
   if vim.fn.has("gui_running") == 0 then
-    return vim.print(message)
+    if not vim.in_fast_event() then return vim.print(message) end
+
+    -- A CLI's os.exit never flushes a queued vim.print, so a headless run writes its line to stdout at once.
+    if M.headless() then return M.write_stdout(message) end
+
+    -- An interactive editor draws on its terminal, so raw stdout would corrupt the screen; the main loop prints.
+    return vim.schedule(function()
+      vim.print(message)
+    end)
   elseif vim.in_fast_event() then
     notify = vim.schedule_wrap(vim.notify)
   end
@@ -53,7 +72,7 @@ M.error = function(message, lines_no, opts)
   local lines = vim.split(message, "\n")
   lines_no = debug > 3 and #lines or lines_no or 1
 
-  local short_message = table.concat(lines, "\n", 1, lines_no)
+  local short_message = table.concat(lines, "\n", 1, math.min(lines_no, #lines))
   M.log(short_message, log_levels.ERROR)
 
   if require("kulala.config").options.generate_bug_report or opts.report then generate_bug_report(message) end

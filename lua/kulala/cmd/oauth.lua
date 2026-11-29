@@ -9,6 +9,7 @@ local Inlay = require("kulala.inlay")
 local Json = require("kulala.utils.json")
 local Logger = require("kulala.logger")
 local Shell = require("kulala.cmd.shell_utils")
+local String = require("kulala.utils.string")
 local Table = require("kulala.utils.table")
 local Tcp = require("kulala.cmd.tcp")
 
@@ -18,6 +19,26 @@ local request_timeout = 30000 -- 30 seconds
 local request_interval = 5000 -- 5 seconds
 local tcp_server
 local co, exit
+
+-- The client secret as a form field, percent-encoded like the other form values.
+local function client_secret_field(config)
+  return config["Client Secret"] and ("&client_secret=" .. String.url_encode(config["Client Secret"])) or ""
+end
+
+-- Parameters whose values must not reach the log: the secrets and the tokens.
+local SECRET_PARAMS = { "client_secret", "password", "assertion", "code", "device_code", "token", "access_token" }
+
+local function redact_params(text)
+  for _, key in ipairs(SECRET_PARAMS) do
+    text = text:gsub("(&?" .. key .. "=)[^&]*", "%1***")
+  end
+  return text
+end
+
+-- Tokens in a JSON answer, as the log shows it.
+local function redact_json(text)
+  return (text:gsub('("[%w_]*token"%s*:%s*)"[^"]*"', '%1"***"'))
+end
 
 local function get_curl_flags()
   if not DB.current_request then return {} end
@@ -49,25 +70,46 @@ local function make_request(url, body, request_desc, params)
   vim.list_extend(cmd, curl_flags)
   vim.list_extend(cmd, { "-d", body, url })
 
-  local request = Shell.run(cmd, { err_msg = "Request error", abort_on_stderr = true }, function(system)
-    Logger.debug("Executed request: " .. request_desc .. "\n" .. vim.inspect(system))
+  local request = Shell.run(cmd, {
+    err_msg = "Request error",
+    abort_on_stderr = true,
+    verbose = false, -- the failure is reported below, without the command line, which carries the secrets
+    on_error = function(system)
+      vim.schedule(function()
+        Async.co_resume(co, { failed = true, system = system })
+      end)
+    end,
+  }, function(system)
+    Logger.debug("Executed request: " .. request_desc .. "\n" .. redact_json(vim.inspect(system)))
     vim.schedule(function()
       Async.co_resume(co, system)
     end)
   end)
 
-  local debug_msg = { "Executing request: " .. request_desc, "Url: " .. url, "Payload: " .. body }
-  if #headers > 0 then table.insert(debug_msg, "Headers: " .. vim.inspect(headers)) end
+  local debug_msg = { "Executing request: " .. request_desc, "Url: " .. url, "Payload: " .. redact_params(body) }
+  if #headers > 0 then
+    local shown_headers = vim.tbl_map(function(header)
+      return (header:gsub("^(Authorization:).*", "%1 ***"))
+    end, headers)
+    table.insert(debug_msg, "Headers: " .. vim.inspect(shown_headers))
+  end
 
   Logger.debug(table.concat(debug_msg, "\n"))
 
   if not request then return end
 
   local status, response = Async.co_yield(co, request_timeout)
-  Logger.debug("Response: " .. vim.inspect(response))
+  Logger.debug("Response: " .. redact_json(vim.inspect(response)))
 
   if not status then return Logger.error("Request failed: " .. request_desc) end
+  if response == nil then return nil, "cancelled" end -- resumed by Ctrl-C, without an answer
   if response == "timeout" then return Logger.error("Request timeout: " .. request_desc) end
+  if type(response) == "table" and response.failed then
+    local system = response.system
+    local stderr = system.stderr or ""
+    local suffix = stderr ~= "" and ", " .. stderr or ""
+    return Logger.error("Request failed: " .. request_desc .. ". Code: " .. system.code .. suffix)
+  end
 
   local out = response.stdout == "" and "{}" or response.stdout
 
@@ -190,7 +232,11 @@ local function add_client_credentials(config_id, body, headers)
   end
 
   if type == "in body" then
-    body = body .. "&client_id=" .. config["Client ID"] .. "&client_secret=" .. config["Client Secret"]
+    body = body
+      .. "&client_id="
+      .. String.url_encode(config["Client ID"])
+      .. "&client_secret="
+      .. String.url_encode(config["Client Secret"])
   end
 
   return body, headers
@@ -235,7 +281,7 @@ M.get_device_code = function(config_id)
 
   local headers = get_custom_headers(config_id)
   local url = config["Device Auth URL"]
-  local body = "client_id=" .. config["Client ID"]
+  local body = "client_id=" .. String.url_encode(config["Client ID"])
 
   body = config["Scope"] and body .. "&scope=" .. config["Scope"] or body
   body, headers = add_client_credentials(config_id, body, headers)
@@ -288,7 +334,7 @@ local function poll_token_server(config, url, body, headers)
     end
   end
 
-  return out
+  return out, err
 end
 
 ---Grant Type "Device Authorization"
@@ -305,20 +351,23 @@ M.acquire_device_token = function(config_id)
   local headers = get_custom_headers(config_id)
   local url = config["Token URL"]
   local body = "client_id="
-    .. config["Client ID"]
+    .. String.url_encode(config["Client ID"])
     .. "&device_code="
     .. device_code
     .. "&grant_type=urn:ietf:params:oauth:grant-type:device_code"
 
-  body = config["Client Secret"] and body .. "&client_secret=" .. config["Client Secret"] or body
+  body = body .. client_secret_field(config)
   body, headers = add_client_credentials(config_id, body, headers)
   body = add_custom_params(config_id, body, "In Token Request")
 
   Logger.info("Acquiring device token for config: " .. config_id)
 
-  local out = poll_token_server(config, url, body, headers) or {}
+  local out, err = poll_token_server(config, url, body, headers)
+  if err == "cancelled" then return end -- Ctrl-C has already logged the cancel
+  out = out or {}
   if not out.access_token then return Logger.error("Timeout acquiring device token for config: " .. config_id) end
 
+  out.expires_in = out.expires_in or config["Expires In"] or 10 -- to allow for resuming requests with new token
   out.acquired_at = os.time()
   config = update_auth_data(config_id, out)
 
@@ -343,7 +392,7 @@ M.receive_code = function(config_id)
   local url = config["Redirect URL"]
 
   if not (url:find("localhost") or url:find("127.0.0.1") or config["Browser CMD"]) then
-    local code = vim.uri_decode(vim.fn.input("Enter the Auth code/token: "))
+    local code = vim.uri_decode(vim.fn.input("Copy the code from the redirect URL and paste it here: "))
 
     update_auth_data(config_id, {
       code = code,
@@ -532,14 +581,14 @@ M.acquire_password_token = function(config_id)
   local headers = get_custom_headers(config_id)
   local url = config["Token URL"]
   local body = "client_id="
-    .. config["Client ID"]
+    .. String.url_encode(config["Client ID"])
     .. "&username="
     .. config.Username
     .. "&password="
     .. config.Password
     .. "&grant_type=password"
 
-  body = config["Client Secret"] and body .. "&client_secret=" .. config["Client Secret"] or body
+  body = body .. client_secret_field(config)
   body = config["Scope"] and body .. "&scope=" .. config["Scope"] or body
 
   body, headers = add_client_credentials(config_id, body, headers)
@@ -550,6 +599,7 @@ M.acquire_password_token = function(config_id)
   local out = make_request(url, body, "acquire token", { headers = headers })
   if not out then return end
 
+  out.expires_in = out.expires_in or config["Expires In"] or 10 -- to allow for resuming requests with new token
   out.acquired_at = os.time()
   if out.refresh_token then out.refresh_token_acquired_at = os.time() end
 
@@ -582,14 +632,14 @@ M.acquire_token = function(config_id)
   local url = config["Token URL"]
   local headers = get_custom_headers(config_id)
   local body = "client_id="
-    .. config["Client ID"]
+    .. String.url_encode(config["Client ID"])
     .. "&code="
     .. code
     .. "&redirect_uri="
     .. config["Redirect URL"]
     .. "&grant_type=authorization_code"
 
-  body = config["Client Secret"] and body .. "&client_secret=" .. config["Client Secret"] or body
+  body = body .. client_secret_field(config)
 
   body = add_pkce(config_id, body, "token")
   body, headers = add_client_credentials(config_id, body, headers)
@@ -627,9 +677,13 @@ local function refresh_token_co(config_id)
 
   local headers = get_custom_headers(config_id)
   local url = config["Token URL"]
-  local body = "client_id=" .. config["Client ID"] .. "&refresh_token=" .. refresh_token .. "&grant_type=refresh_token"
+  local body = "client_id="
+    .. String.url_encode(config["Client ID"])
+    .. "&refresh_token="
+    .. refresh_token
+    .. "&grant_type=refresh_token"
 
-  body = config["Client Secret"] and body .. "&client_secret=" .. config["Client Secret"] or body
+  body = body .. client_secret_field(config)
   body, headers = add_client_credentials(config_id, body, headers)
   body = add_custom_params(config_id, body, "In Token Request")
 
@@ -704,10 +758,18 @@ M.acquire_token_manually = function(config_id)
   end)
 end
 
+local function auth_config_exists(config_id)
+  local env = Async.co_wrap(co, function()
+    return Env.get_env() or {}
+  end) or {}
+
+  return vim.tbl_get(env, "Security", "Auth", config_id) ~= nil
+end
+
 ---Grant Type - all
 ---Entry point to get the token for the given config_id
 M.get_token = function(type, config_id)
-  if not config_id then return Logger.error("Auth config key not found.") end
+  if not config_id or not auth_config_exists(config_id) then return Logger.error("Auth config key not found.") end
 
   local config = get_auth_config(config_id)
 
@@ -733,12 +795,8 @@ M.revoke_token = function(config_id)
   local token = config.auth_data.access_token
   if not token then return Logger.info("No token to revoke for config: " .. config_id) end
 
-  local body = "token="
-    .. config.auth_data.access_token
-    .. "&client_id="
-    .. config["Client ID"]
-    .. "&client_secret="
-    .. config["Client Secret"]
+  local body = "token=" .. config.auth_data.access_token .. "&client_id=" .. String.url_encode(config["Client ID"])
+  body = body .. client_secret_field(config)
 
   Logger.info("Revoking token for config: " .. config_id)
 

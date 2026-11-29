@@ -3,6 +3,7 @@ local Db = require("kulala.db")
 local Fs = require("kulala.utils.fs")
 local Globals = require("kulala.globals")
 local Logger = require("kulala.logger")
+local ScriptUtils = require("kulala.parser.scripts.utils")
 local Table = require("kulala.utils.table")
 
 local M = {}
@@ -29,7 +30,7 @@ end
 local function get_response(_, name)
   return vim.iter(Db.global_update().responses):rfind(function(response)
     return response.name == name
-  end) or {}
+  end)
 end
 
 local assert = {
@@ -180,20 +181,21 @@ end
 ---@param response_data Response|nil
 M.run = function(type, scripts, request_data, response_data)
   local status = false
-  local inline = table.concat(scripts.inline, "\n")
 
   set_script_env(type, request_data, response_data)
 
-  status = #inline > 0 and scripts.priority == "inline" and eval(inline, "inline script") or status
-
-  vim.iter(scripts.files):each(function(path)
-    local script = Fs.read_file(path)
-    if not script then return Logger.error("Error reading script file " .. path) end
-
-    status = eval(script, "file script") or status
-  end)
-
-  status = #inline > 0 and scripts.priority == "files" and eval(inline, "inline script") or status
+  for _, segment in ipairs(ScriptUtils.segments(scripts)) do
+    if segment.inline then
+      status = eval(table.concat(segment.inline, "\n"), "inline script") or status
+    else
+      local script = Fs.read_file(segment.file)
+      if script then
+        status = eval(script, "file script") or status
+      else
+        Logger.error("Error reading script file " .. segment.file)
+      end
+    end
+  end
 
   Fs.write_json(Fs.get_request_scripts_variables_file_path(), script_env.request.environment)
   Fs.write_json(Fs.get_global_scripts_variables_file_path(), script_env.client.global)

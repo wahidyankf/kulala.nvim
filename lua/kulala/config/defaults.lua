@@ -78,7 +78,7 @@ local M = {
     ["application/graphql-response+json"] = "application/json",
     ["application/xml"] = {
       ft = "xml",
-      formatter = vim.fn.executable("xmllint") == 1 and { "xmllint", "--format", "-" },
+      formatter = { "xmllint", "--format", "-" },
       pathresolver = vim.fn.executable("xmllint") == 1 and { "xmllint", "--xpath", "{{path}}", "-" },
     },
     ["text/html"] = {

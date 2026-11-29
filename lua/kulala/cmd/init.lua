@@ -35,6 +35,11 @@ local queue = {
     table.insert(self.tasks, 1, self.previous_task)
     self:run_next()
   end,
+  cancel = function(self)
+    if self.job then self.job:kill(15) end -- SIGTERM to the running request
+    self.cancelled_job, self.job = self.job, nil
+    return self:reset()
+  end,
 }
 
 M.queue = queue:reset()
@@ -54,7 +59,12 @@ function queue.add(self, data, fn, pos, callback)
 end
 
 function queue.run_next(self)
-  if #self.tasks == 0 or self.status == "paused" then return end
+  if self.status == "paused" then return end
+  -- No task is left: the run has ended, including the response handling of its last request.
+  if #self.tasks == 0 then
+    self.status = "idle"
+    return
+  end
 
   local task = table.remove(self.tasks, 1)
 
@@ -293,7 +303,7 @@ local function process_errors(request, request_status, processing_errors)
 
   local message = ("Errors in request %s at line: %s\n%s"):format(
     request.url,
-    request.show_icon_line_number or "-",
+    request.request_line or request.show_icon_line_number or "-",
     request_status.errors or ""
   )
 
@@ -325,7 +335,9 @@ end
 
 local function received_unbffured(request, response)
   local unbuffered = vim.tbl_contains(request.cmd, "-N")
-  return unbuffered and response:find("Connected") and FS.file_exists(GLOBALS.BODY_FILE)
+  -- curl 8 prints "Established connection to" where older versions printed "Connected to"
+  local connected = response:find("Connected") or response:find("Established connection to")
+  return unbuffered and connected and FS.file_exists(GLOBALS.BODY_FILE)
 end
 
 local function process_pre_request_commands(request)
@@ -414,13 +426,17 @@ function process_request(requests, request, callback)
   local start_time = vim.uv.hrtime()
   local errors
 
-  if not check_executable(parsed_request.cmd) then return callback(false, 0, parsed_request.show_icon_line_number) end
+  if not check_executable(parsed_request.cmd) then
+    callback(false, 0, parsed_request.show_icon_line_number)
+    return config.halt_on_error and M.queue:reset() or M.queue:run_next()
+  end
 
   if parsed_request.method == "WS" or parsed_request.method == "WEBSOCKET" then
     return process_ws_request(parsed_request, callback)
   end
 
-  vim.system(parsed_request.cmd, {
+  local job
+  job = vim.system(parsed_request.cmd, {
     text = true,
     timeout = CONFIG.get().request_timeout,
     stderr = function(_, data)
@@ -436,11 +452,17 @@ function process_request(requests, request, callback)
       end
     end,
   }, function(job_status)
+    -- A request that Ctrl-c cancelled stores no response.
+    if job and M.queue.cancelled_job == job then return end
+    if M.queue.job == job then M.queue.job = nil end
+
     job_status.errors = errors
     job_status.duration = vim.uv.hrtime() - start_time
 
     handle_response(job_status, parsed_request, callback)
   end)
+
+  M.queue.job = job
 end
 
 ---@param request DocumentRequest
@@ -481,6 +503,8 @@ M.run_parser = function(requests, line_nr, callback)
       if execute_before_request(request) then
         initialize()
         process_request(requests, request, callback)
+      else
+        M.queue:run_next() -- a request that the hook stops does not hold up the requests after it
       end
     end)
   end

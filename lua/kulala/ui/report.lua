@@ -9,19 +9,24 @@ local UI = setmetatable({}, {
   end,
 })
 
+-- The summary shows unless ui.show_request_summary or the top-level show_request_summary is false.
+local function summary_enabled()
+  return CONFIG.get().ui.show_request_summary and CONFIG.get().show_request_summary ~= false
+end
+
 local function hide_response_summary()
   local buf = UI.get_kulala_buffer()
 
-  local config = CONFIG.get().ui
-  if not config.show_request_summary then return end
+  if not summary_enabled() then return end
 
   vim.fn.deletebufline(buf, 1, 4)
   UI_utils.clear_highlights(buf)
 end
 
 local function set_response_summary(buf)
+  if not summary_enabled() then return end
+
   local config = CONFIG.get().ui
-  if not config.show_request_summary then return end
 
   local responses = DB.global_update().responses
   local response = UI.get_current_response()
@@ -204,7 +209,7 @@ local function generate_requests_report()
       vim.list_extend(report, get_script_output(response))
     end
 
-    if show_asserts and #asserts > 0 and not (response.assert_status and show_asserts == "on_error") then
+    if show_asserts and #asserts > 0 and not (response.status and show_asserts == "on_error") then
       vim.list_extend(report, { { "" } })
       vim.list_extend(report, asserts)
     end

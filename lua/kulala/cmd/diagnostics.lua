@@ -6,6 +6,31 @@ local function kulala_diag_ns()
   return vim.api.nvim_create_namespace("kulala_diagnostics")
 end
 
+local function field_text(node, field, bufnr)
+  local child = node:field(field)[1]
+  return child and ts.get_node_text(child, bufnr) or nil
+end
+
+-- The name of the request block that holds the row: its # @name metadata, or else its ### separator text. The last
+-- separator and the metadata after it decide, so a block without a name gives nil.
+local function block_name(root, row, bufnr)
+  local separator, metadata
+
+  for section in root:iter_children() do
+    if section:type() == "section" and section:range() <= row then
+      for child in section:iter_children() do
+        if child:type() == "request_separator" then
+          separator, metadata = field_text(child, "value", bufnr), nil
+        elseif child:type() == "metadata" and field_text(child, "name", bufnr) == "name" then
+          metadata = field_text(child, "value", bufnr)
+        end
+      end
+    end
+  end
+
+  return metadata or (separator ~= "" and separator) or nil
+end
+
 local function get_diagnostics(bufnr, parser)
   local diagnostics = {}
   local ok
@@ -25,6 +50,7 @@ local function get_diagnostics(bufnr, parser)
 
     if node_type == "ERROR" then
       local lnum, col, end_lnum, end_col = node:range()
+      local name = block_name(root, lnum, bufnr)
 
       table.insert(diagnostics, {
         bufnr = bufnr,
@@ -32,9 +58,10 @@ local function get_diagnostics(bufnr, parser)
         end_lnum = end_lnum,
         col = col,
         end_col = end_col,
-        severity = vim.diagnostic.ERROR,
+        severity = vim.diagnostic.severity.ERROR,
         source = "kulala",
-        message = "Parsing error" .. (parent_type and " in " .. parent_type or ""),
+        message = name and ("Parsing error [in %s]"):format(name)
+          or "Parsing error" .. (parent_type and " in " .. parent_type or ""),
         type = "treesitter",
       })
     end
@@ -91,7 +118,7 @@ M.add_diagnostics = function(bufnr, message, severity, ls, cs, le, ce)
     end_lnum = le,
     col = cs or 0,
     end_col = ce or cs or 0,
-    severity = severity or vim.diagnostic.ERROR,
+    severity = severity or vim.diagnostic.severity.ERROR,
     source = "kulala",
     message = message,
     type = "parser",
