@@ -39,7 +39,7 @@ ln -s "$bash_bin" "$bare/bash"
 
 # write_stubs DIR: a stub apt-get and a stub dpkg-deb. apt-get logs each call to STUB_APT_LOG and, for 'download
 # PKG=VER', writes each file named in STUB_APT_NAMES into the working directory as a control stanza. dpkg-deb reads
-# that stanza, and fails for a missing file the way the real one does.
+# that stanza, and fails for a missing file the way the real one does. Its calls go to STUB_DPKG_LOG.
 write_stubs() {
   mkdir -p "$1"
   cat > "$1/apt-get" <<'STUB'
@@ -54,6 +54,7 @@ done
 STUB
   cat > "$1/dpkg-deb" <<'STUB'
 #!/usr/bin/env bash
+printf '%s\n' "$*" >> "${STUB_DPKG_LOG:-/dev/null}"
 mode=$1
 file=$2
 if [[ ! -f $file ]]; then
@@ -95,7 +96,7 @@ ensure_xmllint
 DRIVER
 
 # run_ensure NAME [VAR=VALUE...]: one run of the step in the scratch tree $work/NAME, which is reused when it exists,
-# so a second call is a second run. Sets RC and OUT (stdout and stderr). The stub apt-get log is emptied first.
+# so a second call is a second run. Sets RC and OUT (stdout and stderr). The stub logs are emptied first.
 run_ensure() {
   local dir="$work/$1" path
   shift
@@ -103,9 +104,11 @@ run_ensure() {
   write_stubs "$dir/stubs"
   path="${EXTRA_PATH:+$EXTRA_PATH:}$dir/stubs:$bare"
   : > "$dir/apt.log"
+  : > "$dir/dpkg.log"
   RC=0
   OUT="$(env -i PATH="$path" TMPDIR="$dir" LIB="$lib" BIN="$dir/bin" TOOLS="$dir/tools" DL="$dir/dl" \
-    LIBXML2_UTILS_VERSION="$pin" STUB_APT_LOG="$dir/apt.log" "$@" "$bash_bin" "$driver" 2>&1)" || RC=$?
+    LIBXML2_UTILS_VERSION="$pin" STUB_APT_LOG="$dir/apt.log" STUB_DPKG_LOG="$dir/dpkg.log" \
+    "$@" "$bash_bin" "$driver" 2>&1)" || RC=$?
 }
 
 # finish LABEL PROBLEMS: counts one case and prints its verdict; PROBLEMS, when not empty, lists what failed.
@@ -130,6 +133,11 @@ extracted_ok() {
 # no_download_ok DIR: the stub apt-get was never called in the last run.
 no_download_ok() {
   [[ -z "$(cat "$1/apt.log")" ]] || printf ' apt-get was called: %s;' "$(tr '\n' ' ' < "$1/apt.log")"
+}
+
+# no_unpack_ok DIR: the stub dpkg-deb was never called in the last run.
+no_unpack_ok() {
+  [[ -z "$(cat "$1/dpkg.log")" ]] || printf ' dpkg-deb was called: %s;' "$(tr '\n' ' ' < "$1/dpkg.log")"
 }
 
 # not_extracted_ok DIR: a failed run leaves neither an unpacked xmllint nor a bin/xmllint link.
@@ -225,6 +233,19 @@ problems=""
 problems+="$(no_download_ok "$work/cached-wrong")"
 problems+="$(not_extracted_ok "$work/cached-wrong")"
 finish "a cached .deb of another version is refused, not used" "$problems"
+
+# Case 9: a planted unpacked xmllint with no cached .deb is used as is: linked, with no download and no unpack.
+planted="$work/planted"
+mkdir -p "$planted/tools/libxml2-utils-$pin/usr/bin"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$planted/tools/libxml2-utils-$pin/usr/bin/xmllint"
+chmod 755 "$planted/tools/libxml2-utils-$pin/usr/bin/xmllint"
+run_ensure planted STUB_APT_NAMES=""
+problems=""
+((RC == 0)) || problems+=" exit $RC, want 0: ${OUT//$'\n'/ };"
+problems+="$(extracted_ok "$work/planted")"
+problems+="$(no_download_ok "$work/planted")"
+problems+="$(no_unpack_ok "$work/planted")"
+finish "a planted unpacked xmllint is used as is, with no download and no unpack" "$problems"
 
 printf 'bootstrap.test: %d case(s), %d failure(s)\n' "$cases" "$failures"
 [[ $failures -eq 0 ]]
