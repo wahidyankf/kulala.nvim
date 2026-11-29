@@ -167,24 +167,9 @@ fi
 link "$JQ_BIN" "$BIN/jq"
 
 # 8. xmllint: the system one when on PATH, otherwise the pinned libxml2-utils package unpacked without root.
-if sys_xmllint="$(command -v xmllint 2> /dev/null)" && [[ -n $sys_xmllint && $sys_xmllint != "$BIN/xmllint" ]]; then
-  link "$sys_xmllint" "$BIN/xmllint"
-  log "xmllint: using system $sys_xmllint"
-else
-  XML_DIR="$TOOLS/libxml2-utils-$LIBXML2_UTILS_VERSION"
-  if [[ ! -x "$XML_DIR/usr/bin/xmllint" ]]; then
-    need apt-get
-    need dpkg-deb
-    mkdir -p "$DL/apt"
-    deb="libxml2-utils_${LIBXML2_UTILS_VERSION/:/%3a}_amd64.deb"
-    if [[ ! -f "$DL/apt/$deb" ]]; then
-      (cd "$DL/apt" && apt-get download "libxml2-utils=$LIBXML2_UTILS_VERSION") || die "apt-get download libxml2-utils failed"
-    fi
-    mkdir -p "$XML_DIR"
-    dpkg-deb -x "$DL/apt/$deb" "$XML_DIR"
-  fi
-  link "$XML_DIR/usr/bin/xmllint" "$BIN/xmllint"
-fi
+# shellcheck source=bootstrap-xmllint.sh
+. "$ROOT/scripts/bootstrap-xmllint.sh"
+ensure_xmllint
 
 # 9. kulala_http tree-sitter parser, compiled from the tracked generated parser.c (no grammar download).
 PARSER="$TESTS/data/nvim/site/parser/kulala_http.so"
