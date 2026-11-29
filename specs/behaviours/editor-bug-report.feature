@@ -16,18 +16,24 @@ Feature: Bug report and GitHub issue
     Then a warning asks the user to install the GitHub CLI
 
   # Behaviour: EDITOR-27
+  # Exemption(e2e): Posting runs the real GitHub CLI, which learns it is not logged in only by calling api.github.com, and the end-to-end level runs with no internet connection; alternative-proof: tests/functional/behaviours/editor-bug-report_spec.lua
+  @e2e-exempt
   Scenario: Posting while gh is not logged in asks the user to run gh auth login
     Given the gh command is installed but not logged in
     When the user posts the bug report
     Then the message asks the user to run gh auth login
 
   # Behaviour: EDITOR-28
+  # Exemption(e2e): A created issue needs the real GitHub CLI to create it on api.github.com with a login, and the end-to-end level holds neither a login nor internet; alternative-proof: tests/functional/behaviours/editor-bug-report_spec.lua
+  @e2e-exempt
   Scenario: A created issue shows a success message with its link
     Given the gh command is installed and logged in
     When the user posts the bug report
     Then the info message "Issue created successfully" appears with the link to the issue
 
   # Behaviour: EDITOR-29
+  # Exemption(e2e): The S key posts through the real GitHub CLI to api.github.com, which needs a GitHub login the end-to-end level does not hold and no internet connection to reach; alternative-proof: tests/functional/behaviours/editor-bug-report_spec.lua
+  @e2e-exempt
   Scenario: Leader then S in the report window posts the report as a GitHub issue
     Given the report window is open
     When the user presses the leader key then S in the report window

@@ -120,6 +120,8 @@ Feature: Request sending options
     Then the script reads the value /opt/lib/node
 
   # Behaviour: EDITOR-110
+  # Exemption(integration): the level check only prints a message; no file, process or buffer is reached; alternative-proof: test:quick
+  @integration-exempt
   Scenario Outline: The debug level decides which notices are shown
     Given debug is set to <level>
     When the plugin writes a debug notice

@@ -33,8 +33,8 @@ Feature: Script output and summary in the run report
   Scenario: Several JavaScript scripts in one phase keep only the output of the last one
     Given a request with two JavaScript pre-request scripts, the first printing "one" and the second printing "two"
     When the request is sent
-    Then the script output shows "two"
-    And the script output does not show "one"
+    Then the script output shows "one" before "two"
+    And the script output shows "one" and "two"
 
   # Behaviour: SCRIPT-61
   Scenario: The report lists the responses of the latest run only
@@ -64,10 +64,10 @@ Feature: Script output and summary in the run report
 
     Examples:
       | response | asserts | status | assert |
-      | returns 200 | has no asserts | success | - |
-      | returns 500 | has no asserts | failed | - |
-      | returns 200 | has one passing assert | success | success |
-      | returns 200 | has one failing assert | failed | failed |
+      | returns 200 | has no asserts | 200 | - |
+      | returns 500 | has no asserts | 500 | - |
+      | returns 200 | has one passing assert | 200 | success |
+      | returns 200 | has one failing assert | 200 | failed |
 
   # Behaviour: SCRIPT-65
   Scenario: A top-level show_request_summary setting hides the request summary

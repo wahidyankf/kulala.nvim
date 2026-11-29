@@ -60,6 +60,8 @@ Feature: Script execution order and runtimes
     And the JavaScript script prints nothing
 
   # Behaviour: SCRIPT-08
+  # Exemption(e2e): The first JavaScript run installs and builds its support package from the public npm registry, a network boundary that the offline pinned runner does not provide; alternative-proof: tests/functional/behaviours/script-execution_spec.lua
+  @e2e-exempt
   Scenario: The first JavaScript run installs and builds its support package with progress shown
     Given the JavaScript support package has never been installed on this machine
     When the first request with a JavaScript script is sent

@@ -77,3 +77,11 @@ Feature: OAuth grant flow steps
       | Device Authorization |
       | Implicit             |
       | Password             |
+
+  # Behaviour: PROTO-100
+  Scenario: Ctrl-C ends a device poll that is still waiting for the token server
+    Given the configuration "auth-id" uses the grant type "Device Authorization"
+    And the token request of the device poll has not been answered
+    When the user presses Ctrl-C
+    Then the log shows "Cancelling token acquisition for config: auth-id"
+    And no Lua error is shown

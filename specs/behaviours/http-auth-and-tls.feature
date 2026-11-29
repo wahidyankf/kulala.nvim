@@ -3,6 +3,8 @@ Feature: HTTP authentication and TLS
   Each scenario sends a request to a test server and checks the authentication or TLS result it sees.
 
   # Behaviour: HTTP-15
+  # Exemption(e2e): Negotiate needs a Kerberos ticket from a KDC, which this host does not run; no token is sent; alternative-proof: tests/functional/behaviours/http-auth-and-tls_spec.lua
+  @e2e-exempt
   Scenario Outline: Basic, Digest, NTLM, Negotiate and AWS auth are sent as curl auth flags
     Given a request to https://api.example.com/private with <scheme> auth configured with a user and a secret
     When the request is sent

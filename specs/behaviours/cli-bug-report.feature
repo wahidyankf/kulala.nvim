@@ -15,6 +15,8 @@ Feature: Bug report window and GitHub issue filing
     Then the window lists the sections Title, Request, Error, Health and User Config
 
   # Behaviour: CLI-98
+  # Exemption(e2e): The S row files the report through the real GitHub CLI, which needs a GitHub login and api.github.com that this offline runner lacks; alternative-proof: tests/functional/behaviours/cli-bug-report_spec.lua
+  @e2e-exempt
   Scenario Outline: Keys in the bug report window close it or file the report as an issue
     Given the bug report window is open
     When the user presses <key>
@@ -31,6 +33,8 @@ Feature: Bug report window and GitHub issue filing
     Then the warning "Please install GitHub CLI to create issues." is shown
 
   # Behaviour: CLI-100
+  # Exemption(e2e): The login row needs a live 401 from api.github.com and the code-1 row needs a forced API failure, which an offline runner cannot arrange; alternative-proof: tests/functional/behaviours/cli-bug-report_spec.lua
+  @e2e-exempt
   Scenario Outline: An unauthenticated GitHub CLI prints a login hint and other failures print the code
     Given the GitHub CLI fails with <failure>
     When the report is filed as an issue
@@ -41,6 +45,8 @@ Feature: Bug report window and GitHub issue filing
       | an error with code 1 | "Failed to create issue, code: 1" followed by the error text |
 
   # Behaviour: CLI-101
+  # Exemption(e2e): Printing the issue link needs the real GitHub CLI to create an issue on api.github.com with a login the offline runner does not hold; alternative-proof: tests/functional/behaviours/cli-bug-report_spec.lua
+  @e2e-exempt
   Scenario: A created issue prints its success message and link
     Given the GitHub CLI creates the issue and returns its web link
     When the report is filed as an issue

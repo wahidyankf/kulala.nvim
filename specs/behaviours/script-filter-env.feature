@@ -91,5 +91,5 @@ Feature: jq filters and values captured from responses
   # Behaviour: SCRIPT-98
   Scenario: A cookie reference reads a cookie of a named earlier response
     Given a request named "login" whose response sets the cookie session to abc
-    When a later request uses {{login.response.cookies.session}} in its URL
+    When a later request uses {{login.response.cookies.session.value}} in its URL
     Then the reference is replaced by abc

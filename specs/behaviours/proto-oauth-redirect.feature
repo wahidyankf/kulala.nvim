@@ -16,6 +16,8 @@ Feature: OAuth redirect listener on localhost
       | http://localhost:1234/cb | 1234 | taken | a warning says the listener could not bind to port 1234 |
 
   # Behaviour: PROTO-56
+  # Exemption(e2e): The redirect page runs JavaScript in a browser to read the URL fragment, and no pinned tool or e2e test starts one, so no run can load it; alternative-proof: tests/functional/behaviours/proto-oauth-redirect_spec.lua
+  @e2e-exempt
   Scenario Outline: The redirect page passes on a token or says none was found
     Given the browser opens the redirect page with <location>
     When the page loads

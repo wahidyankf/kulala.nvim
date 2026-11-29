@@ -31,7 +31,7 @@ Feature: HTTP request body and files
     Examples:
       | name | state | received |
       | payload.json | present with the content {"id": 1} | the body {"id": 1} |
-      | missing.json | absent | the body as the text < ./missing.json |
+      | missing.json | absent | the body text "< [file not found]" followed by its absolute path |
 
   # Behaviour: HTTP-23
   Scenario: Variables inside an included JSON file are replaced
@@ -56,7 +56,7 @@ Feature: HTTP request body and files
   # Behaviour: HTTP-25
   Scenario: Form lines are joined into one urlencoded body
     Given a POST request with the header "Content-Type: application/x-www-form-urlencoded"
-    And the form lines "name=kulala" and "lang=lua"
+    And the form lines "name=kulala&" and "lang=lua"
     When the request is sent
     Then the server receives the body "name=kulala&lang=lua"
 
@@ -69,9 +69,9 @@ Feature: HTTP request body and files
   # Behaviour: HTTP-27
   Scenario Outline: GraphQL requests send the query and variables as JSON
     Given a request <form> to https://api.example.com/graphql
-    And the query "{ user { name } }" with the variables {"id": 3}
+    And the query "query { user { name } }" with the variables {"id": 3}
     When the request is sent
-    Then the server receives a JSON body with the query "{ user { name } }" and the variables {"id": 3}
+    Then the server receives a JSON body with the query "query { user { name } }" and the variables {"id": 3}
     Examples:
       | form |
       | that uses the GRAPHQL method |

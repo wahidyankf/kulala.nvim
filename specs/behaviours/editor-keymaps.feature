@@ -3,6 +3,8 @@ Feature: Keymaps and where they apply
   Each scenario names one keymap rule and the key behaviour it gives the user.
 
   # Behaviour: EDITOR-16
+  # Exemption(e2e): The n and p keys move the cursor between request lines in a Neovim buffer, so no process, file or network boundary lies past the integration binding; alternative-proof: tests/functional/behaviours/editor-keymaps_spec.lua
+  @e2e-exempt
   Scenario Outline: The n and p keys jump between requests in an http buffer
     Given the cursor is on request two of three in an http buffer
     When the user presses <key>
@@ -20,6 +22,8 @@ Feature: Keymaps and where they apply
     Then the cookies jar file opens in a buffer for editing
 
   # Behaviour: EDITOR-37
+  # Exemption(e2e): Whether the global send key is mapped under the leader R prefix is Neovim keymap state read back in one session, so no process or network boundary lies past the binding; alternative-proof: tests/functional/behaviours/editor-keymaps_spec.lua
+  @e2e-exempt
   Scenario Outline: Global keys are mapped only when global_keymaps is on
     Given the global_keymaps option is <setting>
     When the user checks the global send key under the leader R prefix
@@ -31,6 +35,8 @@ Feature: Keymaps and where they apply
       | set to true | mapped |
 
   # Behaviour: EDITOR-38
+  # Exemption(e2e): The global send key sits under the prefix that global_keymaps_prefix sets, which is Neovim keymap state, so no process or network boundary lies past the binding; alternative-proof: tests/functional/behaviours/editor-keymaps_spec.lua
+  @e2e-exempt
   Scenario Outline: Global keys sit under leader R unless global_keymaps_prefix changes it
     Given global_keymaps is set to true
     And global_keymaps_prefix is <prefix>
@@ -43,6 +49,8 @@ Feature: Keymaps and where they apply
       | set to kx | the prefix kx |
 
   # Behaviour: EDITOR-39
+  # Exemption(e2e): The i key opens an inspect float and sends nothing, and the filetype rule is Neovim keymap state, so no process or network boundary lies past the binding; alternative-proof: tests/functional/behaviours/editor-keymaps_spec.lua
+  @e2e-exempt
   Scenario Outline: Keys with a filetype work only in http and rest buffers
     Given a buffer with filetype <filetype> holds a GET request to a local test server
     When the user presses i in the buffer
@@ -55,6 +63,8 @@ Feature: Keymaps and where they apply
       | json | no floating window opens |
 
   # Behaviour: EDITOR-40
+  # Exemption(e2e): Custom global keys that add to, replace or disable defaults are Neovim keymap state, so no process or network boundary lies past the binding; alternative-proof: tests/functional/behaviours/editor-keymaps_spec.lua
+  @e2e-exempt
   Scenario Outline: Custom global keys add to, replace or disable the default keys
     Given a custom global key setting that <change>
     When the user checks the default send key
@@ -89,6 +99,8 @@ Feature: Keymaps and where they apply
     Then the result window shows the headers pane
 
   # Behaviour: EDITOR-56
+  # Exemption(e2e): The K hover key is mapped only when the in-process language server is attached to the buffer, so no process, file or network boundary lies past the integration binding; alternative-proof: tests/functional/behaviours/editor-keymaps_spec.lua
+  @e2e-exempt
   Scenario Outline: lsp.keymaps decides whether the K hover key is mapped
     Given lsp.keymaps is <setting>
     When the user looks up the K key in an http buffer with the language server attached
@@ -96,5 +108,5 @@ Feature: Keymaps and where they apply
 
     Examples:
       | setting | state |
-      | left at its default | not mapped |
+      | left at its default | mapped by Neovim's default LSP keymaps |
       | set to true | mapped |

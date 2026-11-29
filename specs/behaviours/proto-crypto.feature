@@ -28,6 +28,8 @@ Feature: Crypto helpers for Lua request scripts
       | Plain  | the verifier itself                                     |
 
   # Behaviour: PROTO-93
+  # Exemption(integration): the method is refused in-process before any file, process or buffer is reached, so no integration boundary exists at that level; alternative-proof: test:quick
+  @integration-exempt
   Scenario: An unsupported PKCE method logs an error that names the method
     When a library caller asks for a challenge with the method "SHA-512"
     Then the log shows "Unsupported PKCE method" followed by the method name
@@ -46,6 +48,8 @@ Feature: Crypto helpers for Lua request scripts
     Then the signature is the HMAC-SHA256 of the header and payload with the key 'a"b$c'
 
   # Behaviour: PROTO-96
+  # Exemption(integration): the Base64 helpers are pure string functions, so no file, process, buffer or socket is reached at that level; alternative-proof: test:quick
+  @integration-exempt
   Scenario Outline: A library caller can Base64 encode text in standard or URL-safe form
     Given the input text "??>"
     When a library caller asks for the <form> Base64 of the input

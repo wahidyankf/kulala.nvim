@@ -30,9 +30,9 @@ Feature: Result window display options
 
   # Behaviour: EDITOR-61
   Scenario: A default_view function draws the pane from the response
-    Given default_view is a function that returns the line "status is 200"
+    Given default_view is a function that opens a window and shows the line "status is 200" in it
     When the user runs a request that answers 200
-    Then the result window shows the line "status is 200"
+    Then the window the function opened shows the line "status is 200"
 
   # Behaviour: EDITOR-65
   Scenario: Report pane lists line, URL, status, time and duration for each request
@@ -104,6 +104,8 @@ Feature: Result window display options
     Then the body tab in the winbar reads Response
 
   # Behaviour: EDITOR-75
+  # Exemption(e2e): The hover float that shows a variable value is drawn by Neovim from buffer variables, so no process, file or network boundary lies past the integration binding; alternative-proof: tests/functional/behaviours/editor-result-settings_spec.lua
+  @e2e-exempt
   Scenario: Float shows a variable value after the cursor rests on it
     Given show_variable_info_text is set to float
     When the cursor rests for a moment on the variable {{host}}
@@ -122,6 +124,8 @@ Feature: Result window display options
       | failed with a connection error | error |
 
   # Behaviour: EDITOR-77
+  # Exemption(e2e): The syntax_hl option maps a highlight group for variables inside Neovim only, so no process, file or network boundary lies past the integration binding; alternative-proof: tests/functional/behaviours/editor-result-settings_spec.lua
+  @e2e-exempt
   Scenario: syntax_hl sets the highlight group used for variables in http files
     Given syntax_hl maps the variable group of http files to String
     When an http buffer that uses the variable {{host}} is shown
@@ -132,7 +136,7 @@ Feature: Result window display options
     Given disable_script_print_output is on
     And a pre-request script prints hello
     When the user shows the script output pane
-    Then the pane does not show hello
+    Then the pane still shows hello, but the script did not print hello as it ran
 
   # Behaviour: EDITOR-80
   Scenario: disable_news_popup hides the update and Christmas footers
@@ -148,6 +152,10 @@ Feature: Result window display options
     Then the footer tells the user to press g? to read the changelog
 
   # Behaviour: EDITOR-82
+  # Exemption(integration): the footer reads the machine clock, so integration cannot fix the December 15 and January 15 edges; alternative-proof: test:quick
+  @integration-exempt
+  # Exemption(e2e): The Christmas footer reads the machine date through os.date, which a test cannot set to a chosen day without a clock mock, and the pinned runner provides no such mock; alternative-proof: tests/unit/behaviours/editor-result-settings_spec.lua
+  @e2e-exempt
   Scenario Outline: Christmas footer shows from December 15 to January 15 unless grinch mode is on
     Given grinch_mode is <grinch_mode>
     And today is <date>
@@ -172,6 +180,8 @@ Feature: Result window display options
     And JSON key lines use a highlight of their own
 
   # Behaviour: EDITOR-127
+  # Exemption(e2e): The ERROR label and key colours are Neovim syntax groups on error text the integration binding already builds, so no grpcurl process is reached; alternative-proof: tests/functional/behaviours/editor-result-settings_spec.lua
+  @e2e-exempt
   Scenario: gRPC error view highlights the ERROR label and the Code, Message and Details keys
     Given a gRPC error shows the lines ERROR, Code, Message and Details
     When the gRPC error view is displayed

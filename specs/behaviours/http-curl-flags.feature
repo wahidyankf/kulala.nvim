@@ -10,9 +10,9 @@ Feature: HTTP curl flags
 
   # Behaviour: HTTP-28
   Scenario: A curl tag adds its flag to the request
-    Given a POST request with the tag "# @curl-data-urlencode" whose value is "text=a b"
+    Given a POST request with the tag "# @curl-data-urlencode" and the body "text=a b"
     When the request is sent
-    Then the server receives the body text=a%20b
+    Then the server receives the body text=a+b
 
   # Behaviour: HTTP-29
   Scenario: Deprecated curl-global and grpc-global flags warn and are ignored

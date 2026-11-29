@@ -4,7 +4,7 @@ Feature: HTTP prompts
 
   # Behaviour: HTTP-39
   Scenario: A prompt tag asks for a value before the request is sent
-    Given a POST request with the tag "# @prompt userName" and the body "{{userName}}"
+    Given a POST request with the tag "# @prompt userName", the header "Content-Type: text/plain" and the body "{{userName}}"
     When the request is sent and the user answers ada
     Then the user is asked for userName before the request is sent
     And the server receives the body ada

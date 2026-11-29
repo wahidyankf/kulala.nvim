@@ -21,12 +21,16 @@ Feature: Plugin API, version, import and export
     Then the callback runs for the first request only
 
   # Behaviour: EDITOR-32
+  # Exemption(integration): no file, process, socket, buffer or window is touched; alternative-proof: test:quick
+  @integration-exempt
   Scenario: An unknown event name logs an Invalid event name error
     Given no event named bogus exists in the plugin API
     When a callback is registered for the event bogus
     Then an error "Invalid event name: bogus" is logged
 
   # Behaviour: EDITOR-33
+  # Exemption(integration): no file, process, socket, buffer or window is touched; alternative-proof: test:quick
+  @integration-exempt
   Scenario: Version command shows the Kulala and Neovim versions
     Given kulala.nvim is installed
     When the user asks for the version

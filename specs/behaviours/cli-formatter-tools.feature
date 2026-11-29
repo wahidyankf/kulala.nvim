@@ -10,7 +10,7 @@ Feature: External formatter tools for bodies, scripts and formatter updates
 
   # Behaviour: CLI-61
   Scenario: A GraphQL body is pretty-printed with prettier when prettier is installed
-    Given prettier is installed and a GraphQL request has the query "{ users { id name } }"
+    Given prettier is installed and a GraphQL request has the query "query { users { id name } }" split over three lines
     When the whole buffer is formatted
     Then the body is printed over several lines
 
@@ -43,6 +43,8 @@ Feature: External formatter tools for bodies, scripts and formatter updates
     And a warning reads "Formatting failed: xmllint is not available."
 
   # Behaviour: CLI-70
+  # Exemption(e2e): The first use installs kulala-fmt from the public npm registry, a network boundary the offline pinned runner does not provide; alternative-proof: tests/functional/behaviours/cli-formatter-tools_spec.lua
+  @e2e-exempt
   Scenario: The first use of the formatter installs kulala-fmt with npm and says it is updating
     Given the installed formatter version differs from the version the plugin ships
     When a conversion or a format needs the formatter
@@ -50,6 +52,8 @@ Feature: External formatter tools for bodies, scripts and formatter updates
     And kulala-fmt is installed with npm
 
   # Behaviour: CLI-71
+  # Exemption(e2e): The failing install or build step is a real npm run against the public npm registry, which the offline pinned runner does not provide; alternative-proof: tests/functional/behaviours/cli-formatter-tools_spec.lua
+  @e2e-exempt
   Scenario Outline: An npm install or build failure prints a formatter error
     Given the npm <step> step of the formatter fails with an error
     When the formatter is updated

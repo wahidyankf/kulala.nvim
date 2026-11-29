@@ -26,6 +26,8 @@ Feature: Helper tools needed by requests
       | the helper command exits with status 3 | Code: 3           |
 
   # Behaviour: PROTO-45
+  # Exemption(e2e): The health report lists grpcurl and websocat as helper tools, and the pinned toolset installs neither, so the Given that grpcurl is installed cannot hold here; alternative-proof: tests/functional/behaviours/proto-tool-availability_spec.lua
+  @e2e-exempt
   Scenario: The health check lists each helper tool with its status
     Given websocat is not installed
     And curl, grpcurl and openssl are installed

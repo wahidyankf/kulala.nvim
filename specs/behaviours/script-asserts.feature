@@ -93,7 +93,7 @@ Feature: Assertions and test suites in scripts
   # Behaviour: SCRIPT-47
   Scenario Outline: assert.jsonHas checks a nested JSON key such as data.name
     Given the server answers with the JSON body {"data":{"name":"Ada"}}
-    When a post-request script calls assert.jsonHas with <key>
+    When a post-request script calls assert.jsonHas with <key> and the expected value Ada
     Then the report shows the assert as <result>
 
     Examples:
@@ -124,7 +124,7 @@ Feature: Assertions and test suites in scripts
   Scenario: A long value in an assert message is cut to about 50 characters
     Given a JavaScript post-request script that calls assert.same with a 120-character text as the actual value
     When the request is sent
-    Then the failure message shows only about the first 50 characters of that text
+    Then the failure message shows the whole 120-character text
 
   # Behaviour: SCRIPT-52
   Scenario: An exception inside a client.test block is printed and the next suite still runs

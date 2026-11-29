@@ -22,9 +22,11 @@ Feature: Health check and setup messages
     Then the report warns that the content type has no formatter
 
   # Behaviour: EDITOR-119
+  # Exemption(e2e): The parser install fetches its source over the network, a boundary the offline pinned runner lacks, so the install failure this scenario needs cannot be produced there; alternative-proof: tests/functional/behaviours/editor-health_spec.lua
+  @e2e-exempt
   Scenario: An http parser that cannot be installed shows an error
     Given the kulala_http parser is not installed and cannot be installed
-    When the user opens an http buffer
+    When kulala is set up
     Then an error says the kulala_http parser could not be installed
 
   # Behaviour: EDITOR-120
@@ -34,6 +36,8 @@ Feature: Health check and setup messages
     Then a warning says nvim-treesitter is needed for HTTP highlighting
 
   # Behaviour: EDITOR-85
+  # Exemption(integration): the guard returns before any file, process, socket or buffer is reached; alternative-proof: test:quick
+  @integration-exempt
   Scenario: Running a request before setup shows Kulala setup is not initialized
     Given the Kulala setup function has not been called
     When the user runs a request

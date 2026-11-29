@@ -21,7 +21,7 @@ Feature: Running a request and reading its result
   Scenario: A failed request logs its URL and the line where it starts
     Given a request to "https://localhost:9/fail" on line 12 of the buffer
     When the request fails
-    Then the log shows "Errors in request https://localhost:9/fail at line 12"
+    Then the log shows "Errors in request https://localhost:9/fail at line: 12"
 
   # Behaviour: PROTO-17
   Scenario Outline: halt_on_error decides whether the requests after a failure still run

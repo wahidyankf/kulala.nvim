@@ -3,12 +3,16 @@ Feature: Scratchpad and cURL copy and paste
   Each scenario names one command and what it leaves in the buffer or the clipboard.
 
   # Behaviour: EDITOR-09
+  # Exemption(e2e): The b key opens a new unsaved http buffer filled with Lua default text, so no file, process or network boundary lies past the integration binding; alternative-proof: tests/functional/behaviours/editor-curl-and-scratch_spec.lua
+  @e2e-exempt
   Scenario: The b key opens a scratchpad filled with the default contents
     Given no scratchpad option has been changed
     When the user presses b
     Then a new unsaved http buffer opens filled with the default scratchpad contents
 
   # Behaviour: EDITOR-79
+  # Exemption(e2e): The scratchpad_default_contents setting fills a new unsaved buffer with Lua text, so no file, process or network boundary lies past the integration binding; alternative-proof: tests/functional/behaviours/editor-curl-and-scratch_spec.lua
+  @e2e-exempt
   Scenario: scratchpad_default_contents sets the text of a new scratchpad
     Given scratchpad_default_contents is set to the line GET https://example.test/status
     When the user presses b

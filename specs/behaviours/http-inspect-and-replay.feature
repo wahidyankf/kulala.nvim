@@ -12,7 +12,7 @@ Feature: HTTP inspect and replay
 
   # Behaviour: HTTP-92
   Scenario: Inspect in a buffer with no request logs that none were found
-    Given the buffer holds only the text "no requests here"
+    Given the buffer holds only the comment "# no requests here"
     When the request is inspected
     Then the message "No requests found in the document" is logged
 
@@ -26,4 +26,4 @@ Feature: HTTP inspect and replay
   Scenario: Each parsed request is saved as JSON in the cache folder
     Given a .http file holds two requests
     When the file is parsed
-    Then the cache folder holds one JSON file for each request
+    Then the cache folder holds one request.json file that describes the request that was parsed

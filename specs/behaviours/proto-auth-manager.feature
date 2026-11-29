@@ -3,6 +3,8 @@ Feature: Authentication Manager keys
   Each scenario states one key press or keymap and its visible result.
 
   # Behaviour: PROTO-87
+  # Exemption(e2e): The Ru keymap opens the Authentication Manager, whose entries are listed in a Telescope or Snacks picker that the pinned toolset does not install; alternative-proof: tests/functional/behaviours/proto-auth-manager_spec.lua
+  @e2e-exempt
   Scenario Outline: The Ru keymap opens the Authentication Manager in http and rest files
     Given a buffer with the filetype "<filetype>"
     When the user presses the leader key, then R and u
@@ -14,6 +16,8 @@ Feature: Authentication Manager keys
       | rest     |
 
   # Behaviour: PROTO-88
+  # Exemption(e2e): The add, edit, edit privately and remove keys act inside the Authentication Manager picker, which needs Telescope or Snacks, and the pinned toolset installs neither; alternative-proof: tests/functional/behaviours/proto-auth-manager_spec.lua
+  @e2e-exempt
   Scenario Outline: The a, e, p and m keys add, edit, edit privately and remove a configuration
     Given the Authentication Manager is open with the configuration "auth-id"
     When the user presses "<key>"

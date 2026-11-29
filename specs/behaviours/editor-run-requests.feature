@@ -51,6 +51,8 @@ Feature: Sending requests from an http buffer
       | Enter |
 
   # Behaviour: EDITOR-49
+  # Exemption(e2e): Shift-Enter sends a message over a live WebSocket, which needs the websocat binary that the pinned toolset does not install, so no socket is opened; alternative-proof: tests/functional/behaviours/editor-run-requests_spec.lua
+  @e2e-exempt
   Scenario: Shift-Enter sends a message over an open WebSocket
     Given a WebSocket connection to a local test server is open
     And the result window shows that connection

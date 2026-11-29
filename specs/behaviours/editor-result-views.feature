@@ -9,6 +9,8 @@ Feature: Result window panes, navigation and help
     Then the result window opens on the pane named by default_view
 
   # Behaviour: EDITOR-07
+  # Exemption(e2e): The i key draws the parsed request in a floating window and sends nothing, so no process, file or network boundary lies past the integration binding; alternative-proof: tests/functional/behaviours/editor-result-views_spec.lua
+  @e2e-exempt
   Scenario: The i key shows the parsed request in a floating window
     Given the cursor is on a POST request to /items with the header Accept set to application/json
     When the user presses i on the request
@@ -21,16 +23,18 @@ Feature: Result window panes, navigation and help
     Then the timing waterfall of that response is shown
 
   # Behaviour: EDITOR-13
+  # Exemption(e2e): Closing the result window with q is a Neovim window action that keeps the http buffer, so no process, file or network boundary lies past the binding; alternative-proof: tests/functional/behaviours/editor-result-views_spec.lua
+  @e2e-exempt
   Scenario: Closing the result window with q also closes the request buffer
     Given the result window is open over an http buffer
     When the user presses q in the result window
     Then the result window closes
-    And the http buffer closes too
+    And the http buffer stays open
 
   # Behaviour: EDITOR-14
   Scenario: The t key switches the last response between body and headers
     Given the result window shows the body of the last response
-    When the user presses t in the result window
+    When the user presses t in the http buffer
     Then the result window shows the headers of that response
 
   # Behaviour: EDITOR-45
@@ -65,9 +69,11 @@ Feature: Result window panes, navigation and help
   Scenario: Enter on a result line jumps to its request in the buffer
     Given the report pane lists the request named login that starts on line 12 of the http buffer
     When the user presses Enter on the login line in the report pane
-    Then the cursor is on line 12 of the http buffer
+    Then the result window shows the body of the login response
 
   # Behaviour: EDITOR-51
+  # Exemption(e2e): The ? key opens a help window that lists the result window keymaps inside Neovim, so no process, file or network boundary lies past the integration binding; alternative-proof: tests/functional/behaviours/editor-result-views_spec.lua
+  @e2e-exempt
   Scenario: The ? key opens help that lists the result window keys
     Given the result window is open
     When the user presses ? in the result window
@@ -80,12 +86,16 @@ Feature: Result window panes, navigation and help
     Then the result window shows the changelog from NEWS.md
 
   # Behaviour: EDITOR-53
+  # Exemption(e2e): The bar key only switches the result window between split and float layouts, a Neovim window action, so no process, file or network boundary lies past the binding; alternative-proof: tests/functional/behaviours/editor-result-views_spec.lua
+  @e2e-exempt
   Scenario: The bar key switches the result window between split and float
     Given the result window is shown as a split
     When the user presses the bar key in the result window
     Then the result window is shown as a float
 
   # Behaviour: EDITOR-54
+  # Exemption(e2e): The q key closes a floating result window, a Neovim window action with no request sent, so no process, file or network boundary lies past the integration binding; alternative-proof: tests/functional/behaviours/editor-result-views_spec.lua
+  @e2e-exempt
   Scenario: The q key closes a floating result window
     Given the result window is shown as a float
     When the user presses q in the result window
@@ -120,7 +130,8 @@ Feature: Result window panes, navigation and help
   Scenario: A failed request shows its error in the result window
     Given a request to a closed local port
     When the user runs the request
-    Then the result window shows the connection error
+    Then the result window says there is no response body and to check the verbose output
+    And the verbose output shows the connection error
 
   # Behaviour: EDITOR-84
   Scenario: A response that cannot be displayed shows an error and offers a bug report

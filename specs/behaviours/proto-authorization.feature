@@ -32,6 +32,8 @@ Feature: Authorization header forms on requests
     And the response from the server is shown
 
   # Behaviour: PROTO-05
+  # Exemption(e2e): A bare Negotiate header uses the default credentials of the user session, which need a Kerberos ticket from a KDC that this host does not run; alternative-proof: tests/functional/behaviours/proto-authorization_spec.lua
+  @e2e-exempt
   Scenario: A bare Negotiate header uses the default credentials of the session
     Given a request with the header "Authorization: Negotiate"
     And the server answers requests with a Negotiate authentication challenge
