@@ -18,6 +18,8 @@ CMD="$PANDOC_DIR/panvimdoc.sh --vim-version \"$VIM_VERSION\" --toc $TOC --descri
 PRE_CODE_BLOCKS="lua $PANDOC_DIR/normalize-code-blocks.lua"
 PRE_CODE_IMPORTS="lua $PANDOC_DIR/include-imports.lua"
 
+failed_files=0
+
 process_file() {
   local file=$1
   local project_name=$2
@@ -36,11 +38,12 @@ process_files() {
   local search_pattern=$3
   local extra_flags=$4
 
-  find "$dir" -maxdepth $depth -type f ! -name "todo.md" -name "$search_pattern" | while read -r file; do
-      filename=$(basename "$file")
-      project_name="$PROJECT_NAME.${filename%.*}"
-      process_file "$file" "$project_name" "$extra_flags"
-  done
+  # Process substitution keeps the loop in this shell, so failed_files records a failed file for the exit status.
+  while read -r file; do
+    filename=$(basename "$file")
+    project_name="$PROJECT_NAME.${filename%.*}"
+    process_file "$file" "$project_name" "$extra_flags" || failed_files=1
+  done < <(find "$dir" -maxdepth $depth -type f ! -name "todo.md" -name "$search_pattern")
 }
 
 
@@ -58,4 +61,9 @@ fi
 if [[ "${GITHUB_ACTIONS:-false}" != "true" ]]; then
   echo "Generating help tags..."
   nvim --headless -c "helptags doc" -c "quit"
+fi
+
+if ((failed_files != 0)); then
+  echo "vimdocs.sh: at least one file failed to convert" >&2
+  exit 1
 fi
