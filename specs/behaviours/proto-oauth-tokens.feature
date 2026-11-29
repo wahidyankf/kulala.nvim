@@ -75,6 +75,19 @@ Feature: OAuth access tokens for requests
       | in body | sends the secret in the request body             |
       | none    | sends no client secret                           |
 
+  # Behaviour: PROTO-65
+  Scenario Outline: The Password grant sends the client secret as configured
+    Given the configuration "auth-id" uses the grant type "Password" with the username "alice", the password "hunter2" and the Client Secret "s3cret"
+    And the Client Credentials setting is "<method>"
+    When a request using the token variable of "auth-id" is sent
+    Then the token request <result>
+
+    Examples:
+      | method  | result                                           |
+      | basic   | sends the secret in a Basic authorization header |
+      | in body | sends the secret in the request body             |
+      | none    | sends no client secret                           |
+
   # Behaviour: PROTO-66
   Scenario Outline: The jwt method sends a signed JWT unless an Assertion is set
     Given the configuration "auth-id" uses the grant type "Client Credentials" with the method "jwt"

@@ -30,7 +30,7 @@ Feature: Script output and summary in the run report
     Then no notice shows the text "hi"
 
   # Behaviour: SCRIPT-59
-  Scenario: Several JavaScript scripts in one phase keep only the output of the last one
+  Scenario: Several JavaScript scripts in one phase show the output of each one, in order
     Given a request with two JavaScript pre-request scripts, the first printing "one" and the second printing "two"
     When the request is sent
     Then the script output shows "one" before "two"

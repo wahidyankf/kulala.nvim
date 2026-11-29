@@ -85,3 +85,12 @@ Feature: OAuth grant flow steps
     When the user presses Ctrl-C
     Then the log shows "Cancelling token acquisition for config: auth-id"
     And no Lua error is shown
+
+  # Behaviour: PROTO-100
+  Scenario: A token request after a Ctrl-C starts clean and gets its token
+    Given the configuration "auth-id" uses the grant type "Device Authorization"
+    And the token request of the device poll has not been answered
+    When the user presses Ctrl-C
+    And a request using the token variable of "auth-id" is sent again
+    Then the token request in flight is ended
+    And the next device poll gets the access token after one pending answer

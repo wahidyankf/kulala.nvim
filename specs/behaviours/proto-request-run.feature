@@ -23,6 +23,12 @@ Feature: Running a request and reading its result
     When the request fails
     Then the log shows "Errors in request https://localhost:9/fail at line: 12"
 
+  # Behaviour: PROTO-16
+  Scenario: A successful GET writes no error log
+    Given a GET request to a server that answers with status 200
+    When the request is run
+    Then the log has no "Errors in request" error
+
   # Behaviour: PROTO-17
   Scenario Outline: halt_on_error decides whether the requests after a failure still run
     Given halt_on_error is <halt>
