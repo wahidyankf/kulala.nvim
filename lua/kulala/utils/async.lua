@@ -66,13 +66,15 @@ end
 M.co_sleep = function(co, ms)
   if not co then return end
 
-  local timer = vim.uv.new_timer()
+  local timer, fired = vim.uv.new_timer(), false
   timer:start(ms, 0, function()
-    M.co_resume(co)
+    fired = true
     timer:close()
+    M.co_resume(co)
   end)
 
   M.co_yield(co)
+  if not fired then timer:close() end -- resumed before the time was up, so the timer ends here
 end
 
 return M

@@ -9,7 +9,6 @@ local Inlay = require("kulala.inlay")
 local Json = require("kulala.utils.json")
 local Logger = require("kulala.logger")
 local Shell = require("kulala.cmd.shell_utils")
-local String = require("kulala.utils.string")
 local Table = require("kulala.utils.table")
 local Tcp = require("kulala.cmd.tcp")
 
@@ -17,12 +16,61 @@ local M = {}
 
 local request_timeout = 30000 -- 30 seconds
 local request_interval = 5000 -- 5 seconds
-local tcp_server
-local co, exit
+local tcp_server -- the redirect listener of the running flow
+local co, exit -- the coroutine of the running flow, and whether Ctrl-C has cancelled it
+local request_process -- the curl process that the running flow waits on
 
--- The client secret as a form field, percent-encoded like the other form values.
-local function client_secret_field(config)
-  return config["Client Secret"] and ("&client_secret=" .. String.url_encode(config["Client Secret"])) or ""
+---Percent-encodes a value for an application/x-www-form-urlencoded body (RFC 6749 section 2.3.1 and Appendix B). Every
+---byte except the unreserved characters is encoded, so a value never changes the meaning of its form.
+---@param value any
+---@return string
+local function form_value(value)
+  return (tostring(value or ""):gsub("[^%w%-%._~]", function(c)
+    return string.format("%%%02X", c:byte())
+  end))
+end
+
+---Ends the request that a flow waits on: its process is killed, and an answer that still comes is ignored.
+---@param request vim.SystemObj|nil
+local function release_request(request)
+  if not request or request ~= request_process then return end
+
+  request_process = nil
+  pcall(request.kill, request, 15)
+end
+
+---Closes the redirect listener of the running flow, if it has one.
+local function stop_listener()
+  if tcp_server then tcp_server:stop() end
+  tcp_server = nil
+end
+
+---Starts a flow from a clean state: nothing that an earlier flow left behind is kept.
+---@param flow thread
+local function start_flow(flow)
+  stop_listener()
+  co, exit, request_process = flow, nil, nil
+  Async.co_resume(flow)
+end
+
+---Ends a flow and clears its state, unless a later flow has already taken over.
+---@param flow thread
+local function end_flow(flow)
+  if co ~= flow then return end
+
+  stop_listener()
+  co, exit, request_process = nil, nil, nil
+end
+
+---Ctrl-C: the running flow ends at once. Its request is ended and its listener closed, and the flow resumes unanswered.
+---@param flow thread
+local function cancel_flow(flow)
+  if co ~= flow then return end
+
+  exit = true
+  release_request(request_process)
+  stop_listener()
+  Async.co_resume(flow)
 end
 
 -- Parameters whose values must not reach the log: the secrets and the tokens.
@@ -58,6 +106,9 @@ end
 ---@param params table|nil - additional parameters for the request
 ---@return table|nil, string|nil - response and error message
 local function make_request(url, body, request_desc, params)
+  if exit then return nil, "cancelled" end
+
+  local flow = co
   local cmd = { Config.get().curl_path, "-s", "-X", "POST", "-H", "Content-Type: application/x-www-form-urlencoded" }
 
   local headers = params and params.headers or {}
@@ -70,20 +121,27 @@ local function make_request(url, body, request_desc, params)
   vim.list_extend(cmd, curl_flags)
   vim.list_extend(cmd, { "-d", body, url })
 
-  local request = Shell.run(cmd, {
+  local request
+  -- Only the request that the flow waits on may answer it. A request that Ctrl-C or a timeout ended answers nothing.
+  local function answer(value)
+    vim.schedule(function()
+      if not request or request ~= request_process then return end
+
+      request_process = nil
+      Async.co_resume(flow, value)
+    end)
+  end
+
+  request = Shell.run(cmd, {
     err_msg = "Request error",
     abort_on_stderr = true,
     verbose = false, -- the failure is reported below, without the command line, which carries the secrets
     on_error = function(system)
-      vim.schedule(function()
-        Async.co_resume(co, { failed = true, system = system })
-      end)
+      answer { failed = true, system = system }
     end,
   }, function(system)
     Logger.debug("Executed request: " .. request_desc .. "\n" .. redact_json(vim.inspect(system)))
-    vim.schedule(function()
-      Async.co_resume(co, system)
-    end)
+    answer(system)
   end)
 
   local debug_msg = { "Executing request: " .. request_desc, "Url: " .. url, "Payload: " .. redact_params(body) }
@@ -98,7 +156,9 @@ local function make_request(url, body, request_desc, params)
 
   if not request then return end
 
-  local status, response = Async.co_yield(co, request_timeout)
+  request_process = request
+  local status, response = Async.co_yield(flow, request_timeout)
+  release_request(request) -- a timeout or Ctrl-C leaves the process running, so it is ended here
   Logger.debug("Response: " .. redact_json(vim.inspect(response)))
 
   if not status then return Logger.error("Request failed: " .. request_desc) end
@@ -183,7 +243,7 @@ local function to_query(key, value)
   value = vim.islist(value) and value or { value }
 
   return vim.iter(value):fold("", function(ret, v)
-    ret = ret .. "&" .. key .. "=" .. v
+    ret = ret .. "&" .. form_value(key) .. "=" .. form_value(v)
     return ret
   end)
 end
@@ -208,15 +268,26 @@ local function add_pkce(config_id, body, request_type)
   end
 
   if request_type == "auth" then
-    body = body .. "&code_challenge=" .. challenge .. "&code_challenge_method=" .. challenge_method
+    body = body
+      .. "&code_challenge="
+      .. form_value(challenge)
+      .. "&code_challenge_method="
+      .. form_value(challenge_method)
   elseif request_type == "token" then
-    body = body .. "&code_verifier=" .. verifier
+    body = body .. "&code_verifier=" .. form_value(verifier)
   end
 
   return body
 end
 
-local function add_client_credentials(config_id, body, headers)
+---Adds the client secret to a token request, as the Client Credentials setting says (RFC 6749 section 2.3.1): in a
+---Basic authorization header ("basic", the default), in the body with the client id ("in body"), or not at all
+---("none", "jwt").
+---@param config_id string
+---@param body string
+---@param headers string[]|nil
+---@param has_client_id boolean|nil - the body already carries client_id
+local function add_client_credentials(config_id, body, headers, has_client_id)
   local config = get_auth_config(config_id)
   local type = config["Client Credentials"] or "basic"
 
@@ -227,16 +298,13 @@ local function add_client_credentials(config_id, body, headers)
   if not validate_auth_params(config_id, required_params) then return body, headers end
 
   if type == "basic" then
-    local id, secret = config["Client ID"], config["Client Secret"]
-    table.insert(headers, "Authorization: Basic " .. Crypto.base64_encode_standard(id .. ":" .. secret))
+    local credentials = form_value(config["Client ID"]) .. ":" .. form_value(config["Client Secret"])
+    table.insert(headers, "Authorization: Basic " .. Crypto.base64_encode_standard(credentials))
   end
 
   if type == "in body" then
-    body = body
-      .. "&client_id="
-      .. String.url_encode(config["Client ID"])
-      .. "&client_secret="
-      .. String.url_encode(config["Client Secret"])
+    if not has_client_id then body = body .. "&client_id=" .. form_value(config["Client ID"]) end
+    body = body .. "&client_secret=" .. form_value(config["Client Secret"])
   end
 
   return body, headers
@@ -281,10 +349,10 @@ M.get_device_code = function(config_id)
 
   local headers = get_custom_headers(config_id)
   local url = config["Device Auth URL"]
-  local body = "client_id=" .. String.url_encode(config["Client ID"])
+  local body = "client_id=" .. form_value(config["Client ID"])
 
-  body = config["Scope"] and body .. "&scope=" .. config["Scope"] or body
-  body, headers = add_client_credentials(config_id, body, headers)
+  body = config["Scope"] and body .. "&scope=" .. form_value(config["Scope"]) or body
+  body, headers = add_client_credentials(config_id, body, headers, true)
   body = add_custom_params(config_id, body, "In Auth Request")
 
   Logger.info("Acquiring device code for config: " .. config_id)
@@ -351,13 +419,12 @@ M.acquire_device_token = function(config_id)
   local headers = get_custom_headers(config_id)
   local url = config["Token URL"]
   local body = "client_id="
-    .. String.url_encode(config["Client ID"])
+    .. form_value(config["Client ID"])
     .. "&device_code="
-    .. device_code
+    .. form_value(device_code)
     .. "&grant_type=urn:ietf:params:oauth:grant-type:device_code"
 
-  body = body .. client_secret_field(config)
-  body, headers = add_client_credentials(config_id, body, headers)
+  body, headers = add_client_credentials(config_id, body, headers, true)
   body = add_custom_params(config_id, body, "In Token Request")
 
   Logger.info("Acquiring device token for config: " .. config_id)
@@ -403,6 +470,7 @@ M.receive_code = function(config_id)
   end
 
   local port = url:match(":(%d+)") or 8080
+  local flow = co
 
   tcp_server = Tcp.server("127.0.0.1", port, function(request)
     local params = parse_params(request) or {}
@@ -413,7 +481,7 @@ M.receive_code = function(config_id)
 
       vim.schedule(function()
         update_auth_data(config_id, params)
-        Async.co_resume(co, params.code or params.access_token)
+        Async.co_resume(flow, params.code or params.access_token)
       end)
 
       return "Code/Token received.  You can close the browser now."
@@ -424,9 +492,9 @@ M.receive_code = function(config_id)
 
   Logger.info("Waiting for authorization code/token")
 
-  local _, result = Async.co_yield(co, request_timeout)
+  local _, result = Async.co_yield(flow, request_timeout)
   if not result or result == "timeout" then
-    _ = tcp_server and tcp_server:stop()
+    stop_listener()
     return Logger.error("Timeout waiting for authorization code/token for: " .. config_id)
   end
 
@@ -462,9 +530,9 @@ M.acquire_jwt_token = function(config_id)
 
   local headers = get_custom_headers(config_id)
   local url = config["Token URL"]
-  local body = "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=" .. assertion
+  local body = "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=" .. form_value(assertion)
 
-  body, headers = add_client_credentials(config_id, body, headers)
+  body, headers = add_client_credentials(config_id, body, headers, false)
   body = add_custom_params(config_id, body, "In Token Request")
 
   Logger.info("Acquiring token for config: " .. config_id)
@@ -494,8 +562,8 @@ M.acquire_client_credentials = function(config_id)
   local url = config["Token URL"]
   local body = "grant_type=client_credentials"
 
-  body = config["Scope"] and body .. "&scope=" .. config["Scope"] or body
-  body, headers = add_client_credentials(config_id, body, headers)
+  body = config["Scope"] and body .. "&scope=" .. form_value(config["Scope"]) or body
+  body, headers = add_client_credentials(config_id, body, headers, false)
   body = add_custom_params(config_id, body, "In Auth Request")
 
   Logger.info("Acquiring token for config: " .. config_id)
@@ -543,18 +611,16 @@ M.acquire_auth = function(config_id)
   local required_params = { "Grant Type", "Client ID", "Redirect URL", "Auth URL" }
   if not validate_auth_params(config_id, required_params) then return end
 
-  local headers = get_custom_headers(config_id)
   local url = config["Auth URL"]
-  local body = "redirect_uri=" .. config["Redirect URL"] .. "&client_id=" .. config["Client ID"]
+  local body = "redirect_uri=" .. form_value(config["Redirect URL"]) .. "&client_id=" .. form_value(config["Client ID"])
 
   local response_type = config["Grant Type"] == "Authorization Code" and "code" or "token"
   response_type = config["Response Type"] or response_type
 
-  body = body .. "&response_type=" .. response_type
-  body = config["Scope"] and body .. "&scope=" .. config["Scope"] or body
+  body = body .. "&response_type=" .. form_value(response_type)
+  body = config["Scope"] and body .. "&scope=" .. form_value(config["Scope"]) or body
 
   body = add_pkce(config_id, body, "auth")
-  body = add_client_credentials(config_id, body, headers)
   body = add_custom_params(config_id, body, "In Auth Request")
 
   local uri = url .. "?" .. body
@@ -581,17 +647,16 @@ M.acquire_password_token = function(config_id)
   local headers = get_custom_headers(config_id)
   local url = config["Token URL"]
   local body = "client_id="
-    .. String.url_encode(config["Client ID"])
+    .. form_value(config["Client ID"])
     .. "&username="
-    .. config.Username
+    .. form_value(config.Username)
     .. "&password="
-    .. config.Password
+    .. form_value(config.Password)
     .. "&grant_type=password"
 
-  body = body .. client_secret_field(config)
-  body = config["Scope"] and body .. "&scope=" .. config["Scope"] or body
+  body = config["Scope"] and body .. "&scope=" .. form_value(config["Scope"]) or body
 
-  body, headers = add_client_credentials(config_id, body, headers)
+  body, headers = add_client_credentials(config_id, body, headers, true)
   body = add_custom_params(config_id, body, "In Token Request")
 
   Logger.info("Acquiring token for config: " .. config_id)
@@ -632,17 +697,15 @@ M.acquire_token = function(config_id)
   local url = config["Token URL"]
   local headers = get_custom_headers(config_id)
   local body = "client_id="
-    .. String.url_encode(config["Client ID"])
+    .. form_value(config["Client ID"])
     .. "&code="
-    .. code
+    .. form_value(code)
     .. "&redirect_uri="
-    .. config["Redirect URL"]
+    .. form_value(config["Redirect URL"])
     .. "&grant_type=authorization_code"
 
-  body = body .. client_secret_field(config)
-
   body = add_pkce(config_id, body, "token")
-  body, headers = add_client_credentials(config_id, body, headers)
+  body, headers = add_client_credentials(config_id, body, headers, true)
   body = add_custom_params(config_id, body, "In Token Request")
 
   Logger.info("Acquiring new token for config: " .. config_id)
@@ -678,13 +741,12 @@ local function refresh_token_co(config_id)
   local headers = get_custom_headers(config_id)
   local url = config["Token URL"]
   local body = "client_id="
-    .. String.url_encode(config["Client ID"])
+    .. form_value(config["Client ID"])
     .. "&refresh_token="
-    .. refresh_token
+    .. form_value(refresh_token)
     .. "&grant_type=refresh_token"
 
-  body = body .. client_secret_field(config)
-  body, headers = add_client_credentials(config_id, body, headers)
+  body, headers = add_client_credentials(config_id, body, headers, true)
   body = add_custom_params(config_id, body, "In Token Request")
 
   Logger.info("Refreshing token for config: " .. config_id)
@@ -701,26 +763,24 @@ end
 local function run_auth_async(config_id, fn)
   local buf = DB.current_buffer
   local progress = Float.create_progress_float("Acquiring auth data.  Press <C-c> to cancel.")
+  local flow
 
-  co = coroutine.create(function()
+  flow = coroutine.create(function()
     vim.keymap.set("n", "<C-c>", function()
       progress.hide()
       Logger.info("Cancelling token acquisition for config: " .. config_id)
 
-      Async.co_resume(co)
-      tcp_server = tcp_server and tcp_server:stop()
-      exit = true
-
-      vim.keymap.del("n", "<C-c>", { buffer = buf })
+      cancel_flow(flow)
     end, { buffer = buf, nowait = true })
 
     fn()
 
     progress.hide()
-    co, exit = nil, nil
+    pcall(vim.keymap.del, "n", "<C-c>", { buffer = buf })
+    end_flow(flow)
   end)
 
-  Async.co_resume(co)
+  start_flow(flow)
 end
 
 M.refresh_token = function(config_id)
@@ -795,19 +855,20 @@ M.revoke_token = function(config_id)
   local token = config.auth_data.access_token
   if not token then return Logger.info("No token to revoke for config: " .. config_id) end
 
-  local body = "token=" .. config.auth_data.access_token .. "&client_id=" .. String.url_encode(config["Client ID"])
-  body = body .. client_secret_field(config)
+  local body = "token=" .. form_value(token) .. "&client_id=" .. form_value(config["Client ID"])
+  local headers = {}
+  if config["Client Secret"] then
+    body, headers = add_client_credentials(config_id, body, headers, true)
+  end
 
   Logger.info("Revoking token for config: " .. config_id)
 
   if validate_auth_params(config_id, { "Revoke URL" }) then
-    co = coroutine.create(function()
-      if make_request(config["Revoke URL"], body, "revoke token") then
+    start_flow(coroutine.create(function()
+      if make_request(config["Revoke URL"], body, "revoke token", { headers = headers }) then
         Logger.info("Token revoked for config: " .. config_id)
       end
-    end)
-
-    Async.co_resume(co)
+    end))
   end
 
   Table.remove_keys(config.auth_data, {
