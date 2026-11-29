@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runner-native wiring check (contract C1, C2, C6, C8 and rules W01 to W09 of the test and gate contract) for a
+# Runner-native wiring check (contract C1, C2, C6, C8 and rules W01 to W10 of the test and gate contract) for a
 # repository whose gate registry is scripts/gates.tsv. Prints 'path:line RULE message' for each finding.
 # Exit: 0 clean, 1 findings, 2 usage error. WIRING_ROOT overrides the repository root (the test script uses it).
 set -uo pipefail
@@ -95,15 +95,59 @@ for wf in "${workflows[@]}"; do
 done
 
 # ---- W09: every workflow holds an active top-level trigger; a commented-out on: block never runs --------------
-# YAML reads the bare key and the quoted keys "on" and 'on' alike, so all three count.
-re_trigger='^(on|"on"|'\''on'\''):'
+# YAML reads the bare key and the quoted keys "on" and 'on' alike, so all three count. The key is active when it has
+# an inline value, or when the next line that is neither blank nor a comment is indented under it.
+re_trigger='^(on|"on"|'\''on'\''):(.*)$'
+has_trigger() { # has_trigger FILE: 0 when the file holds an active top-level on: key
+  local file=$1 line rest value seen=0
+  while IFS= read -r line || [[ -n $line ]]; do
+    if ((seen == 0)); then
+      [[ $line =~ $re_trigger ]] || continue
+      rest=${BASH_REMATCH[2]}
+      value=${rest#"${rest%%[![:space:]]*}"}
+      if [[ -n $value && $value != '#'* ]]; then return 0; fi
+      seen=1
+      continue
+    fi
+    [[ $line =~ ^[[:space:]]*$ || $line =~ ^[[:space:]]*# ]] && continue
+    [[ $line =~ ^[[:space:]] ]] && return 0
+    return 1
+  done < "$file"
+  return 1
+}
 for wf in "${workflows[@]}"; do
-  if ! grep -Eq -- "$re_trigger" "$wf"; then
+  if ! has_trigger "$wf"; then
     report ".github/workflows/${wf##*/}" 1 W09 \
       "workflow has no active on: trigger; GitHub reports a failed run with no jobs on every push"
   fi
 done
 
+# ---- W10: every workflow file is exactly one YAML document; GitHub rejects a multi-document workflow----------------
+# A document start marker is "---" at column 0 followed by the end of the line or whitespace. A document end marker
+# is a line that begins with "...". A second start marker, or content after an end marker, is a finding.
+re_start='^---([[:space:]]|$)'
+for wf in "${workflows[@]}"; do
+  wf_rel=".github/workflows/${wf##*/}"
+  lineno=0 starts=0 end_line=0 end_reported=0
+  while IFS= read -r line || [[ -n $line ]]; do
+    lineno=$((lineno + 1))
+    if [[ $line =~ $re_start ]]; then
+      starts=$((starts + 1))
+      if ((starts == 2)); then
+        report "$wf_rel" "$lineno" W10 "a second document start marker at line $lineno; GitHub rejects a multi-document workflow"
+      fi
+      continue
+    fi
+    if [[ $line == ...* ]]; then
+      ((end_line == 0)) && end_line=$lineno
+      continue
+    fi
+    if ((end_line > 0 && end_reported == 0)) && [[ -n ${line//[[:space:]]/} && ! $line =~ ^[[:space:]]*# ]]; then
+      end_reported=1
+      report "$wf_rel" "$lineno" W10 "content after the document end marker at line $end_line; GitHub rejects a multi-document workflow"
+    fi
+  done < "$wf"
+done
 # ---- W02: a hook or workflow names a surface, or an entry, the registry does not declare -----------------------
 for i in "${!G_NAME[@]}"; do
   if [[ -z ${DECLARED[${G_NAME[$i]}]:-} ]]; then

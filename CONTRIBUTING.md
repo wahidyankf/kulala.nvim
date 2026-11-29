@@ -56,7 +56,10 @@ Never push straight to `main`.
 ### Documentation
 
 Write documentation in Markdown under `docs/docs`, `NEWS.md`, and `README.md`.
-The `doc/*.txt` help files are generated from that Markdown, so do not edit them.
+The `doc/*.txt` help files are generated from that Markdown by `scripts/vimdocs.sh`, so do not edit them.
+A change to the Markdown must include the regenerated `doc/*.txt` in the same pull request.
+The `docs-generated` gate regenerates the help and fails on any difference, and it names each file that differs.
+Run `bash scripts/vimdocs.sh` and commit `doc/` to fix it.
 Prose must match the [Vale](https://vale.sh) style in `docs/.vale/styles`; the `docs-vale` gate checks it.
 
 Mermaid diagrams are validated with `./rhino md mermaid validate`.
@@ -97,10 +100,10 @@ The `quality-gate` job is the one result to require: it fails unless every other
 
 ### Releases
 
-Run `make release` from a clean `main`. It runs `scripts/tag.sh`, which reads the version
-in `lua/kulala/globals/init.lua`, creates the tag `vX.Y.Z`, and pushes it. The push starts
-`.github/workflows/release.yml`, which creates the GitHub release with generated notes. The wiring check fails any
-workflow that has no active trigger (rule W09 of `scripts/check-wiring.sh`).
+Run `make release` from a clean `main`. It runs `scripts/tag.sh`, which reads the version in
+`lua/kulala/globals/init.lua`, creates the tag `vX.Y.Z`, and pushes it. The push starts `.github/workflows/release.yml`,
+which creates the GitHub release with generated notes. The wiring check fails any workflow file that has no active
+trigger (rule W09) or is not exactly one YAML document (rule W10) in `scripts/check-wiring.sh`.
 
 ### Gate inventory
 
@@ -116,6 +119,7 @@ Run `bash scripts/run.sh list` to print it.
 | `pull-request` | `lint-luacheck` | check | `luacheck lua tests` | `lint-luacheck` |
 | `pull-request` | `lint-yamllint` | check | `bash scripts/lint-yaml.sh` | `lint-yamllint` |
 | `pull-request` | `docs-vale` | check | `bash scripts/lint.sh check-docs` | `docs-vale` |
+| `pull-request` | `docs-generated` | check | `bash scripts/docs-generated.sh` | `docs-generated` |
 | `pull-request` | `commit-messages` | check | `bash scripts/check-commit-range.sh` | `commit-messages` |
 | `pull-request` | `leak-scan` | leak-scan | `bash scripts/leak-scan.sh pull-request` | `leak-scan` |
 | `pull-request` | `wiring` | check | `bash scripts/check-wiring.sh` | `wiring` |
@@ -128,6 +132,14 @@ Run `bash scripts/run.sh list` to print it.
 
 The `test:e2e` row is not a registry entry. Its workflow runs it on a weekly schedule and on pushes to `main`,
 never on a pull request.
+
+The `docs-generated` entry runs `scripts/vimdocs.sh` in a scratch copy of the tracked files and compares the result
+with the committed `doc/*.txt`. It needs pandoc, which `bash scripts/install-pandoc.sh` installs at the pinned version,
+and `lua5.4` from the system packages. A missing tool fails the gate; it never passes it.
+
+The Vimdoc workflow, `.github/workflows/vimdocs.yml`, builds the same help on each push to `main` that changes
+Markdown, and it fails when the build changes `doc/`. No workflow pushes a branch or opens a pull request: the generated
+help is a checked artifact, and a fix is a commit made by the author.
 
 The local hooks in `.githooks` run the entries of their own surface only:
 `pre-commit` formats staged Lua files and restages them, `commit-msg` checks the message,
