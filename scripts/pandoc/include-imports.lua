@@ -26,7 +26,7 @@ local function replace_code_block(line)
   result = result .. "```\n"
 end
 
-for line in io.stdin:lines("*a") do
+for line in io.stdin:lines() do
   if line:match("^import .+ from") then
     local name = line:match("^import (.+) from")
     local filename = line:match('!!raw%-loader!.+/static/(.+)";')
