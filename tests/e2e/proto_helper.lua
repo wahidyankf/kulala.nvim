@@ -397,8 +397,9 @@ function M.browser(dir, steps)
   return M.write_script(dir .. "/browser.sh", body), args_path
 end
 
----Writes an xdg-open in a folder of its own. Neither the pinned runtime nor the CI runner installs one, so the system
----opener that the plugin uses for a device code or a default browser is this recording program.
+---Writes an xdg-open in a folder of its own. The pinned runtime installs no opener, but the hosted Ubuntu image can
+---ship an xdg-open. A test that needs a known opener puts this recording program first on PATH, and the plugin's
+---vim.ui.open then runs it for a device code or a default browser.
 ---@param dir string
 ---@return string the folder to put first on PATH, and the path of the recorded arguments
 function M.system_opener(dir)
@@ -415,6 +416,25 @@ end
 function M.prepend_path(folder)
   local old = vim.env.PATH
   vim.env.PATH = folder .. ":" .. old
+  return function()
+    vim.env.PATH = old
+  end
+end
+
+---Replaces PATH for the rest of the test with a new folder that holds symlinks to the named tools only. Each tool is
+---resolved on the PATH as it is when this is called, so the test names what it needs and nothing else on the host is
+---found. The returned function restores the old PATH.
+---@param tools string[] the names of the tools to keep, such as "curl"
+---@return fun() restore
+function M.isolate_path(tools)
+  local bin = M.new_dir()
+  for _, tool in ipairs(tools) do
+    local found = vim.fn.exepath(tool)
+    assert(found ~= "", "isolate_path: " .. tool .. " is not installed, so the test cannot keep it on PATH")
+    assert(vim.uv.fs_symlink(found, bin .. "/" .. tool))
+  end
+  local old = vim.env.PATH
+  vim.env.PATH = bin
   return function()
     vim.env.PATH = old
   end
