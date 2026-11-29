@@ -100,11 +100,11 @@ The `quality-gate` job is the one result to require: it fails unless every other
 The registry is `scripts/gates.tsv`. Hooks and the workflow both call `scripts/run.sh`, so the list lives only there.
 Run `bash scripts/run.sh list` to print it.
 
-| Surface | Entry id | Type | Command | Workflow job |
+| Surface | Entry id | Type | Command | Runs as |
 | --- | --- | --- | --- | --- |
-| `pre-commit` | `format-staged` | format | `bash scripts/format-staged.sh` | local hook `.githooks/pre-commit` |
-| `commit-msg` | `commit-message` | message-lint | `bash scripts/check-commit-message.sh "$@"` | local hook `.githooks/commit-msg` |
-| `pre-push` | `leak-scan-range` | leak-scan | `bash scripts/leak-scan.sh pre-push` | local hook `.githooks/pre-push` |
+| `pre-commit` | `format-staged` | format | `bash scripts/format-staged.sh` | local hook |
+| `commit-msg` | `commit-message` | message-lint | `bash scripts/check-commit-message.sh "$@"` | local hook |
+| `pre-push` | `leak-scan-range` | leak-scan | `bash scripts/leak-scan.sh pre-push` | local hook |
 | `pull-request` | `format-verify` | check | `bash scripts/format-verify.sh` | `format-verify` |
 | `pull-request` | `lint-luacheck` | check | `luacheck lua tests` | `lint-luacheck` |
 | `pull-request` | `lint-yamllint` | check | `bash scripts/lint-yaml.sh` | `lint-yamllint` |
@@ -116,27 +116,48 @@ Run `bash scripts/run.sh list` to print it.
 | `pull-request` | `test-integration` | test | `bash scripts/run.sh test:integration` | `test-integration` |
 | `pull-request` | `behaviour-coverage` | check | `bash scripts/run.sh test:behaviour:coverage` | `behaviour-coverage` |
 | `pull-request` | `mermaid` | check | `./rhino md mermaid validate` | `mermaid` |
+| weekly schedule and `main` | none (target `test:e2e`) | test | `bash scripts/run.sh test:e2e` | `test-e2e` (e2e.yml) |
 
-The local hooks run the entries of their own surface only:
+The `test:e2e` row is not a registry entry. Its workflow runs it on a weekly schedule and on pushes to `main`,
+never on a pull request.
+
+The local hooks in `.githooks` run the entries of their own surface only:
 `pre-commit` formats staged Lua files and restages them, `commit-msg` checks the message,
 and `pre-push` scans the pushed commits for leaks.
 
+### Test levels
+
+The tests run at three levels.
+
+- Unit: `tests/unit`. Each test is hermetic. `bash scripts/unit.sh [path ...]` runs them with LuaCov line coverage,
+  and `scripts/coverage-floor.sh` checks the 99 percent floor in `scripts/coverage.conf` against the unit run alone.
+- Integration: `tests/functional` and `tests/integration`, whichever exist. They run without coverage.
+- End-to-end: `tests/e2e`. Each test runs the plugin in a real Neovim with the real `curl`, against a loopback server
+  that it starts. `.github/workflows/e2e.yml` runs it on a weekly schedule, on pushes to `main`, and by hand. It never
+  runs on a pull request.
+
 ### Test targets
 
-Run the targets with `bash scripts/run.sh <target>`. The old `make test` target is gone.
+Run the targets with `bash scripts/run.sh <target>`.
 
-- `test:quick` runs the luacheck and yamllint entries, the unit tests in `tests/unit` when that directory exists,
-  and the behaviour coverage check.
+- `test:quick` runs luacheck, yamllint, the unit tests with the coverage floor, and the behaviour coverage check.
 - `test:integration` runs the busted suites in `tests/functional` and `tests/integration`, whichever exist.
+- `test:e2e` runs the end-to-end suite in `tests/e2e`.
 - `test:behaviour:coverage` checks the behaviour corpus statically. It runs no test.
-- `test:e2e` is not present. This repository has no end-to-end tests, so it has no target and no workflow for one.
+
+Each test process stops after `KULALA_TEST_TIMEOUT` seconds (default 1200). The run then exits 124.
+To run one spec, use `bash scripts/tests.sh paths <path>`, for example
+`bash scripts/tests.sh paths tests/unit/behaviours/cli-run_spec.lua`. `bash scripts/unit.sh` writes its report to
+`.tests/coverage`, or to `KULALA_COVERAGE_DIR` when that is set.
 
 ### Behaviour specs
 
 Behaviour specs are Gherkin files in `specs/behaviours`. The corpus and its test levels are set in
-`policies.behaviour` of `repo-config.yml`. A test file binds a scenario with a `@scenario` reference
-at the level the policy names. The bindings are being added with the test files. Until every scenario is bound,
-`test:behaviour:coverage` fails and reports each unbound scenario.
+`policies.behaviour` of `repo-config.yml`. A test binds a scenario with a comment
+`-- @scenario specs/behaviours/<file>.feature: <name>` directly above the test. Each scenario needs a unit binding.
+At the integration and e2e levels it needs a binding or an exemption: a comment
+`# Exemption(<level>): <reason>; alternative-proof: <path>` directly above the scenario's `@<level>-exempt` tag in
+the feature file. `test:behaviour:coverage` fails for any scenario that lacks one of these.
 
 ### Hooks and bootstrap
 
@@ -155,9 +176,8 @@ The `commit-msg` hook checks each message, and the `commit-messages` gate checks
 The `pre-push` hook and the `leak-scan` gate screen commits with the public-safety checks in `scripts/public-safety`.
 Never commit credentials, private keys, or tokens.
 
-### Docker images are gone
+### Containers
 
-The Docker test runner, its Dockerfiles, and the `docker-build`, `docker-push`, and `test_ci` targets are removed.
 CI runs on GitHub-hosted Ubuntu runners with no container. Nothing in this repository builds or pulls an image.
 
 ## Fork Policy

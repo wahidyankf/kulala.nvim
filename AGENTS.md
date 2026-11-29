@@ -22,12 +22,23 @@ It is a fork of Kulala. See [Fork Policy](#fork-policy).
   `run.sh gate pull-request --entry <id>`. The `quality-gate` job is the required aggregate check.
 - `bash scripts/check-wiring.sh` proves that every pull-request entry is called exactly once.
 
+## Test Levels
+
+- Unit: `tests/unit`. Each test is hermetic. `bash scripts/unit.sh [path ...]` runs them with LuaCov line
+  coverage, and `scripts/coverage.conf` sets the 99 percent floor.
+- Integration: `tests/functional` and `tests/integration`, whichever exist.
+- End-to-end: `tests/e2e`. Each test runs the plugin in a real Neovim, with the real `curl` and a loopback server.
+
 ## Targets
 
-- `bash scripts/run.sh test:quick` runs the fast local set.
+- `bash scripts/run.sh test:quick` runs luacheck, yamllint, the unit tests with the coverage floor, and the
+  behaviour coverage check.
 - `bash scripts/run.sh test:integration` runs the functional and integration suites.
+- `bash scripts/run.sh test:e2e` runs the end-to-end suite. Only the weekly schedule, pushes to `main` and manual
+  runs of `.github/workflows/e2e.yml` run it, never a pull request.
 - `bash scripts/run.sh test:behaviour:coverage` checks the behaviour corpus statically. It runs no test.
-- `test:e2e` is not present. The repository has no end-to-end tests.
+- `bash scripts/tests.sh paths <path>` runs one spec file or directory.
+- `KULALA_TEST_TIMEOUT` sets the limit, in seconds, of one test process (default 1200). A run that reaches it exits 124.
 
 ## Hooks
 
@@ -41,8 +52,9 @@ Do not skip a hook with `--no-verify`.
 
 - `specs/behaviours/*.feature` holds the Gherkin behaviour specs.
 - `repo-config.yml` under `policies.behaviour` sets the corpus and the test levels.
-- A test binds a scenario with a `@scenario` reference. The bindings are being added. Until every scenario is bound,
-  `test:behaviour:coverage` fails.
+- Each scenario needs a unit test binding: a comment `-- @scenario specs/behaviours/<file>.feature: <name>` directly
+  above the test. At the integration and e2e levels it needs a binding or an exemption; see
+  [Behaviour specs](CONTRIBUTING.md#behaviour-specs).
 
 ## Delivery
 
