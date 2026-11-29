@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Red and green fixtures for scripts/check-wiring.sh: a clean repository, then one case per rule (W01 to W08), the
+# Red and green fixtures for scripts/check-wiring.sh: a clean repository, then one case per rule (W01 to W09), the
 # planted pre-push test entry, malformed registry rows, and usage errors. Fixtures are built under TMPDIR (default
 # /var/tmp) and removed on exit.
 set -uo pipefail
@@ -80,6 +80,22 @@ jobs:
   esac > "$FIX/.github/workflows/e2e.yml"
 }
 
+# trigger VARIANT: writes .github/workflows/release.yml, the workflow the W09 cases vary by its trigger.
+trigger() {
+  local jobs='jobs:
+  create-release:
+    steps:
+      - name: release
+        run: echo release'
+  case "$1" in
+  commented) printf '%s\n%s\n%s\n' 'name: release' '# on: push' "$jobs" ;;
+  missing) printf '%s\n%s\n' 'name: release' "$jobs" ;;
+  double-quoted) printf '%s\n%s\n%s\n' 'name: release' '"on": push' "$jobs" ;;
+  single-quoted) printf '%s\n%s\n%s\n' 'name: release' "'on': push" "$jobs" ;;
+  *) echo "unknown trigger variant $1" >&2; exit 1 ;;
+  esac > "$FIX/.github/workflows/release.yml"
+}
+
 # check LABEL DIR WANT_EXIT [TEXT...]: runs the checker on DIR; the exit status and each TEXT must match.
 check() {
   local label=$1 dir=$2 want=$3 out rc=0 text ok=1
@@ -125,6 +141,11 @@ fixture reg-surface; row nightly nightly-run check true >> "$FIX/scripts/gates.t
 
 fixture w08-missing; rm "$FIX/.github/workflows/e2e.yml"; check "W08: no end-to-end workflow" "$FIX" 1 "W08" "e2e.yml"
 fixture w08-renamed; e2e renamed; check "W08: the end-to-end workflow runs another target" "$FIX" 1 "W08" "does not run"
+
+fixture w09-commented; trigger commented; check "W09: a workflow whose on: block is commented out" "$FIX" 1 "W09" ".github/workflows/release.yml"
+fixture w09-missing; trigger missing; check "W09: a workflow with no on: key" "$FIX" 1 "W09" ".github/workflows/release.yml"
+fixture w09-double-quoted; trigger double-quoted; check "W09: a quoted \"on\": key is an active trigger" "$FIX" 0 "clean"
+fixture w09-single-quoted; trigger single-quoted; check "W09: a quoted 'on': key is an active trigger" "$FIX" 0 "clean"
 
 check "usage: an unknown root is a usage error" "$work/does-not-exist" 2
 out="$(bash "$checker" extra 2>&1)" && rc=0 || rc=$?
