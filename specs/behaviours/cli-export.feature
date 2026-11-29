@@ -86,6 +86,14 @@ Feature: Kulala CLI and Lua export to a Postman collection
     Then the first item has bearer auth with the token "abc123"
     And the second item has no auth and no Authorization header
 
+  # Behaviour: CLI-45
+  Scenario: An OAuth2 or Digest authorization header is exported as No Auth and its header is dropped
+    Given "requests.http" holds a GET request with "Authorization: OAuth2 token=abc123"
+    And "requests.http" holds a GET request with "Authorization: Digest user=ann"
+    When kulala_cli runs the export command on "requests.http"
+    Then the first item has the auth type noauth and no Authorization header
+    And the second item has the auth type noauth and no Authorization header
+
   # Behaviour: CLI-46
   Scenario: Variables used by the requests of a file are exported with their environment values
     Given the environment "dev" sets base_url to "https://dev.example.com" and token to "abc"

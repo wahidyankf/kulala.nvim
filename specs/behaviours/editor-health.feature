@@ -36,7 +36,7 @@ Feature: Health check and setup messages
     Then a warning says nvim-treesitter is needed for HTTP highlighting
 
   # Behaviour: EDITOR-85
-  # Exemption(integration): the guard returns before any file, process, socket or buffer is reached; alternative-proof: test:quick
+  # Exemption(integration): the guard returns before any file, process, socket or buffer is reached; alternative-proof: tests/unit/behaviours/editor-health_spec.lua
   @integration-exempt
   Scenario: Running a request before setup shows Kulala setup is not initialized
     Given the Kulala setup function has not been called

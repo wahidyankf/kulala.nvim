@@ -12,8 +12,17 @@ Feature: OAuth redirect listener on localhost
     Examples:
       | redirect_url             | port | state | result                                                  |
       | http://localhost:1234/cb | 1234 | free  | the listener accepts redirects on 127.0.0.1 port 1234   |
-      | http://localhost/cb      | 8080 | free  | the listener accepts redirects on 127.0.0.1 port 8080   |
       | http://localhost:1234/cb | 1234 | taken | a warning says the listener could not bind to port 1234 |
+
+  # Exemption(integration): A real run needs the fixed host-wide port 8080 free, which a shared developer machine or CI runner cannot be assumed to give, and the plugin has no setting to move the default port; alternative-proof: tests/unit/behaviours/proto-oauth-redirect_spec.lua
+  @integration-exempt
+  # Exemption(e2e): A real run needs the fixed host-wide port 8080 free, which a shared developer machine or CI runner cannot be assumed to give, and the plugin has no setting to move the default port; alternative-proof: tests/unit/behaviours/proto-oauth-redirect_spec.lua
+  @e2e-exempt
+  Scenario: The redirect listener binds to 8080 when the Redirect URL has no port
+    Given the Redirect URL is "http://localhost/cb"
+    And port 8080 on 127.0.0.1 is free
+    When the authorization redirect is awaited
+    Then the listener accepts redirects on 127.0.0.1 port 8080
 
   # Behaviour: PROTO-56
   # Exemption(e2e): The redirect page runs JavaScript in a browser to read the URL fragment, and no pinned tool or e2e test starts one, so no run can load it; alternative-proof: tests/functional/behaviours/proto-oauth-redirect_spec.lua

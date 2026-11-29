@@ -23,7 +23,7 @@ Feature: HTTP inspect and replay
     Then the server receives the GET request for /status a second time
 
   # Behaviour: HTTP-94
-  Scenario: Each parsed request is saved as JSON in the cache folder
+  Scenario: Parsing a .http file with two requests saves one request.json file in the cache folder
     Given a .http file holds two requests
     When the file is parsed
     Then the cache folder holds one request.json file that describes the request that was parsed

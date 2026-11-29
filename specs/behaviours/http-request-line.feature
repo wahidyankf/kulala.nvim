@@ -86,7 +86,7 @@ Feature: HTTP request line
 
   # Behaviour: HTTP-09
   Scenario: Comment lines are dropped above the body and kept inside it
-    Given a POST request to https://api.example.com/notes with the header "Content-Type: text/plain" and the comment line "# draft note" above its body
+    Given a POST request to https://api.example.com/notes with the comment line "# draft note" above its body
     And the body lines "first", "// keep this" and "last"
     When the request is sent
     Then the server receives the body lines "first", "// keep this" and "last" and no "draft note" text

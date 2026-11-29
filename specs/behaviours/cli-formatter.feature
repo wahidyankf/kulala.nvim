@@ -70,7 +70,7 @@ Feature: HTTP buffer formatting rules
     Then the body is still "name:   Ann"
 
   # Behaviour: CLI-64
-  # Exemption(e2e): A shared block with no URL is kept as Lua buffer text with no JSON body, so no process, file or network boundary lies past the integration binding; alternative-proof: tests/functional/behaviours/cli-formatter_spec.lua
+  # Exemption(e2e): A shared block with no URL is kept as Lua buffer text with no JSON body, so no process, file or network boundary lies past the integration binding; alternative-proof: tests/functional/formatter_spec.lua
   @e2e-exempt
   Scenario: A block with no URL is formatted and keeps its variables, metadata and scripts
     Given a shared block with no URL that holds the variable "@ENV_PROJECT = project_name"

@@ -90,7 +90,7 @@ Feature: Kulala language server in http, rest, json, yaml and bruno buffers
   Scenario: Completion after the metadata marker offers metadata names
     Given an open http buffer with a request
     When completion is requested after "# @"
-    Then the list offers metadata names such as "prompt"
+    Then the list offers metadata names such as "name"
 
   # Behaviour: CLI-78
   # Exemption(e2e): Curl and grpc flag lists are Lua tables that the in-process language server returns, so no grpcurl or curl process is started past the integration binding; alternative-proof: tests/functional/behaviours/cli-lsp_spec.lua

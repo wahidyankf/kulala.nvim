@@ -25,7 +25,7 @@ Feature: Result window panes, navigation and help
   # Behaviour: EDITOR-13
   # Exemption(e2e): Closing the result window with q is a Neovim window action that keeps the http buffer, so no process, file or network boundary lies past the binding; alternative-proof: tests/functional/behaviours/editor-result-views_spec.lua
   @e2e-exempt
-  Scenario: Closing the result window with q also closes the request buffer
+  Scenario: Closing the result window with q leaves the http buffer open
     Given the result window is open over an http buffer
     When the user presses q in the result window
     Then the result window closes

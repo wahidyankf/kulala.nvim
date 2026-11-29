@@ -152,7 +152,7 @@ Feature: Result window display options
     Then the footer tells the user to press g? to read the changelog
 
   # Behaviour: EDITOR-82
-  # Exemption(integration): the footer reads the machine clock, so integration cannot fix the December 15 and January 15 edges; alternative-proof: test:quick
+  # Exemption(integration): the footer reads the machine clock, so integration cannot fix the December 15 and January 15 edges; alternative-proof: tests/unit/behaviours/editor-result-settings_spec.lua
   @integration-exempt
   # Exemption(e2e): The Christmas footer reads the machine date through os.date, which a test cannot set to a chosen day without a clock mock, and the pinned runner provides no such mock; alternative-proof: tests/unit/behaviours/editor-result-settings_spec.lua
   @e2e-exempt

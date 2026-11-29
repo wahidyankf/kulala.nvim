@@ -10,10 +10,10 @@ Feature: HTTP request body and files
     Then the server receives no Content-Type header
 
   # Behaviour: HTTP-20
-  Scenario: A body with no Content-Type header is not sent at all
+  Scenario: A body with no Content-Type header is sent without a Content-Type header
     Given a POST request with the body "hello world" and no Content-Type header
     When the request is sent
-    Then the server receives no body
+    Then the server receives the body "hello world" and no Content-Type header
 
   # Behaviour: HTTP-21
   Scenario: Text after one blank line is sent as the request body

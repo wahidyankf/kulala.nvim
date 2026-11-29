@@ -121,7 +121,7 @@ Feature: Assertions and test suites in scripts
     Then the failure message shows the expected value, the got value and "sum"
 
   # Behaviour: SCRIPT-51
-  Scenario: A long value in an assert message is cut to about 50 characters
+  Scenario: A long value in an assert message is shown whole in the failure message
     Given a JavaScript post-request script that calls assert.same with a 120-character text as the actual value
     When the request is sent
     Then the failure message shows the whole 120-character text

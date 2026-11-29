@@ -80,7 +80,7 @@ Feature: Request, environment and auth pickers
   # Behaviour: EDITOR-94
   # Exemption(e2e): Signing in opens the authorize page of a third-party OAuth site in a browser window, which the offline end-to-end level can neither reach nor open; alternative-proof: tests/functional/behaviours/editor-pickers-and-auth_spec.lua
   @e2e-exempt
-  Scenario: Sign-in opens the authorize page in a window and closes it after the code
+  Scenario: Sign-in opens the authorize page in a window and the redirect page tells the user to close the browser
     Given an OAuth2 auth configuration named api that needs the user to sign in
     When the user signs in with the api configuration
     Then a browser window opens the authorize page

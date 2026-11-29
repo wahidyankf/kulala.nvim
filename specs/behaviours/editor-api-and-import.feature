@@ -21,7 +21,7 @@ Feature: Plugin API, version, import and export
     Then the callback runs for the first request only
 
   # Behaviour: EDITOR-32
-  # Exemption(integration): no file, process, socket, buffer or window is touched; alternative-proof: test:quick
+  # Exemption(integration): no file, process, socket, buffer or window is touched; alternative-proof: tests/unit/behaviours/editor-api-and-import_spec.lua
   @integration-exempt
   Scenario: An unknown event name logs an Invalid event name error
     Given no event named bogus exists in the plugin API
@@ -29,7 +29,7 @@ Feature: Plugin API, version, import and export
     Then an error "Invalid event name: bogus" is logged
 
   # Behaviour: EDITOR-33
-  # Exemption(integration): no file, process, socket, buffer or window is touched; alternative-proof: test:quick
+  # Exemption(integration): no file, process, socket, buffer or window is touched; alternative-proof: tests/unit/behaviours/editor-api-and-import_spec.lua
   @integration-exempt
   Scenario: Version command shows the Kulala and Neovim versions
     Given kulala.nvim is installed
