@@ -286,7 +286,12 @@ describe("language server for HTTP files (integration)", function()
     local buf = open_buf({ "GET https://example.test/items", "# @" }, "http")
     wait_for_client(buf)
 
-    assert.is_true(has_label(completion(buf, 2, 3), "prompt"), "offers the metadata name")
+    local items = completion(buf, 2, 3)
+    local name_item = item_named(items, "name")
+
+    assert.is_not_nil(name_item, "offers the name metadata")
+    assert.are.equal("Request name, for the UI and `run #`", name_item.documentation.value)
+    assert.is_true(has_label(items, "prompt"), "offers the prompt metadata")
   end)
 
   local FLAG_ROWS = {

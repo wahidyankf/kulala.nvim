@@ -121,7 +121,7 @@ describe("HTTP dynamic variables (behaviours)", function()
 
   -- @scenario specs/behaviours/http-dynamic-variables.feature: The timestamp variable gives the current Unix time in seconds
   it("sends the Unix time in seconds, close to the clock", function()
-    dir = open_document { "POST https://example.com/time", "Content-Type: text/plain", "", "{{$timestamp}}" }
+    dir = open_document { "POST https://example.com/time", "", "{{$timestamp}}" }
     curl.stub { ["https://example.com/time"] = { body = "{}" } }
 
     kulala.run()
@@ -136,7 +136,7 @@ describe("HTTP dynamic variables (behaviours)", function()
 
   -- @scenario specs/behaviours/http-dynamic-variables.feature: The date variable gives the local date as yyyy-mm-dd
   it("sends the local date in yyyy-mm-dd form", function()
-    dir = open_document { "POST https://example.com/date", "Content-Type: text/plain", "", "{{$date}}" }
+    dir = open_document { "POST https://example.com/date", "", "{{$date}}" }
     curl.stub { ["https://example.com/date"] = { body = "{}" } }
 
     kulala.run()
@@ -149,7 +149,7 @@ describe("HTTP dynamic variables (behaviours)", function()
 
   -- @scenario specs/behaviours/http-dynamic-variables.feature: The randomInt variable gives a whole number from 0 to 9999999
   it("sends a whole number from 0 to 9999999", function()
-    dir = open_document { "POST https://example.com/random", "Content-Type: text/plain", "", "{{$randomInt}}" }
+    dir = open_document { "POST https://example.com/random", "", "{{$randomInt}}" }
     curl.stub { ["https://example.com/random"] = { body = "{}" } }
 
     kulala.run()
@@ -164,7 +164,7 @@ describe("HTTP dynamic variables (behaviours)", function()
 
   -- @scenario specs/behaviours/http-dynamic-variables.feature: The isoTimestamp variable gives the UTC time in ISO 8601 form
   it("sends the current UTC time in ISO 8601 form", function()
-    dir = open_document { "POST https://example.com/iso", "Content-Type: text/plain", "", "{{$isoTimestamp}}" }
+    dir = open_document { "POST https://example.com/iso", "", "{{$isoTimestamp}}" }
     curl.stub { ["https://example.com/iso"] = { body = "{}" } }
 
     local before = os.date("!%Y-%m-%dT%H:%M:%SZ")
@@ -189,7 +189,7 @@ describe("HTTP dynamic variables (behaviours)", function()
         end,
       },
     }
-    dir = open_document { "POST https://example.com/hello", "Content-Type: text/plain", "", "{{$greeting}}" }
+    dir = open_document { "POST https://example.com/hello", "", "{{$greeting}}" }
     curl.stub { ["https://example.com/hello"] = { body = "{}" } }
 
     kulala.run()
@@ -207,10 +207,7 @@ describe("HTTP dynamic variables (behaviours)", function()
     vim.fn.writefile({ oauth_env() }, dir .. "/http-client.env.json")
     vim.g.kulala_selected_env = "dev"
     local path = dir .. "/vars.http"
-    vim.fn.writefile(
-      { "POST https://example.com/token", "Content-Type: text/plain", "", "{{$auth.token('github')}}" },
-      path
-    )
+    vim.fn.writefile({ "POST https://example.com/token", "", "{{$auth.token('github')}}" }, path)
     vim.cmd.edit(path)
     curl.stub { ["https://example.com/token"] = { body = "{}" } }
 
@@ -229,10 +226,7 @@ describe("HTTP dynamic variables (behaviours)", function()
     vim.fn.writefile({ oauth_env() }, dir .. "/http-client.env.json")
     vim.g.kulala_selected_env = "dev"
     local path = dir .. "/vars.http"
-    vim.fn.writefile(
-      { "POST https://example.com/id", "Content-Type: text/plain", "", "{{$auth.idToken('github')}}" },
-      path
-    )
+    vim.fn.writefile({ "POST https://example.com/id", "", "{{$auth.idToken('github')}}" }, path)
     vim.cmd.edit(path)
     curl.stub { ["https://example.com/id"] = { body = "{}" } }
 

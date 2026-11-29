@@ -242,6 +242,35 @@ describe("end-to-end: CLI export to a Postman collection", function()
     end))
   end)
 
+  -- @scenario specs/behaviours/cli-export.feature: An OAuth2 or Digest authorization header is exported as No Auth and its header is dropped
+  it("exports an OAuth2 or Digest authorization as noauth and drops the header", function()
+    scratch = cli.scratch {
+      ["requests.http"] = {
+        "### OAuth2",
+        "GET https://api.example.com/oauth2",
+        "Authorization: OAuth2 token=abc123",
+        "",
+        "### Digest",
+        "GET https://api.example.com/digest",
+        "Authorization: Digest user=ann",
+      },
+    }
+
+    cli.run { "export", scratch .. "/requests.http" }
+    local collection = collection_at(scratch .. "/requests.json")
+    local oauth = item_named(collection, "OAuth2").request
+    local digest = item_named(collection, "Digest").request
+
+    assert.are.equal("noauth", oauth.auth.type)
+    assert.are.equal("noauth", digest.auth.type)
+    assert.is_nil(vim.iter(oauth.header or {}):find(function(h)
+      return h.key:lower() == "authorization"
+    end))
+    assert.is_nil(vim.iter(digest.header or {}):find(function(h)
+      return h.key:lower() == "authorization"
+    end))
+  end)
+
   -- @scenario specs/behaviours/cli-export.feature: Variables used by the requests of a file are exported with their environment values
   it("exports the variables of the requests with their environment values", function()
     scratch = cli.scratch {

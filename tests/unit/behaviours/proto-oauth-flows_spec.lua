@@ -301,6 +301,9 @@ describe("OAuth grant flow steps (unit)", function()
     assert.is_false(vim.iter(D.messages):any(function(message)
       return message:find("attempt to index", 1, true) ~= nil
     end))
+    assert.is_false(vim.iter(D.messages):any(function(message)
+      return message:find("Timeout acquiring device token", 1, true) ~= nil
+    end))
   end)
 
   -- @scenario specs/behaviours/proto-oauth-flows.feature: A device flow that is never approved logs a timeout

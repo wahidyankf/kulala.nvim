@@ -318,6 +318,7 @@ describe("OAuth grant flow steps, integration", function()
 
     assert.is_true(wait_for("Cancelling token acquisition for config: auth-id"))
     assert.is_nil(shown():find("attempt to index", 1, true), shown())
+    assert.is_nil(shown():find("Timeout acquiring device token", 1, true), shown())
     assert.is_nil(saved_auth().access_token)
   end)
 

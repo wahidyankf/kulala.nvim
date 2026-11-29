@@ -348,8 +348,8 @@ describe("Assertions and test suites in scripts (integration)", function()
     assert.is_truthy(text:find('expected "404", got "200"', 1, true))
   end)
 
-  -- @scenario specs/behaviours/script-asserts.feature: A long value in an assert message is cut to about 50 characters
-  it("A long value in an assert message is cut to about 50 characters", function()
+  -- @scenario specs/behaviours/script-asserts.feature: A long value in an assert message is shown whole in the failure message
+  it("A long value in an assert message is shown whole in the failure message", function()
     local text = string.rep("abcdefghij", 12)
     open_doc {
       "GET https://api.example.com/text",

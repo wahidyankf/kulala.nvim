@@ -202,7 +202,6 @@ describe("HTTP request line", function()
 
     local request = parse_lines {
       "POST https://api.example.com/notes",
-      "Content-Type: text/plain",
       "# draft note",
       "",
       "first",

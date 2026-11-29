@@ -76,4 +76,48 @@ describe("kulala.cmd.crypto failure paths", function()
     assert.same({ "Failure to encode JWT: failed to write key temp file" }, errors)
     assert.equal(2, writes)
   end)
+
+  it("reports a verifier whose openssl rand run exits with a non-zero wait status", function()
+    stub(Crypto.boundary, "execute", function()
+      return 256
+    end)
+    stub(Fs, "read_file", function()
+      return "random-bytes"
+    end)
+
+    assert.is_nil(Crypto.pkce_verifier())
+    assert.same({ "Failure to generate PKCE verifier: openssl rand failed" }, errors)
+  end)
+
+  it("reports a JWT that openssl fails to sign when its wait status is not zero", function()
+    stub(Fs, "write_file", function()
+      return true
+    end)
+    stub(Crypto.boundary, "execute", function()
+      return 256
+    end)
+    stub(Fs, "read_file", function()
+      return "signature"
+    end)
+
+    assert.is_nil(Crypto.jwt_encode({ alg = "RS256", typ = "JWT" }, { sub = "alice" }, "s3cret"))
+    assert.same({ "Failure to encode JWT: failed to sign with OpenSSL" }, errors)
+  end)
+
+  it("hands an HMAC key to openssl as hex, so the shell reads none of its characters", function()
+    local commands = {}
+    stub(Fs, "write_file", function()
+      return true
+    end)
+    stub(Crypto.boundary, "execute", function(cmd)
+      table.insert(commands, cmd)
+      return 0
+    end)
+    stub(Fs, "read_file", function()
+      return "signature"
+    end)
+
+    assert.is_truthy(Crypto.jwt_encode({ alg = "HS256", typ = "JWT" }, { sub = "alice" }, 'a"$b'))
+    assert.is_truthy(commands[1]:find("-macopt hexkey:61222462", 1, true), commands[1])
+  end)
 end)

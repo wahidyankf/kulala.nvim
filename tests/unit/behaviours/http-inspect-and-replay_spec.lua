@@ -170,7 +170,6 @@ local function setup_each()
   install_doubles()
   CONFIG.set { debug = 3 }
   DB.global_data.responses = {}
-  DB.global_data.previous_response_pos = 0
   DB.global_data.replay = nil
 end
 
@@ -249,7 +248,7 @@ describe("HTTP inspect and replay", function()
     end))
   end)
 
-  -- @scenario specs/behaviours/http-inspect-and-replay.feature: Each parsed request is saved as JSON in the cache folder
+  -- @scenario specs/behaviours/http-inspect-and-replay.feature: Parsing a .http file with two requests saves one request.json file in the cache folder
   it("saves one request.json that describes the request that was parsed", function()
     open_document { "GET https://api.example.com/one", "", "###", "GET https://api.example.com/two" }
 

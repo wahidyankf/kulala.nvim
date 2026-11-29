@@ -120,6 +120,44 @@ describe("kulala.formatter.fmt one-off formatting", function()
     assert.equal(1, hidden)
   end)
 
+  it("converts a .bru file as a Bruno request, from the folder that holds it", function()
+    Db.session.fmt_build_ver_repo = "2.0.0"
+    Db.settings.fmt_build_ver_local = "2.0.0"
+    stub(vim.fn, "isdirectory", 0)
+    stub(Shell, "run", function(cmd, opts)
+      table.insert(runs, { cmd = cmd, opts = opts })
+      return {
+        wait = function()
+          return nil
+        end,
+      }
+    end)
+
+    Fmt.convert(nil, "/unit/bruno/login.bru")
+
+    local cmd = runs[1].cmd
+    local n = #cmd
+    assert.same({ "--from", "bruno", "/unit/bruno" }, { cmd[n - 2], cmd[n - 1], cmd[n] })
+  end)
+
+  it("keeps a Bruno collection folder as the path it converts", function()
+    Db.session.fmt_build_ver_repo = "2.0.0"
+    Db.settings.fmt_build_ver_local = "2.0.0"
+    stub(vim.fn, "isdirectory", 1)
+    stub(Shell, "run", function(cmd, opts)
+      table.insert(runs, { cmd = cmd, opts = opts })
+      return {
+        wait = function()
+          return nil
+        end,
+      }
+    end)
+
+    Fmt.convert(nil, "/unit/Sample.bru")
+
+    assert.equal("/unit/Sample.bru", runs[1].cmd[#runs[1].cmd])
+  end)
+
   it("logs an error and stops when the formatter version cannot be read", function()
     Db.session.fmt_build_ver_repo = nil
     stub(Fs, "read_json", function()

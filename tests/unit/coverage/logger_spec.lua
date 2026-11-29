@@ -158,6 +158,16 @@ describe("kulala.logger", function()
       assert.is_nil(printed[1]:find("pcall", 1, true))
     end)
 
+    it("prints a message that has fewer lines than the count it is given, without an error", function()
+      Config.options.debug = 1
+
+      assert.has_no.errors(function()
+        Logger.error("only one line", 3, {})
+      end)
+
+      assert.is_not_nil(printed[1]:find("only one line", 1, true))
+    end)
+
     it("prints nothing for a trace below debug level 4", function()
       Config.options.debug = false
 

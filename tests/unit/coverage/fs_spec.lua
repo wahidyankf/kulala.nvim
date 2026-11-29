@@ -473,4 +473,26 @@ describe("kulala.utils.fs wrappers", function()
       assert.are.same({ "formatted" }, h.written)
     end)
   end)
+
+  describe("find_all_http_files", function()
+    it("lists the request files of the folder itself, not those of the folders below it", function()
+      stub(vim.fn, "isdirectory", 1)
+      local listings = {
+        ["/unit/p"] = { { "a.http", "file" }, { "sub", "directory" }, { "notes.txt", "file" } },
+        ["/unit/p/sub"] = { { "b.http", "file" } },
+      }
+      stub(vim.uv, "fs_scandir", function(dir)
+        if not listings[dir] then return nil end
+        return { entries = listings[dir], at = 0 }
+      end)
+      stub(vim.uv, "fs_scandir_next", function(scan)
+        scan.at = scan.at + 1
+        local entry = scan.entries[scan.at]
+        if entry then return entry[1], entry[2] end
+        return nil
+      end)
+
+      assert.same({ "/unit/p/a.http" }, Fs.find_all_http_files("/unit/p"))
+    end)
+  end)
 end)

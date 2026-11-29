@@ -151,6 +151,9 @@ describe("editor result views (integration)", function()
   before_each(function()
     h.delete_all_maps()
     h.delete_all_bufs()
+    -- Every test starts with a set-up plugin. Until setup runs, CONFIG.get() is the shared defaults table, so a test
+    -- that writes to it first changes the defaults that every later setup copies.
+    CONFIG.setup {}
     DB.global_data.responses = {}
     stub_curl { ["*"] = { headers = HEADERS, body = "hello", code = 0, stats = STATS } }
   end)
@@ -371,7 +374,7 @@ describe("editor result views (integration)", function()
     assert.are_not.equal("", vim.api.nvim_win_get_config(vim.fn.bufwinid(UI.get_kulala_buffer())).relative)
   end)
 
-  -- @scenario specs/behaviours/editor-result-views.feature: Closing the result window with q also closes the request buffer
+  -- @scenario specs/behaviours/editor-result-views.feature: Closing the result window with q leaves the http buffer open
   it("closes the result window with q and leaves the http buffer open", function()
     local buf = run_and_wait(THREE_REQUESTS)
     focus_result()

@@ -239,7 +239,6 @@ local function install_doubles()
   }
   CONFIG.options = vim.tbl_deep_extend("force", vim.deepcopy(CONFIG.defaults), { debug = true })
   DB.global_data.responses = {}
-  DB.global_data.previous_response_pos = 0
   DB.global_data.current_response_pos = nil
   DB.global_data.replay = nil
   CMD.queue:reset()
@@ -356,7 +355,6 @@ end
 
 local function reset_run()
   DB.global_data.responses = {}
-  DB.global_data.previous_response_pos = 0
   DB.global_data.current_response_pos = nil
   world.curl = {}
   world.logs = {}

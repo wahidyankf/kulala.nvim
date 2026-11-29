@@ -103,6 +103,21 @@ describe("Kulala language server internals", function()
     D.reset()
   end)
 
+  it("reads the environment again for a request in another buffer", function()
+    vim.g.kulala_selected_env = "dev"
+    D.files["/ws/http/http-client.env.json"] = vim.json.encode { dev = { host = "first.example.test" } }
+    local first = open_buf({ "GET https://{{host}}/a" }, "http")
+    LSP.start(first, "http")
+    complete(first, 1, 14)
+
+    D.files["/ws/http/http-client.env.json"] = vim.json.encode { dev = { host = "second.example.test" } }
+    local second = open_buf({ "GET https://{{host}}/b" }, "http")
+    LSP.start(second, "http")
+    local items = complete(second, 1, 14)
+
+    assert.is_same("second.example.test", item_named(items, "host").documentation.value)
+  end)
+
   it("offers the auth configs inside an $auth.token argument", function()
     stub(Oauth, "get_env", function()
       return { github = { auth_data = { access_token = "t" } } }

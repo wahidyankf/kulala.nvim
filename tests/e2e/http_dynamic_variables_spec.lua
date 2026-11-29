@@ -24,12 +24,11 @@ describe("end-to-end: HTTP dynamic variables", function()
     helper.wait_for_response(before)
   end
 
-  ---Starts a server that answers every request in the file, and opens a text/plain POST with the body.
+  ---Starts a server that answers every request in the file, and opens a POST with the body.
   local function post_with_body(body)
     server = helper.start_server { ["POST /echo"] = { status = 200, body = "{}" } }
     scratch = helper.open_http_file {
       "POST " .. server.url("/echo"),
-      "Content-Type: text/plain",
       "",
       body,
     }

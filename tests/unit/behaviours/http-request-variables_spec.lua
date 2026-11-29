@@ -42,7 +42,6 @@ describe("HTTP request variables", function()
       "###",
       "# @name later",
       "POST https://example.com/later",
-      "Content-Type: text/plain",
       "",
       "{{login.request.headers.X-Trace}}",
     }
@@ -65,7 +64,6 @@ describe("HTTP request variables", function()
       "###",
       "# @name later",
       "POST https://example.com/later",
-      "Content-Type: text/plain",
       "",
       "{{login.response.headers.x-rate}}",
     }
@@ -88,7 +86,6 @@ describe("HTTP request variables", function()
       "###",
       "# @name later",
       "POST https://example.com/later",
-      "Content-Type: text/plain",
       "",
       "{{login.response.cookies.sid.value}}",
     }
@@ -101,7 +98,6 @@ describe("HTTP request variables", function()
   it("sends the unresolved reference as plain text when no such request has run", function()
     local res = D.run {
       "POST https://example.com/echo",
-      "Content-Type: text/plain",
       "",
       "{{later.response.body.$.id}}",
     }
@@ -122,7 +118,6 @@ describe("HTTP request variables", function()
       "###",
       "# @name later",
       "POST https://example.com/later",
-      "Content-Type: text/plain",
       "",
       "{{login.response.body.*}}",
     }

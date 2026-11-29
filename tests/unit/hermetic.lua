@@ -12,7 +12,8 @@
 -- A callback that vim.schedule or vim.defer_fn queues during a test is recorded. If it raises an error, the test fails with
 -- that error. A callback still queued when the test ends is dropped, so it never runs in a later test.
 --
--- The calls that stay allowed, and the reason for each, are listed in tests/unit/README.md.
+-- Before each test the plugin's request history goes back to its start values (see reset_plugin_state), so no spec
+-- resets it by hand. The calls that stay allowed, and the reason for each, are listed in tests/unit/README.md.
 
 local PREFIX = "hermetic unit test: "
 local UNIT_DIR = "tests/unit/"
@@ -237,6 +238,18 @@ local function restore()
   saved = {}
 end
 
+-- The plugin keeps its request history in the global_data of kulala.db. A test that changes it would reach the next test,
+-- so before each test the fields that a test may change go back to their start values. A module that no test has loaded
+-- holds no state, so there is nothing to reset. This runs before install(), so no stub is in place.
+local function reset_plugin_state()
+  local db = package.loaded["kulala.db"]
+  if not db then return end
+  db.global_data.responses = {}
+  db.global_data.current_response_pos = 0
+  db.global_data.previous_response_pos = 0
+  db.global_data.replay = nil
+end
+
 return function(busted)
   busted.subscribe({ "file", "start" }, function(file)
     unit_file = type(file.name) == "string" and file.name:find(UNIT_DIR, 1, true) ~= nil
@@ -247,7 +260,10 @@ return function(busted)
   end)
 
   busted.executors.before_each(function()
-    if unit_file then install() end
+    if unit_file then
+      reset_plugin_state()
+      install()
+    end
   end)
 
   busted.executors.after_each(function()

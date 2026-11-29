@@ -288,8 +288,11 @@ describe("Kulala language server", function()
     LSP.start(buf, "http")
 
     local items = complete(buf, 2, 3)
+    local name_item = item_named(items, "name")
 
-    assert.is_true(has_label(items, "prompt"), "offers the metadata name")
+    assert.is_not_nil(name_item, "offers the name metadata")
+    assert.are.equal("Request name, for the UI and `run #`", name_item.documentation.value)
+    assert.is_true(has_label(items, "prompt"), "offers the prompt metadata")
   end)
 
   local FLAG_ROWS = {

@@ -239,7 +239,6 @@ local function install_doubles()
   }
   CONFIG.options = vim.tbl_deep_extend("force", vim.deepcopy(CONFIG.defaults), { debug = true })
   DB.global_data.responses = {}
-  DB.global_data.previous_response_pos = 0
   DB.global_data.replay = nil
 
   stub(JS, "install_dependencies", true)
@@ -329,7 +328,6 @@ local function restore_doubles()
   JS.executables = saved.js
   CONFIG.options = saved.options
   DB.global_data.responses = {}
-  DB.global_data.previous_response_pos = 0
   DB.global_data.replay = nil
   vim.g.kulala_js_installing = nil
 end

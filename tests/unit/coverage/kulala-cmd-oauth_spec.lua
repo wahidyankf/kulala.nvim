@@ -7,6 +7,7 @@ local Db = require("kulala.db")
 
 local ENV_PATH = "/ws/http/http-client.env.json"
 local PRIVATE_PATH = "/ws/http/http-client.private.env.json"
+local DEVICE_URL = "https://auth.example.com/device"
 local TOKEN_URL = "https://auth.example.com/token"
 
 local Oauth
@@ -129,6 +130,51 @@ describe("OAuth token branches (unit)", function()
     assert.is_same("token-1", stored_auth_data().access_token)
     assert.is_same("refresh-1", stored_auth_data().refresh_token)
     assert.is_same(D.now, stored_auth_data().refresh_token_acquired_at)
+  end)
+
+  it("sends the client id and the client secret URL-encoded in the code exchange", function()
+    set_config(auth_config {
+      ["Client ID"] = "client id",
+      ["Client Secret"] = "s&cret",
+      ["Grant Type"] = "Authorization Code",
+      ["Auth URL"] = "https://auth.example.com/authorize",
+      ["Redirect URL"] = "https://app.example.com/callback",
+    })
+    stub(vim.ui, "open", true)
+    D.answers["Copy the code from the redirect URL and paste it here: "] = "code-1"
+    D.replies[TOKEN_URL] = { stats = '{"access_token":"token-1"}' }
+
+    Oauth.acquire_token_manually("auth-id")
+    vim.wait(200, function()
+      return sent_to(TOKEN_URL) ~= nil
+    end)
+
+    local body = arg_after(sent_to(TOKEN_URL), "-d")
+    assert.is_truthy(body:find("client_id=client%20id", 1, true), body)
+    assert.is_truthy(body:find("client_secret=s%26cret", 1, true), body)
+  end)
+
+  it("sends the client id URL-encoded in the device code request", function()
+    set_config(auth_config {
+      ["Client ID"] = "client id",
+      ["Grant Type"] = "Device Authorization",
+      ["Device Auth URL"] = DEVICE_URL,
+    })
+    D.replies[DEVICE_URL] = {
+      stats = '{"device_code":"device-1","user_code":"USER-1",'
+        .. '"verification_url":"https://auth.example.com/device","interval":0,"expires_in":600}',
+    }
+    D.replies[TOKEN_URL] = { stats = '{"access_token":"token-1","expires_in":3600}' }
+    stub(vim.ui, "open", true)
+
+    Oauth.acquire_token_manually("auth-id")
+    vim.wait(200, function()
+      return stored_auth_data().access_token ~= nil
+    end)
+
+    local body = arg_after(sent_to(DEVICE_URL), "-d")
+    assert.is_truthy(body:find("client_id=client%20id", 1, true), body)
+    assert.is_same("token-1", stored_auth_data().access_token)
   end)
 
   it("returns the stored token without asking for a new one when Acquire Automatically is false", function()

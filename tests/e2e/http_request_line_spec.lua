@@ -126,7 +126,6 @@ describe("end-to-end: HTTP request line", function()
     cleanup = server
     scratch = support.run_file({
       "POST " .. server.url("/notes"),
-      "Content-Type: text/plain",
       "# draft note",
       "",
       "first",

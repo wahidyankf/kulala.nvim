@@ -89,7 +89,6 @@ describe("jq filters and values captured from responses", function()
   after_each(function()
     DB.data = nil
     DB.global_data.responses = {}
-    DB.global_data.previous_response_pos = 0
     DB.global_data.current_response_pos = 0
     CONFIG.options = saved_options
     snapshot:revert()

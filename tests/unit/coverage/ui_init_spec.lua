@@ -17,7 +17,6 @@ describe("kulala.ui", function()
     saved_global = vim.deepcopy(DB.global_data)
     saved_buffer = DB.current_buffer
     DB.global_data.responses = {}
-    DB.global_data.previous_response_pos = 0
     DB.global_data.current_response_pos = 0
   end)
 

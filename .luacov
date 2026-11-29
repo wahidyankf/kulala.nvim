@@ -3,9 +3,7 @@
 local root = assert(os.getenv("KULALA_ROOT"), "KULALA_ROOT is unset; run scripts/unit.sh")
 -- The stats and the report go to KULALA_COVERAGE_DIR (set by scripts/unit.sh), or to .tests/coverage by default.
 local coverage_dir = os.getenv("KULALA_COVERAGE_DIR")
-if coverage_dir == nil or coverage_dir == "" then
-  coverage_dir = root .. "/.tests/coverage"
-end
+if coverage_dir == nil or coverage_dir == "" then coverage_dir = root .. "/.tests/coverage" end
 local lua_dir = root .. "/lua"
 
 local function literal(path)
@@ -21,12 +19,11 @@ return {
   reportfile = coverage_dir .. "/luacov.report.out",
   -- Stats are saved only at shutdown. A mid-run save would open a file inside a test, where io is stubbed.
   tick = false,
-  -- Repository production code: everything under lua/, except the three named categories below.
+  -- Repository production code: everything under lua/, except the vendored third-party code named below.
   include = { under("/") },
   exclude = {
     under("/cli/argparse") .. "$", -- vendored third-party code: argparse
     under("/kulala/lib/shlex/"), -- vendored third-party code: shlex
-    under("/tree-sitter/"), -- generated code: tree-sitter parser output
   },
   -- Walks lua/ only, with absolute names, so an untested file is keyed like a tested one and is never counted twice.
   includeuntestedfiles = { lua_dir },

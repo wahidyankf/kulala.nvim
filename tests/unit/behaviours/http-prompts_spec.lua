@@ -49,7 +49,6 @@ describe("HTTP prompts", function()
     local res = D.run {
       "# @prompt userName",
       "POST https://example.com/users",
-      "Content-Type: text/plain",
       "",
       "{{userName}}",
     }

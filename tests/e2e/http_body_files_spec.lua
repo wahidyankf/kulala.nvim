@@ -29,14 +29,15 @@ describe("end-to-end: HTTP request body and files", function()
     assert.is_nil(server.requests[1].headers["content-type"])
   end)
 
-  -- @scenario specs/behaviours/http-body-and-files.feature: A body with no Content-Type header is not sent at all
-  it("sends the POST without its body when the request has no Content-Type header", function()
+  -- @scenario specs/behaviours/http-body-and-files.feature: A body with no Content-Type header is sent without a Content-Type header
+  it("sends the body with no Content-Type header when the request has none", function()
     server = helper.start_server { ["POST /items"] = { status = 201, body = "" } }
     scratch = support.run_file({ "POST " .. server.url("/items"), "", "hello world" }).dir
 
     assert.are.equal(1, #server.requests)
     assert.are.equal("POST", server.requests[1].method)
-    assert.are.equal("", server.requests[1].body)
+    assert.are.equal("hello world", server.requests[1].body)
+    assert.is_nil(server.requests[1].headers["content-type"])
   end)
 
   -- @scenario specs/behaviours/http-body-and-files.feature: A less-than file reference sends the file as the body

@@ -59,7 +59,6 @@ describe("end-to-end: HTTP request variables", function()
       "",
       "###",
       "POST " .. server.url("/later"),
-      "Content-Type: text/plain",
       "",
       "{{login.request.headers.X-Trace}}",
     }
@@ -80,7 +79,6 @@ describe("end-to-end: HTTP request variables", function()
       "",
       "###",
       "POST " .. server.url("/later"),
-      "Content-Type: text/plain",
       "",
       "{{login.response.headers.x-rate}}",
     }
@@ -101,7 +99,6 @@ describe("end-to-end: HTTP request variables", function()
       "",
       "###",
       "POST " .. server.url("/later"),
-      "Content-Type: text/plain",
       "",
       "{{login.response.cookies.sid.value}}",
     }
@@ -115,7 +112,6 @@ describe("end-to-end: HTTP request variables", function()
     server = helper.start_server { ["POST /later"] = { status = 200, body = "{}" } }
     scratch = helper.open_http_file {
       "POST " .. server.url("/later"),
-      "Content-Type: text/plain",
       "",
       "{{later.response.body.$.id}}",
     }
@@ -139,7 +135,6 @@ describe("end-to-end: HTTP request variables", function()
       "",
       "###",
       "POST " .. server.url("/later"),
-      "Content-Type: text/plain",
       "",
       "{{login.response.body.*}}",
     }

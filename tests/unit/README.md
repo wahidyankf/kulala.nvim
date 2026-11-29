@@ -30,6 +30,10 @@ The runtime helper covers what luacheck cannot express:
 - **Modules:** `require` of `socket`, `ssl`, `lfs`, `posix`, `cURL` and `system`, and of their
   submodules.
 
+**Plugin state.** Before each test, `hermetic.lua` puts back the request history in `kulala.db`: `global_data.responses`,
+`current_response_pos`, `previous_response_pos` and `replay`. A spec does not reset them itself. A module that no test has
+loaded holds no state, so nothing is reset for it.
+
 ### The allowed editor loop
 
 These calls stay allowed. They touch the Neovim event loop only, with no external boundary.
@@ -101,4 +105,3 @@ show the coverage of the given specs alone.
 - Excluded, by named category (see `.luacov`):
   - vendored third-party code: `lua/cli/argparse.lua` (argparse) and `lua/kulala/lib/shlex/` (shlex), third-party
     modules kept in the tree.
-  - generated code: `lua/tree-sitter/`, the parser output of tree-sitter.

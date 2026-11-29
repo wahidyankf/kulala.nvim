@@ -81,7 +81,6 @@ describe("script response object", function()
     CONFIG.get().initialized = true
     CONFIG.get().default_view = "body"
     DB.global_data.responses = {}
-    DB.global_data.previous_response_pos = 0
     node.runs, node.stdout = {}, ""
 
     saved_js_build, saved_local_build = DB.session.js_build_ver_repo, DB.settings.js_build_ver_local

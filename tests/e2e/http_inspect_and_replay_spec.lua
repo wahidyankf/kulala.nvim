@@ -80,7 +80,7 @@ describe("end-to-end: HTTP inspect and replay", function()
     assert.are.equal("/status", server.requests[2].target)
   end)
 
-  -- @scenario specs/behaviours/http-inspect-and-replay.feature: Each parsed request is saved as JSON in the cache folder
+  -- @scenario specs/behaviours/http-inspect-and-replay.feature: Parsing a .http file with two requests saves one request.json file in the cache folder
   it("saves the parsed request as request.json in the cache folder", function()
     server = helper.start_server {
       ["GET /first"] = { status = 200, body = "ok" },

@@ -24,7 +24,6 @@ describe("end-to-end: HTTP prompts", function()
     scratch = helper.open_http_file {
       "# @prompt userName",
       "POST " .. server.url("/echo"),
-      "Content-Type: text/plain",
       "",
       "{{userName}}",
     }

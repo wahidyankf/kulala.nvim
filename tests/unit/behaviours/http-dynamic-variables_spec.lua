@@ -52,21 +52,21 @@ describe("HTTP dynamic variables", function()
 
   -- @scenario specs/behaviours/http-dynamic-variables.feature: The timestamp variable gives the current Unix time in seconds
   it("sends the Unix time in seconds from the clock", function()
-    local res = D.run { "POST https://example.com/time", "Content-Type: text/plain", "", "{{$timestamp}}" }
+    local res = D.run { "POST https://example.com/time", "", "{{$timestamp}}" }
 
     assert.are.equal(tostring(D.now), D.body_of(res.sent[1]))
   end)
 
   -- @scenario specs/behaviours/http-dynamic-variables.feature: The date variable gives the local date as yyyy-mm-dd
   it("sends the local date in yyyy-mm-dd form", function()
-    local res = D.run { "POST https://example.com/date", "Content-Type: text/plain", "", "{{$date}}" }
+    local res = D.run { "POST https://example.com/date", "", "{{$date}}" }
 
     assert.is_truthy(D.body_of(res.sent[1]):match("^%d%d%d%d%-%d%d%-%d%d$"))
   end)
 
   -- @scenario specs/behaviours/http-dynamic-variables.feature: The randomInt variable gives a whole number from 0 to 9999999
   it("sends a whole number drawn from 0 to 9999999", function()
-    local res = D.run { "POST https://example.com/random", "Content-Type: text/plain", "", "{{$randomInt}}" }
+    local res = D.run { "POST https://example.com/random", "", "{{$randomInt}}" }
 
     local body = D.body_of(res.sent[1])
     local value = tonumber(body)
@@ -79,7 +79,7 @@ describe("HTTP dynamic variables", function()
 
   -- @scenario specs/behaviours/http-dynamic-variables.feature: The isoTimestamp variable gives the UTC time in ISO 8601 form
   it("sends the UTC time in ISO 8601 form", function()
-    local res = D.run { "POST https://example.com/iso", "Content-Type: text/plain", "", "{{$isoTimestamp}}" }
+    local res = D.run { "POST https://example.com/iso", "", "{{$isoTimestamp}}" }
 
     assert.are.equal("2023-11-14T22:13:20Z", D.body_of(res.sent[1]))
   end)
@@ -92,7 +92,7 @@ describe("HTTP dynamic variables", function()
       end,
     }
 
-    local res = D.run { "POST https://example.com/hello", "Content-Type: text/plain", "", "{{$greeting}}" }
+    local res = D.run { "POST https://example.com/hello", "", "{{$greeting}}" }
 
     assert.are.same("hello", D.body_of(res.sent[1]))
   end)
@@ -104,7 +104,7 @@ describe("HTTP dynamic variables", function()
       if kind == "token" and config_id == "github" then return "tok-123" end
     end)
 
-    local res = D.run { "POST https://example.com/token", "Content-Type: text/plain", "", "{{$auth.token('github')}}" }
+    local res = D.run { "POST https://example.com/token", "", "{{$auth.token('github')}}" }
 
     snapshot:revert()
     assert.are.same("tok-123", D.body_of(res.sent[1]))
@@ -117,7 +117,7 @@ describe("HTTP dynamic variables", function()
       if kind == "idToken" and config_id == "github" then return "id-456" end
     end)
 
-    local res = D.run { "POST https://example.com/id", "Content-Type: text/plain", "", "{{$auth.idToken('github')}}" }
+    local res = D.run { "POST https://example.com/id", "", "{{$auth.idToken('github')}}" }
 
     snapshot:revert()
     assert.are.same("id-456", D.body_of(res.sent[1]))

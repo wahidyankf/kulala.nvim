@@ -190,7 +190,6 @@ describe("HTTP request line (integration)", function()
   it("drops the comment above the body and sends the body lines", function()
     h.create_buf({
       "POST https://api.example.com/notes",
-      "Content-Type: text/plain",
       "# draft note",
       "",
       "first",

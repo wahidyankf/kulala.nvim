@@ -102,7 +102,6 @@ local function install()
   DB.session.js_build_ver_repo = "1.0.0"
   DB.settings.js_build_ver_local = "1.0.0"
   DB.global_data.responses = {}
-  DB.global_data.previous_response_pos = 0
   DB.global_data.replay = nil
 
   stub(Logger, "log", function(message, level)
@@ -167,7 +166,6 @@ local function restore()
   DB.session.js_build_ver_repo = saved.session
   DB.settings.js_build_ver_local = saved.settings
   DB.global_data.responses = {}
-  DB.global_data.previous_response_pos = 0
   DB.global_data.replay = nil
   vim.g.kulala_js_installing = nil
 end
@@ -484,7 +482,7 @@ describe("Assertions and test suites in scripts (unit)", function()
     assert.is_truthy(result.message:find('got "200"', 1, true))
   end)
 
-  -- @scenario specs/behaviours/script-asserts.feature: A long value in an assert message is cut to about 50 characters
+  -- @scenario specs/behaviours/script-asserts.feature: A long value in an assert message is shown whole in the failure message
   it("reports the whole 120-character value that assert.same is given", function()
     local text = string.rep("abcdefghij", 12)
     world.node_reply =

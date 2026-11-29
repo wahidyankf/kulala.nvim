@@ -1,5 +1,4 @@
--- Unit binding for editor-pickers-and-auth.feature. EDITOR-94 is not bound here: its window-close step is not
--- something the plugin does, so it is reported rather than bound.
+-- Unit binding for editor-pickers-and-auth.feature.
 -- Hermetic: the pickers are doubles (snacks is not installed here, so its picker is a recorder), the files are the
 -- doubles' in-memory store, curl is the doubles' curl, and the buffers and windows are scratch ones.
 local CONFIG = require("kulala.config")
@@ -154,7 +153,7 @@ describe("Request, environment and auth pickers (unit)", function()
     D.reset()
   end)
 
-  -- @scenario specs/behaviours/editor-pickers-and-auth.feature: Sign-in opens the authorize page in a window and closes it after the code
+  -- @scenario specs/behaviours/editor-pickers-and-auth.feature: Sign-in opens the authorize page in a window and the redirect page tells the user to close the browser
   it("serves a redirect page that tells the user to close the browser after the code arrives", function()
     local handler
     stub(require("kulala.cmd.tcp"), "server", function(_, _, on_request)

@@ -56,6 +56,15 @@ describe("export of a request", function()
     assert.is_same({ { key = "username", value = "alice" }, { key = "password", value = "secret" } }, auth.basic)
   end)
 
+  it("exports an authorization that is neither Basic nor Bearer as No Auth, and drops its header", function()
+    D.files["/unit/p/a.http"] = http("### OAuth", "GET https://api.test/oauth", "Authorization: OAuth2 token=abc123")
+
+    local request = first_request(Export.export_requests("/unit/p/a.http"))
+
+    assert.is_same("noauth", request.auth.type)
+    assert.is_same({}, request.header)
+  end)
+
   it("exports a script file as an event, and leaves out a script file that cannot be read", function()
     D.files["/unit/p/pre.js"] = "request.variables.set('a', '1')"
     D.files["/unit/p/a.http"] = http(

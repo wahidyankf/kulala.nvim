@@ -51,4 +51,10 @@ describe("redirect of a JSON response body", function()
     assert.is_truthy(cmd[3]:find("> '/unit/p/out.json'", 1, true), cmd[3])
     assert.stub(info).was_called_with("Formatted JSON response in: /unit/p/out.json")
   end)
+
+  it("uses the content type that a header names exactly, before a pattern that also matches it", function()
+    local config = Processing.get_config_contenttype { ["Content-Type"] = "application/graphql-response+json" }
+
+    assert.is_same("json", config.ft)
+  end)
 end)

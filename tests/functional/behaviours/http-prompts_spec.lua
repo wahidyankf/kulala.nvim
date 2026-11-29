@@ -103,7 +103,6 @@ describe("HTTP prompts (behaviours)", function()
     dir = open_document {
       "# @prompt userName",
       "POST https://example.com/users",
-      "Content-Type: text/plain",
       "",
       "{{userName}}",
     }

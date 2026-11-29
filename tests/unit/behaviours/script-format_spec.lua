@@ -73,7 +73,6 @@ describe("Response body formatting by content type", function()
     local buf = vim.fn.bufnr(GLOBALS.UI_ID)
     if buf > 0 then pcall(vim.api.nvim_buf_delete, buf, { force = true }) end
     DB.global_data.responses = {}
-    DB.global_data.previous_response_pos = 0
     DB.global_data.current_response_pos = 0
     CONFIG.options = saved_options
     snapshot:revert()

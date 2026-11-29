@@ -230,7 +230,7 @@ describe("end-to-end: assertions and test suites in scripts", function()
     assert.is_truthy(report:find('sum: expected: "3", got: "2"', 1, true), report)
   end)
 
-  -- @scenario specs/behaviours/script-asserts.feature: A long value in an assert message is cut to about 50 characters
+  -- @scenario specs/behaviours/script-asserts.feature: A long value in an assert message is shown whole in the failure message
   it("a 120-character actual value appears whole in the failure message", function()
     local long = string.rep("abcdefghij", 12)
     server = S.start_server { ["GET /long"] = { status = 200, body = "{}" } }

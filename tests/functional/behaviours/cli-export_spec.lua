@@ -200,6 +200,24 @@ describe("cli-export", function()
     assert.is_same({}, items[2].request.header)
   end)
 
+  -- @scenario specs/behaviours/cli-export.feature: An OAuth2 or Digest authorization header is exported as No Auth and its header is dropped
+  it("exports an OAuth2 or Digest authorization as noauth and drops the header", function()
+    write(
+      dir .. "/requests.http",
+      "### OAuth2\nGET https://api.example.com/oauth2\nAuthorization: OAuth2 token=abc123\n\n"
+        .. "### Digest\nGET https://api.example.com/digest\nAuthorization: Digest user=ann\n"
+    )
+
+    run_cli { "export", dir .. "/requests.http" }
+    local items = collection_at(dir .. "/requests.json").item[1].item
+    local oauth, digest = items[1].request, items[2].request
+
+    assert.is_same("noauth", oauth.auth.type)
+    assert.is_same("noauth", digest.auth.type)
+    assert.is_same({}, oauth.header)
+    assert.is_same({}, digest.header)
+  end)
+
   -- @scenario specs/behaviours/cli-export.feature: Variables used by the requests of a file are exported with their environment values
   it("exports the variables of every request in a file with their environment values", function()
     write(dir .. "/http-client.env.json", '{ "dev": { "base_url": "https://dev.example.com", "token": "abc" } }')

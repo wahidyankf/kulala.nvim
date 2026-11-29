@@ -190,6 +190,16 @@ describe("kulala.ui.request_manager", function()
       assert.are.equal(1, #telescope.closed)
     end)
 
+    it("logs a warning and opens no finder when the document has no requests", function()
+      document { "" }
+      local messages = printed()
+
+      manager.open()
+
+      assert.is_falsy(telescope.found)
+      assert.are.same({ "No requests found in the document" }, messages)
+    end)
+
     it("previews the highlighted request", function()
       manager.open()
       local buf = scratch()
@@ -215,6 +225,17 @@ describe("kulala.ui.request_manager", function()
       assert.are.same({ "first", "second" }, offered)
       assert.are.equal("Search requests", prompt)
       assert.are.equal(5, cursor_line())
+    end)
+
+    it("logs a warning and offers no names when the document has no requests", function()
+      document { "" }
+      local messages = printed()
+      local select = stub(vim.ui, "select")
+
+      manager.open()
+
+      assert.stub(select).was_not_called()
+      assert.are.same({ "No requests found in the document" }, messages)
     end)
 
     it("keeps the cursor where it is when no request is chosen", function()

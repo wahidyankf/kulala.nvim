@@ -48,7 +48,7 @@ describe("HTTP inspect and replay (integration)", function()
     end))
   end)
 
-  -- @scenario specs/behaviours/http-inspect-and-replay.feature: Each parsed request is saved as JSON in the cache folder
+  -- @scenario specs/behaviours/http-inspect-and-replay.feature: Parsing a .http file with two requests saves one request.json file in the cache folder
   it("saves one request.json that describes the request that was parsed", function()
     vim.fn.delete(GLOBALS.REQUEST_FILE)
     open_http("two.http", { "GET https://api.example.com/one", "", "###", "GET https://api.example.com/two" })

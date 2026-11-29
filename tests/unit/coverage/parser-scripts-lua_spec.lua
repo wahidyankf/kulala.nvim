@@ -169,4 +169,16 @@ describe("kulala.parser.scripts.lua client and request helpers", function()
     assert.equal(1, #errors)
     assert.truthy(errors[1]:find("Error executing inline script", 1, true))
   end)
+
+  it("answers nil for a response that no earlier request stored, so a script can test for it", function()
+    local status = run("post_request", {
+      'client.test("suite", function()',
+      '  client.assert.is_true(client.responses.missing == nil, "no such response")',
+      "end)",
+    }, {}, {})
+
+    local results = recorded_asserts()
+    assert.is_true(status)
+    assert.is_true(results[1].status)
+  end)
 end)

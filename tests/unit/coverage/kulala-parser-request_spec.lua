@@ -179,4 +179,14 @@ describe("request parser", function()
 
     assert.is_same({ "--insecure" }, request.cmd)
   end)
+
+  it(
+    "reads the key and the secret of an AWS authorization header whose words are split by more than one space",
+    function()
+      local request = parse { "GET https://api.test/aws", "Authorization: AWS  AKID   SECRET  region:eu-west-1" }
+
+      assert.is_truthy(vim.tbl_contains(request.cmd, "AKID:SECRET"), vim.inspect(request.cmd))
+      assert.is_truthy(vim.tbl_contains(request.cmd, "aws:amz:eu-west-1"), vim.inspect(request.cmd))
+    end
+  )
 end)

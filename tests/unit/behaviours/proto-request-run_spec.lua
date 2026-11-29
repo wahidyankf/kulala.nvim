@@ -95,7 +95,6 @@ describe("Running a request and reading its result (unit)", function()
     D.install()
     snapshot = assert:snapshot()
     DB.global_data.responses = {}
-    DB.global_data.previous_response_pos = 0
     CONFIG.get().initialized = true
     CONFIG.get().default_view = "body"
   end)

@@ -303,6 +303,34 @@ describe("cli-export", function()
     assert.is_same({}, digest_headers)
   end)
 
+  -- @scenario specs/behaviours/cli-export.feature: An OAuth2 or Digest authorization header is exported as No Auth and its header is dropped
+  it("exports an OAuth2 or Digest authorization as noauth and drops the header", function()
+    D.files["/unit/p/requests.http"] = http(
+      "### OAuth2",
+      "GET https://api.example.com/oauth2",
+      "Authorization: OAuth2 token=abc123",
+      "",
+      "### Digest",
+      "GET https://api.example.com/digest",
+      "Authorization: Digest user=ann"
+    )
+
+    X.run { "export", "/unit/p/requests.http" }
+    local items = written("/unit/p/requests.json").item[1].item
+    local oauth, digest = items[1].request, items[2].request
+    local oauth_headers = vim.tbl_filter(function(header)
+      return header.key:lower() == "authorization"
+    end, oauth.header)
+    local digest_headers = vim.tbl_filter(function(header)
+      return header.key:lower() == "authorization"
+    end, digest.header)
+
+    assert.is_same("noauth", oauth.auth.type)
+    assert.is_same("noauth", digest.auth.type)
+    assert.is_same({}, oauth_headers)
+    assert.is_same({}, digest_headers)
+  end)
+
   -- @scenario specs/behaviours/cli-export.feature: Variables used by the requests of a file are exported with their environment values
   it("exports the variables of every request in a file with their environment values", function()
     D.files["/unit/p/http-client.env.json"] = '{ "dev": { "base_url": "https://dev.example.com", "token": "abc" } }'

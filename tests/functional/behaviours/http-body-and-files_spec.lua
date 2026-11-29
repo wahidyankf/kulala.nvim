@@ -15,7 +15,8 @@ end
 
 local function has_content_type(request)
   for i, arg in ipairs(request.cmd) do
-    if arg == "-H" and request.cmd[i + 1]:lower():find("^content%-type:") then return true end
+    -- an empty value ("Content-Type:") is how the request turns off curl's own Content-Type, so it sends none
+    if arg == "-H" and request.cmd[i + 1]:lower():find("^content%-type:%s*%S") then return true end
   end
   return false
 end
@@ -67,15 +68,16 @@ describe("HTTP request body and files (integration)", function()
     assert.is_false(has_content_type(request))
   end)
 
-  -- @scenario specs/behaviours/http-body-and-files.feature: A body with no Content-Type header is not sent at all
-  it("does not send the body when the request has no Content-Type", function()
+  -- @scenario specs/behaviours/http-body-and-files.feature: A body with no Content-Type header is sent without a Content-Type header
+  it("sends the body with no Content-Type header when the request has none", function()
     open_http("req.http", { "POST https://api.example.com/echo", "", "hello world" })
 
     local request = parser.parse()
 
     assert.is_truthy(request)
-    assert.is_nil(body_of(request))
-    assert.is_false(vim.tbl_contains(request.cmd, "--data-binary"))
+    assert.is_true(vim.tbl_contains(request.cmd, "--data-binary"))
+    assert.is_false(has_content_type(request))
+    assert.are.equal("hello world", body_of(request))
   end)
 
   -- @scenario specs/behaviours/http-body-and-files.feature: Text after one blank line is sent as the request body

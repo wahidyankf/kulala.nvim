@@ -48,3 +48,26 @@ describe("kulala.config.defaults snacks picker layout", function()
     assert.same({}, Config.defaults.ui.pickers.snacks.layout())
   end)
 end)
+
+describe("kulala.config.defaults XML formatter", function()
+  local snapshot, saved_loaded
+
+  before_each(function()
+    snapshot = assert:snapshot()
+    saved_loaded = package.loaded["kulala.config.defaults"]
+    package.loaded["kulala.config.defaults"] = nil
+  end)
+
+  after_each(function()
+    snapshot:revert()
+    package.loaded["kulala.config.defaults"] = saved_loaded
+  end)
+
+  it("keeps the xmllint formatter for XML when xmllint is not installed", function()
+    stub(vim.fn, "executable", 0)
+
+    local defaults = require("kulala.config.defaults")
+
+    assert.is_same({ "xmllint", "--format", "-" }, defaults.contenttypes["application/xml"].formatter)
+  end)
+end)

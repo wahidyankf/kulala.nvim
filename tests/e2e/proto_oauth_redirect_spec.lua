@@ -3,15 +3,6 @@
 local P = require("e2e.proto_helper")
 local helper = require("e2e.helper")
 
----Whether another process holds a loopback port, so the plugin cannot listen on it. The probe binds and listens, as
----the plugin does, because a bind alone can succeed on a port that another socket listens on.
-local function port_busy(port)
-  local probe = assert(vim.uv.new_tcp())
-  local busy = not (probe:bind("127.0.0.1", port) and probe:listen(8, function() end))
-  probe:close()
-  return busy
-end
-
 ---Holds a loopback port with a listening socket, as another program would.
 ---@return function that releases the port
 local function hold_port(port)
@@ -21,6 +12,28 @@ local function hold_port(port)
   return function()
     if not blocker:is_closing() then blocker:close() end
   end
+end
+
+---Holds 127.0.0.1:8080 with a listening socket, as another program would. When another program already holds 8080, no
+---socket is opened here, since the port is held either way. A bind that fails for any other reason fails the test.
+---@return function that releases the port
+local function hold_8080()
+  local blocker = assert(vim.uv.new_tcp())
+  local ok, err = blocker:bind("127.0.0.1", 8080)
+  if ok then
+    ok, err = blocker:listen(8, function() end)
+  end
+  if ok then
+    return function()
+      if not blocker:is_closing() then blocker:close() end
+    end
+  end
+  blocker:close()
+  assert(
+    err and err:find("EADDRINUSE", 1, true),
+    "8080 is neither held by the test nor by another program: " .. tostring(err)
+  )
+  return function() end
 end
 
 ---Sends a request to the listener with curl, and returns the body the listener answered.
@@ -94,22 +107,11 @@ describe("end-to-end: OAuth redirect listener on localhost", function()
   end)
 
   -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect listener binds to the Redirect URL port or to 8080
-  it("binds port 8080 when the Redirect URL has no port, or shows the attempt when 8080 is held", function()
-    -- Probed before the sign-in starts the listener, so the probe sees only what another process holds.
-    local held_by_other = port_busy(8080)
+  it("tries port 8080 when the Redirect URL has no port, and reports 8080 as taken when it is held", function()
+    release_port = hold_8080()
     local mark = start_sign_in("http://localhost/cb")
 
-    if held_by_other then
-      io.write("note: port 8080 is held by another process; the row checked the attempt on 8080 only\n")
-      P.wait_message("TCP server failed to listen on 127.0.0.1:8080 (", mark)
-    else
-      io.write("note: port 8080 is free; the row checked that the listener accepts redirects on 8080\n")
-      P.wait_message("Server listening for code/token on 127.0.0.1:8080", mark)
-      local reply = send_redirect("http://127.0.0.1:8080/cb?code=abc123")
-
-      assert.is_not_nil(reply:find("Code/Token received", 1, true))
-      wait_for_saved_token()
-    end
+    P.wait_message("TCP server failed to listen on 127.0.0.1:8080 (", mark)
   end)
 
   -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect listener binds to the Redirect URL port or to 8080

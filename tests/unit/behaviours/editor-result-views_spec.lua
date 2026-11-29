@@ -319,7 +319,7 @@ describe("editor result views", function()
     assert.are_not.equal("", vim.api.nvim_win_get_config(vim.fn.bufwinid(UI.get_kulala_buffer())).relative)
   end)
 
-  -- @scenario specs/behaviours/editor-result-views.feature: Closing the result window with q also closes the request buffer
+  -- @scenario specs/behaviours/editor-result-views.feature: Closing the result window with q leaves the http buffer open
   it("closes the result window with q and leaves the http buffer open", function()
     local http = run_and_wait(STATUS)
     focus_result()

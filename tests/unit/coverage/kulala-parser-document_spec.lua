@@ -4,6 +4,7 @@
 local D = require("unit.behaviours.doubles")
 local Db = require("kulala.db")
 local Doc = require("kulala.parser.document")
+local Logger = require("kulala.logger")
 
 -- A request block as the parser builds it, with no URL and no scripts, for a list that the test builds by hand.
 local function block(name, url, nested)
@@ -117,5 +118,22 @@ describe("document parser", function()
     assert.is_same(1, #nested)
     assert.is_same("Child", nested[1].name)
     assert.is_same("https://api.test/child", nested[1].url)
+  end)
+
+  it("records the request line of a request on the first line as that line", function()
+    local requests = Doc.get_document { "GET https://api.test/a" }
+
+    assert.is_same(1, requests[1].request_line)
+  end)
+
+  it("returns no requests for an empty list, without logging a parse error", function()
+    local stubbed = assert:snapshot()
+    local errors = stub(Logger, "error")
+
+    local requests = Doc.get_request_at({}, 0)
+
+    assert.is_same({}, requests)
+    assert.stub(errors).was_not_called()
+    stubbed:revert()
   end)
 end)

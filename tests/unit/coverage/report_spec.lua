@@ -16,7 +16,6 @@ describe("kulala.ui.report", function()
     saved_global = vim.deepcopy(DB.global_data)
     DB.global_data.responses = {}
     DB.global_data.current_response_pos = 0
-    DB.global_data.previous_response_pos = 0
     saved_env = vim.g.kulala_selected_env
     vim.g.kulala_selected_env = "staging"
     stub(vim.fn, "strftime", "Nov 14 22:13:20")

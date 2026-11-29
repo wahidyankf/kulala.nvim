@@ -177,8 +177,8 @@ describe("Request, environment and auth pickers (integration)", function()
     "GET https://example.com/list",
   }
 
-  -- @scenario specs/behaviours/editor-pickers-and-auth.feature: Sign-in opens the authorize page in a window and closes it after the code
-  it("Sign-in opens the authorize page in a window and closes it after the code", function()
+  -- @scenario specs/behaviours/editor-pickers-and-auth.feature: Sign-in opens the authorize page in a window and the redirect page tells the user to close the browser
+  it("Sign-in opens the authorize page and the redirect page tells the user to close the browser", function()
     local port = free_port()
     write_file("http-client.env.json", {
       vim.json.encode {

@@ -126,7 +126,6 @@ describe("editor run requests", function()
     CONFIG.get().initialized = true
     CONFIG.get().default_view = "body"
     DB.global_data.responses = {}
-    DB.global_data.previous_response_pos = 0
     ws, held, hold_from, killed, curl_count = nil, {}, nil, {}, 0
 
     curl_system = vim.system
@@ -148,7 +147,6 @@ describe("editor run requests", function()
     CMD.queue:reset()
     UI.close_kulala_buffer()
     DB.global_data.responses = {}
-    DB.global_data.previous_response_pos = 0
     D.reset()
   end)
 

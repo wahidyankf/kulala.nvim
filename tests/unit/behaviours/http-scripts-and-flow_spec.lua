@@ -163,7 +163,6 @@ local function setup_each()
   install_doubles()
   CONFIG.set { debug = 3 }
   DB.global_data.responses = {}
-  DB.global_data.previous_response_pos = 0
   DB.global_data.replay = nil
 end
 

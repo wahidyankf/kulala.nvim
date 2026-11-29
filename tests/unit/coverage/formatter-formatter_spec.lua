@@ -4,6 +4,7 @@
 local Config = require("kulala.config")
 local D = require("unit.behaviours.doubles")
 local FORMATTER = require("kulala.formatter.formatter")
+local Logger = require("kulala.logger")
 
 local real_get_parser = vim.treesitter.get_parser
 local NO_INJECTIONS = {}
@@ -181,5 +182,32 @@ describe("kulala.formatter.formatter HTTP formatting", function()
 
     assert.truthy(text:find('"b": 1', 1, true) or text:find('"b":1', 1, true))
     assert.equal(2, #sent)
+  end)
+
+  it("reports a JSON body error at the line the body starts on, counted from one", function()
+    local errors = {}
+    swap(Logger, "error", function(message)
+      table.insert(errors, message)
+    end)
+    swap(vim.fn, "chansend", function(id, text)
+      table.insert(sent, text)
+      jobs[id].on_stderr(id, { "parse error" }, "stderr")
+      return #text
+    end)
+
+    local buf = vim.api.nvim_create_buf(false, true)
+    D.bufs[#D.bufs + 1] = buf
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
+      "### first",
+      "POST https://example.test/items",
+      "Content-Type: application/json",
+      "",
+      '{"b":1}',
+    })
+    vim.bo[buf].filetype = "http"
+    FORMATTER.format(buf)
+
+    assert.equal(1, #errors)
+    assert.truthy(errors[1]:find("at line 5", 1, true), errors[1])
   end)
 end)

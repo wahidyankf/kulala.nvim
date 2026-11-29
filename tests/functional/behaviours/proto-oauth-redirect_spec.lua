@@ -119,75 +119,6 @@ describe("OAuth redirect listener on localhost (integration)", function()
     vim.fn.delete(dir, "rf")
   end)
 
-  local PORT_CASES = {
-    { url = "http://localhost:%d/cb", taken = false },
-    { url = "http://localhost/cb", port = 8080, taken = false },
-    { url = "http://localhost:%d/cb", taken = true },
-  }
-
-  for _, case in ipairs(PORT_CASES) do
-    -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect listener binds to the Redirect URL port or to 8080
-    it("binds the listener to the Redirect URL port or to 8080 and reports a port that is taken", function()
-      local port = case.port or free_port()
-      -- Another project may hold 8080. Then the row checks the attempt on 8080 and never touches that process.
-      local held_by_other = case.port == 8080 and not port_is_free(8080)
-      if case.taken then
-        blocker = vim.uv.new_tcp()
-        assert(blocker:bind("127.0.0.1", port))
-        assert(blocker:listen(1, function() end))
-      end
-      set_config {
-        Type = "OAuth2",
-        ["Grant Type"] = "Authorization Code",
-        ["Client ID"] = "client-id",
-        ["Redirect URL"] = case.url:format(port),
-        ["Auth URL"] = "https://auth.example.com/authorize",
-      }
-
-      Oauth.receive_code("auth-id")
-
-      local out = shown()
-      if case.taken then
-        -- Linux reports the clash at bind or at listen, depending on the socket options: both are the warning.
-        assert.is_not_nil(out:find("TCP server failed to ", 1, true), out)
-        assert.is_not_nil(out:find("127.0.0.1:" .. port .. " (EADDRINUSE", 1, true), out)
-      elseif held_by_other then
-        io.write("note: port 8080 is held by another process; the row checked the attempt on 8080 only\n")
-        assert.is_not_nil(out:find("TCP server failed to ", 1, true), out)
-        assert.is_not_nil(out:find("127.0.0.1:8080 (", 1, true), out)
-      elseif case.port == 8080 then
-        io.write("note: port 8080 is free; the row checked that the listener accepts redirects on 8080\n")
-        assert.is_not_nil(out:find("Server listening for code/token on 127.0.0.1:8080", 1, true), out)
-      else
-        assert.is_not_nil(out:find("Server listening for code/token on 127.0.0.1:" .. port, 1, true), out)
-      end
-    end)
-  end
-
-  -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect page passes on a token or says none was found
-  it("passes the fragment on to the listener when the page has an access token", function()
-    local server = Tcp.server("127.0.0.1", 0, function() end)
-    assert.is_truthy(server)
-    local page = browser_get(server.server:getsockname().port, "/")
-    local run = vim.system({ "node", "-e", NODE_SCRIPT, "#access_token=abc1" }, { stdin = page, text = true }):wait()
-
-    assert.equal(0, run.code, run.stderr)
-    assert.equal("/?access_token=abc1", vim.json.decode(run.stdout).href)
-    server:stop()
-  end)
-
-  -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect page passes on a token or says none was found
-  it("shows that no access token was found when the URL has no fragment", function()
-    local server = Tcp.server("127.0.0.1", 0, function() end)
-    assert.is_truthy(server)
-    local page = browser_get(server.server:getsockname().port, "/")
-    local run = vim.system({ "node", "-e", NODE_SCRIPT, "" }, { stdin = page, text = true }):wait()
-
-    assert.equal(0, run.code, run.stderr)
-    assert.equal("<p>No access token found in URL fragment.</p>", vim.json.decode(run.stdout).body)
-    server:stop()
-  end)
-
   -- Runs the Authorization Code flow with a real listener; the browser answers come from real sockets.
   local function run_code_flow(port)
     set_config {
@@ -219,6 +150,102 @@ describe("OAuth redirect listener on localhost (integration)", function()
     end, 5)
     assert.is_true(listening, shown())
   end
+
+  -- Holds 127.0.0.1:8080 for one test, as another program would. When another program already holds 8080, the port is
+  -- held either way, so the test asserts the same outcome. A bind that fails for any other reason fails the test.
+  local function hold_8080()
+    local tcp = vim.uv.new_tcp()
+    local ok, err = tcp:bind("127.0.0.1", 8080)
+    if ok then
+      ok, err = tcp:listen(1, function() end)
+    end
+    if ok then
+      blocker = tcp
+      return
+    end
+    tcp:close()
+    assert(
+      err and err:find("EADDRINUSE", 1, true),
+      "8080 is neither held by the test nor by another program: " .. tostring(err)
+    )
+  end
+
+  -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect listener binds to the Redirect URL port or to 8080
+  it("binds the listener to the Redirect URL port and answers a browser on it", function()
+    local port = free_port()
+    -- The listener stays up only while the sign-in waits for it, so the browser goes through the real flow.
+    run_code_flow(port)
+
+    assert.equal("OK\n", browser_get(port, "/cb?state=xyz"))
+    assert.equal("Code/Token received.  You can close the browser now.\n", browser_get(port, "/cb?code=abc123"))
+    assert.is_true(vim.wait(3000, function()
+      return #sent > 0
+    end, 5))
+  end)
+
+  -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect listener binds to the Redirect URL port or to 8080
+  it("reports a Redirect URL port that is taken, and the listener cannot bind it", function()
+    local port = free_port()
+    blocker = vim.uv.new_tcp()
+    assert(blocker:bind("127.0.0.1", port))
+    assert(blocker:listen(1, function() end))
+    set_config {
+      Type = "OAuth2",
+      ["Grant Type"] = "Authorization Code",
+      ["Client ID"] = "client-id",
+      ["Redirect URL"] = "http://localhost:" .. port .. "/cb",
+      ["Auth URL"] = "https://auth.example.com/authorize",
+    }
+
+    Oauth.receive_code("auth-id")
+
+    local out = shown()
+    -- Linux reports the clash at bind or at listen, depending on the socket options: both are the warning.
+    assert.is_not_nil(out:find("TCP server failed to ", 1, true), out)
+    assert.is_not_nil(out:find("127.0.0.1:" .. port .. " (EADDRINUSE", 1, true), out)
+  end)
+
+  -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect listener binds to the Redirect URL port or to 8080
+  it("tries port 8080 when the Redirect URL has no port, and reports 8080 as taken when it is held", function()
+    hold_8080()
+    set_config {
+      Type = "OAuth2",
+      ["Grant Type"] = "Authorization Code",
+      ["Client ID"] = "client-id",
+      ["Redirect URL"] = "http://localhost/cb",
+      ["Auth URL"] = "https://auth.example.com/authorize",
+    }
+
+    Oauth.receive_code("auth-id")
+
+    local out = shown()
+    assert.is_not_nil(out:find("TCP server failed to ", 1, true), out)
+    assert.is_not_nil(out:find("127.0.0.1:8080 (EADDRINUSE", 1, true), out)
+  end)
+
+  -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect page passes on a token or says none was found
+  it("passes the fragment on to the listener when the page has an access token", function()
+    local server = Tcp.server("127.0.0.1", 0, function() end)
+    assert.is_truthy(server)
+    local page = browser_get(server.server:getsockname().port, "/")
+    local run = vim.system({ "node", "-e", NODE_SCRIPT, "#access_token=abc1" }, { stdin = page, text = true }):wait()
+
+    assert.equal(0, run.code, run.stderr)
+    assert.equal("/?access_token=abc1", vim.json.decode(run.stdout).href)
+    server:stop()
+  end)
+
+  -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect page passes on a token or says none was found
+  it("shows that no access token was found when the URL has no fragment", function()
+    local server = Tcp.server("127.0.0.1", 0, function() end)
+    assert.is_truthy(server)
+    local page = browser_get(server.server:getsockname().port, "/")
+    local run = vim.system({ "node", "-e", NODE_SCRIPT, "" }, { stdin = page, text = true }):wait()
+
+    assert.equal(0, run.code, run.stderr)
+    assert.equal("<p>No access token found in URL fragment.</p>", vim.json.decode(run.stdout).body)
+    server:stop()
+  end)
 
   -- @scenario specs/behaviours/proto-oauth-redirect.feature: A redirect with a code is confirmed and any other redirect gets OK
   it("answers a redirect that carries a code with the confirmation text and any other redirect with OK", function()
