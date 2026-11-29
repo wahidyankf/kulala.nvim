@@ -66,6 +66,7 @@ describe("websockets", function()
     vim.fn.executable:revert()
   end)
 
+  -- @scenario specs/behaviours/proto-websocket.feature: A WS request opens a connection and sends its body first
   it("connects to websocket and sends body", function()
     kulala.run()
     wait_for_requests(1)
@@ -84,6 +85,7 @@ describe("websockets", function()
     assert.has_properties(system.log[1], { "write", '{"name": "world"}\n' })
   end)
 
+  -- @scenario specs/behaviours/proto-websocket.feature: A received message is shown with an arrow prefix
   it("receives messages", function()
     kulala.run()
     wait_for_requests(1)

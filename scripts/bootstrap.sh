@@ -167,9 +167,9 @@ fi
 link "$JQ_BIN" "$BIN/jq"
 
 # 8. xmllint: the system one when on PATH, otherwise the pinned libxml2-utils package unpacked without root.
-if command -v xmllint > /dev/null 2>&1; then
-  link "$(command -v xmllint)" "$BIN/xmllint"
-  log "xmllint: using system $(command -v xmllint)"
+if sys_xmllint="$(command -v xmllint 2> /dev/null)" && [[ -n $sys_xmllint && $sys_xmllint != "$BIN/xmllint" ]]; then
+  link "$sys_xmllint" "$BIN/xmllint"
+  log "xmllint: using system $sys_xmllint"
 else
   XML_DIR="$TOOLS/libxml2-utils-$LIBXML2_UTILS_VERSION"
   if [[ ! -x "$XML_DIR/usr/bin/xmllint" ]]; then

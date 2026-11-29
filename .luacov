@@ -1,6 +1,11 @@
 -- LuaCov configuration for scripts/unit.sh (KULALA_COVERAGE=1), read from the repository root.
 -- LuaCov keys each file by its absolute path, so every pattern anchors at the root that scripts/unit.sh exports.
 local root = assert(os.getenv("KULALA_ROOT"), "KULALA_ROOT is unset; run scripts/unit.sh")
+-- The stats and the report go to KULALA_COVERAGE_DIR (set by scripts/unit.sh), or to .tests/coverage by default.
+local coverage_dir = os.getenv("KULALA_COVERAGE_DIR")
+if coverage_dir == nil or coverage_dir == "" then
+  coverage_dir = root .. "/.tests/coverage"
+end
 local lua_dir = root .. "/lua"
 
 local function literal(path)
@@ -12,8 +17,8 @@ local function under(path)
 end
 
 return {
-  statsfile = root .. "/.tests/coverage/luacov.stats.out",
-  reportfile = root .. "/.tests/coverage/luacov.report.out",
+  statsfile = coverage_dir .. "/luacov.stats.out",
+  reportfile = coverage_dir .. "/luacov.report.out",
   -- Stats are saved only at shutdown. A mid-run save would open a file inside a test, where io is stubbed.
   tick = false,
   -- Repository production code: everything under lua/, except the three named categories below.

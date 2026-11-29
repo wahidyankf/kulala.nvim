@@ -15,10 +15,56 @@ vim.env.LAZY_OFFLINE = "1"
 local root = vim.uv.cwd()
 local tests = root .. "/.tests"
 
--- Keep every stdpath inside .tests before any kulala module reads its cache or state directory.
-for _, name in ipairs { "config", "data", "state", "cache" } do
-  vim.env["XDG_" .. name:upper() .. "_HOME"] = tests .. "/" .. name
+-- Each run gets its own cache and state homes, so runs that share a checkout never share request scripts, cached
+-- files or settings. lazy.minit.setup points the stdpaths at .tests, so isolate_stdpaths() runs after it, and before
+-- any kulala module loads. A run deletes its directory when busted returns; a run that exits early leaves it for the
+-- next run, which deletes every run directory whose process has gone.
+local runs = tests .. "/run"
+local run_dir = runs .. "/" .. vim.uv.os_getpid() .. "-" .. vim.uv.hrtime()
+
+-- kulala-fmt is large and only read here, so each run links its built copy. The JavaScript engine's bundle is small:
+-- each run copies its dist folder, so a test that rebuilds the engine writes only into its own run.
+local fmt_link = "/cache/nvim/kulala/fmt"
+local js_dist = "/cache/nvim/kulala/scripts/build/dist"
+
+local function remove_run(dir)
+  vim.uv.fs_unlink(dir .. fmt_link) -- unlink first: a recursive delete must not follow a link into .tests
+  vim.fn.delete(dir, "rf")
 end
+
+local function remove_stale_runs()
+  local scan = vim.uv.fs_scandir(runs)
+  if not scan then return end
+  while true do
+    local name, kind = vim.uv.fs_scandir_next(scan)
+    if not name then break end
+    local pid = tonumber(name:match("^(%d+)%-"))
+    if kind == "directory" and pid and vim.uv.kill(pid, 0) ~= 0 then remove_run(runs .. "/" .. name) end
+  end
+end
+
+local function isolate_stdpaths()
+  vim.env.XDG_STATE_HOME = run_dir .. "/state"
+  vim.env.XDG_CACHE_HOME = run_dir .. "/cache"
+  vim.fn.mkdir(run_dir .. "/state/nvim/kulala", "p")
+  vim.fn.mkdir(run_dir .. js_dist, "p")
+  for name, kind in vim.fs.dir(tests .. js_dist) do
+    if kind == "file" then vim.uv.fs_copyfile(tests .. js_dist .. "/" .. name, run_dir .. js_dist .. "/" .. name) end
+  end
+  vim.uv.fs_symlink(tests .. fmt_link, run_dir .. fmt_link)
+  local source = io.open(tests .. "/state/nvim/kulala/settings.json", "r")
+  if source then
+    local text = source:read("*a")
+    source:close()
+    local copy = io.open(run_dir .. "/state/nvim/kulala/settings.json", "w")
+    if copy then
+      copy:write(text)
+      copy:close()
+    end
+  end
+end
+
+remove_stale_runs()
 
 local function exists(path)
   return vim.uv.fs_stat(path) ~= nil
@@ -98,9 +144,6 @@ package.path = "./tests/?.lua;./tests/?/?.lua;" .. package.path
 
 _G.DevTools = select(2, pcall(require, "log"))
 
--- Returns at once: the build above is current, so nothing is installed.
-require("kulala.parser.scripts.engines.javascript").install_dependencies(true)
-
 require("lazy.minit").setup {
   headless = {
     process = false,
@@ -119,7 +162,13 @@ require("lazy.minit").setup {
   lockfile = tests .. "/lazy-lock.json",
 }
 
+isolate_stdpaths()
+
+-- Returns at once: the build above is current, so nothing is installed.
+require("kulala.parser.scripts.engines.javascript").install_dependencies(true)
+
 -- Each spec file under tests/unit/ runs hermetically. busted loads this helper for every run; it scopes itself.
 table.insert(_G.arg, "--helper=tests/unit/hermetic.lua")
 require("lazy.minit").busted.run()
+remove_run(run_dir) -- reached only when busted returns, so a failing run keeps its directory for the next run to remove
 if coverage then require("luacov.runner").shutdown() end -- busted exits on failure, and LuaCov saves then too

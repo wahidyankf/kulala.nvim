@@ -42,6 +42,13 @@ These calls stay allowed. They touch the Neovim event loop only, with no externa
 
 Network denial is not feasible on this host: `unshare` is refused. The mechanical ban above still applies.
 
+### Scheduled callbacks
+
+A callback that `vim.schedule` or `vim.defer_fn` queues during a test is recorded. An error it raises fails that test, and the
+failure names the error and where the callback was queued. A test that expects work on the event loop waits for it in its
+body, while its doubles are installed (`vim.wait` or the spec's own wait helper). The helper waits briefly at the end of
+the test for any callback still queued, then drops the rest and closes the timers still running, so none runs later.
+
 ## Adding a double
 
 A spec never names a banned call. It doubles the production wrapper around the call, for that test only:
@@ -76,6 +83,12 @@ end)
 - `bash scripts/unit.sh`: the unit level with coverage, and the report under `.tests/coverage`.
 - `bash scripts/run.sh test:quick`: linters, the unit level, the coverage floor, and the behaviour-corpus check.
 - `bash scripts/tests.sh paths tests/unit`: an ad-hoc run without coverage. The hermetic rules still apply.
+
+Set `KULALA_COVERAGE_DIR` to a directory of your own, such as `.tests/coverage-a`, to keep one run's stats and report
+apart from the default `.tests/coverage`; runs with different directories can run at the same time. Pass spec paths
+relative to the root to run only those, for example `bash scripts/unit.sh tests/unit/behaviours/cli-run_spec.lua`, to
+measure one module's specs. The report is still written to that directory, so its `Total` line and per-file lines
+show the coverage of the given specs alone.
 
 ## Coverage
 

@@ -292,7 +292,9 @@ function System.stub(cmd, opts, on_exit)
   System.opts = opts
 
   System.write = opts.write
-  System.kill = opts.kill
+  System.kill = opts.kill or function(_, signal)
+    System.add_log { "kill", signal }
+  end
 
   System.on_exit = on_exit
 

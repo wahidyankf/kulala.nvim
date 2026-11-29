@@ -86,6 +86,7 @@ describe("UI", function()
   end)
 
   describe("show output of requests", function()
+    -- @scenario specs/behaviours/editor-result-settings.feature: default_view picks the pane shown after each request
     it("in headers mode", function()
       kulala_config.default_view = "headers"
 
@@ -319,6 +320,7 @@ describe("UI", function()
       assert.has_string(result, expected)
     end)
 
+    -- @scenario specs/behaviours/http-inspect-and-replay.feature: Replay sends the last request again from any buffer
     it("replays last request", function()
       kulala.run()
       wait_for_requests(1)
@@ -508,6 +510,7 @@ describe("UI", function()
       assert.has_string(result, "Status: 500")
     end)
 
+    -- @scenario specs/behaviours/editor-session-state.feature: Clearing the response history leaves no stored responses
     it("it clears responses history", function()
       h.create_buf(
         ([[
@@ -533,6 +536,7 @@ describe("UI", function()
   end)
 
   describe("UI features", function()
+    -- @scenario specs/behaviours/editor-result-settings.feature: display_mode decides whether results open as a split or a float
     it("opens results in split", function()
       kulala_config.display_mode = "split"
 
@@ -543,6 +547,7 @@ describe("UI", function()
       assert.is_truthy(win_config.split)
     end)
 
+    -- @scenario specs/behaviours/editor-result-settings.feature: display_mode decides whether results open as a split or a float
     it("opens results in float", function()
       kulala.run()
       wait_for_requests(1)
@@ -574,6 +579,7 @@ describe("UI", function()
       assert.is_false(vim.fn.bufexists(ui_buf) > 0)
     end)
 
+    -- @scenario specs/behaviours/http-inspect-and-replay.feature: Inspect shows the method, URL, headers and body of a request
     it("shows inspect window", function()
       h.set_buf_lines(
         http_buf,
@@ -680,6 +686,7 @@ describe("UI", function()
       assert.is.same(expected, result)
     end)
 
+    -- @scenario specs/behaviours/editor-result-settings.feature: With the winbar off the result window shows a help hint
     it("it shows help hint and window", function()
       kulala_config.winbar = false
 
@@ -698,6 +705,7 @@ describe("UI", function()
       assert.has_string(result, "Kulala Help")
     end)
 
+    -- @scenario specs/behaviours/editor-result-settings.feature: Winbar shows each pane tab with its key and the navigation hints
     it("shows winbar", function()
       kulala_config.winbar = true
       kulala_config.default_view = "body"

@@ -1,4 +1,5 @@
 ---@diagnostic disable: undefined-field, redefined-local
+local CMD = require("kulala.cmd")
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local Fs = require("kulala.utils.fs")
@@ -58,7 +59,10 @@ describe("requests", function()
       wait_for_requests = function(requests_no, predicate)
         system:wait(3000, function()
           ui_buf = vim.fn.bufnr(kulala_name)
-          return curl.requests_no == requests_no and ui_buf > 0 and (predicate == nil or predicate())
+          return curl.requests_no == requests_no
+            and ui_buf > 0
+            and CMD.queue.status ~= "running"
+            and (predicate == nil or predicate())
         end)
       end
 
@@ -70,6 +74,10 @@ describe("requests", function()
     end)
 
     after_each(function()
+      -- a run ends after its last response is handled; let that finish before the next test starts
+      vim.wait(3000, function()
+        return CMD.queue.status ~= "running"
+      end, 10)
       h.delete_all_bufs()
       curl.reset()
       system.reset()
@@ -130,6 +138,7 @@ describe("requests", function()
       })
     end)
 
+    -- @scenario specs/behaviours/script-filter-env.feature: The jq directive replaces the response body with the filter output
     it("filters response with @jq", function()
       h.create_buf(
         ([[
@@ -235,6 +244,7 @@ describe("requests", function()
       assert.has_string(result, expected)
     end)
 
+    -- @scenario specs/behaviours/http-request-variables.feature: A named response body path reads a value from an earlier response
     it("has access to request and response data through request variables", function()
       vim.cmd.edit(h.expand_path("requests/advanced_F.http"))
 
@@ -293,6 +303,7 @@ describe("requests", function()
       assert.has_string(result, expected)
     end)
 
+    -- @scenario specs/behaviours/http-scripts-and-flow.feature: A request.skip call in a pre-request script stops that request
     it("skips request conditionally", function()
       kulala_config.halt_on_error = false
       curl.stub { ["*"] = { body = '{ "foo": "bar" }' } }
@@ -350,6 +361,8 @@ describe("requests", function()
       assert.is_same(2, curl.requests_no)
     end)
 
+    -- @scenario specs/behaviours/http-curl-flags.feature: An accept chunked tag streams the response as chunks arrive
+    -- @scenario specs/behaviours/script-run.feature: The accept chunked setting shows each chunk as it arrives
     it("shows chunks as they arrive", function()
       local lines = h.to_table(
         [[
@@ -433,6 +446,7 @@ describe("requests", function()
       assert.has_string(result, expected)
     end)
 
+    -- @scenario specs/behaviours/editor-api-and-import.feature: The g key downloads the GraphQL schema next to the http file
     it("downloads GraphQL schema", function()
       curl.stub {
         ["https://countries.trevorblades.com"] = {
@@ -578,6 +592,7 @@ describe("requests", function()
       assert.has_string(request.body_computed, '"variables":{"id":1}')
     end)
 
+    -- @scenario specs/behaviours/editor-api-and-import.feature: after_next_request callbacks run for one request only
     it("runs API callbacks", function()
       curl.stub {
         ["https://httpbin.org/simple"] = {
@@ -881,6 +896,7 @@ describe("requests", function()
         }, shared_output.log)
       end)
 
+      -- @scenario specs/behaviours/http-shared-blocks.feature: A Shared each block runs its shared requests before each request
       it("runs all requests with shared block - each", function()
         h.delete_all_bufs()
         h.create_buf(

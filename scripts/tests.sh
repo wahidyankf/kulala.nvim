@@ -13,19 +13,37 @@ if ! command -v nvim &> /dev/null; then
   exit 1
 fi
 
+# KULALA_TEST_TIMEOUT: the wall-clock limit, in seconds, of one nvim test process (default 1200). A run that reaches it
+# is stopped and exits 124, so a hung test fails the gate instead of hanging it.
+TEST_LIMIT="${KULALA_TEST_TIMEOUT:-1200}"
+
+# nvim_limited ARGS...: runs nvim under timeout and returns its status.
+nvim_limited() {
+  if [[ ! $TEST_LIMIT =~ ^[1-9][0-9]*$ ]]; then
+    echo "tests: KULALA_TEST_TIMEOUT must be a whole number of seconds above zero, got '$TEST_LIMIT'" >&2
+    return 2
+  fi
+  local rc=0
+  timeout --kill-after=10 "$TEST_LIMIT" nvim "$@" || rc=$?
+  if ((rc == 124)); then
+    echo "tests: the test process ran past its ${TEST_LIMIT}s limit (KULALA_TEST_TIMEOUT) and was stopped; exit 124" >&2
+  fi
+  return "$rc"
+}
+
 run() {
   nvim --version
   if [[ -n $1 ]]; then
-    nvim -l tests/minit.lua tests --filter "$1"
+    nvim_limited -l tests/minit.lua tests --filter "$1"
   else
-    nvim -l tests/minit.lua tests --shuffle-tests -o utfTerminal -Xoutput --color -v
+    nvim_limited -l tests/minit.lua tests --shuffle-tests -o utfTerminal -Xoutput --color -v
   fi
 }
 
 # paths DIR...: busted over the given test directories (scripts/run.sh uses this for the standard test targets).
 paths() {
   nvim --version
-  nvim -l tests/minit.lua "$@" --shuffle-tests -o utfTerminal -Xoutput --color -v
+  nvim_limited -l tests/minit.lua "$@" --shuffle-tests -o utfTerminal -Xoutput --color -v
 }
 
 case "${1:-run}" in

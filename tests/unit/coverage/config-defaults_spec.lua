@@ -1,0 +1,50 @@
+local Config = require("kulala.config")
+
+local assert = require("luassert")
+
+describe("kulala.config.defaults snacks picker layout", function()
+  local saved_preload, saved_loaded
+
+  before_each(function()
+    saved_preload = package.preload["snacks.picker"]
+    saved_loaded = package.loaded["snacks.picker"]
+    package.loaded["snacks.picker"] = nil
+  end)
+
+  after_each(function()
+    package.preload["snacks.picker"] = saved_preload
+    package.loaded["snacks.picker"] = saved_loaded
+  end)
+
+  it("extends the snacks telescope layout with the Kulala overrides when snacks is installed", function()
+    local requested = {}
+    package.preload["snacks.picker"] = function()
+      return {
+        config = {
+          layout = function(name)
+            table.insert(requested, name)
+            return { preset = name, layout = { box = "vertical", width = 0.5 } }
+          end,
+        },
+      }
+    end
+
+    local layout = Config.defaults.ui.pickers.snacks.layout()
+
+    assert.same({ "telescope" }, requested)
+    assert.is_true(layout.reverse)
+    assert.equal("telescope", layout.preset)
+    assert.equal("horizontal", layout.layout.box)
+    assert.equal(0.8, layout.layout.width)
+    assert.equal("preview", layout.layout[2].win)
+    assert.equal(0.6, layout.layout[2].width)
+  end)
+
+  it("falls back to an empty layout when snacks is not installed", function()
+    package.preload["snacks.picker"] = function()
+      error("module 'snacks.picker' not found")
+    end
+
+    assert.same({}, Config.defaults.ui.pickers.snacks.layout())
+  end)
+end)

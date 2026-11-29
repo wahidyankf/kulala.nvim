@@ -1,6 +1,6 @@
 // https://www.jetbrains.com/help/idea/http-response-reference.html#request-properties
 const url = new URL(request.url.tryGetSubstituted());
-const method = request.method;
+const method = request.method();
 const params = url.searchParams;
 const unix_timestamp = 125000;
 const token_raw = request.variables.get('TOKEN_RAW');

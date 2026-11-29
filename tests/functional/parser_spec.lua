@@ -129,6 +129,7 @@ describe("requests", function()
         assert.is_true(vim.tbl_contains(result.cmd, "1000"))
       end)
 
+      -- @scenario specs/behaviours/http-auth-and-tls.feature: verifyHostCertificate false lets a request reach a host with an untrusted certificate
       it("processes SSL Configuration", function()
         h.create_buf(
           ([[
@@ -171,6 +172,7 @@ describe("requests", function()
         assert.is.same({}, result)
       end)
 
+      -- @scenario specs/behaviours/http-request-line.feature: A request line commented out with a hash is skipped
       it("skips lines commented out with # ", function()
         h.create_buf(
           ([[
@@ -228,6 +230,8 @@ describe("requests", function()
         end
 
         -- [method required-whitespace] request-target [required-whitespace http-version]
+        -- @scenario specs/behaviours/http-request-line.feature: Origin-form URL takes its host from the Host header
+        -- @scenario specs/behaviours/http-request-line.feature: Split URL lines are joined into one URL
         it("processes request line", function()
           -- full
           assert_url({
@@ -300,6 +304,7 @@ describe("requests", function()
           }, "GET", "httpbin.org/simple")
         end)
 
+        -- @scenario specs/behaviours/editor-config-requests.feature: urlencode options control how query values are escaped
         it("urlencodes correctly", function()
           -- `!` `#` `$` `&` `'` `(` `)` `*` `+` `,` `/` `:` `;` `=` `?` `@` `[` `]` `%` reserved
           -- `?`, `&`, `=`, `/`, `#`, `:` special syntax

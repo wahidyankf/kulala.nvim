@@ -168,6 +168,7 @@ describe("oauth", function()
     assert.is.same("stored_id_token", get_auth_header())
   end)
 
+  -- @scenario specs/behaviours/proto-oauth-tokens.feature: An expired access token is refreshed before the request is sent
   it("refreshes access token if it is expired", function()
     cmd.queue.resume:revert()
 
@@ -315,6 +316,7 @@ describe("oauth", function()
         assert.is.same("new_access_token", get_auth_header())
       end)
 
+      -- @scenario specs/behaviours/http-oauth-crypto.feature: JWT is signed with HS256 or RS256
       it("generate JWT - HS256", function()
         cmd.queue.resume:revert()
 
@@ -360,6 +362,7 @@ describe("oauth", function()
         assert.is.same("new_access_token", get_auth_header())
       end)
 
+      -- @scenario specs/behaviours/http-oauth-crypto.feature: JWT is signed with HS256 or RS256
       it("generate JWT - RS256", function()
         cmd.queue.resume:revert()
 
@@ -455,6 +458,7 @@ describe("oauth", function()
       end)
     end)
 
+    -- @scenario specs/behaviours/proto-oauth-tokens.feature: The implicit grant returns the access token from the redirect
     it("grant type - Implicit", function()
       cmd.queue.resume:revert()
 

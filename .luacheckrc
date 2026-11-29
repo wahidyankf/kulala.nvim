@@ -49,6 +49,12 @@ files["tests/unit/**/*_spec.lua"] = {
   not_globals = { "io", "os" },
 }
 
+-- Binding comments carry each scenario name verbatim (`-- @scenario ...`), so spec comments get a 200-column limit.
+-- Code lines keep max_line_length.
+files["tests/unit/**"] = { max_comment_line_length = 200 }
+files["tests/functional/**"] = { max_comment_line_length = 200 }
+files["tests/e2e/**"] = { max_comment_line_length = 200 }
+
 -- Script fixtures run inside the plugin's Lua script environment, which provides `request` and `client`.
 files["tests/functional/scripts/*.lua"] = {
   globals = {
