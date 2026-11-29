@@ -25,7 +25,7 @@ stylua --check -- "${lua[@]}"
 # The replay: the same formatter runs over a copy, which must leave every file unchanged.
 cp stylua.toml "$scratch/"
 for path in "${lua[@]}"; do
-  mkdir -p "$scratch/${path%/*}"
+  mkdir -p "$scratch/$(dirname -- "$path")"
   cp -- "$path" "$scratch/$path"
 done
 (cd "$scratch" && stylua -- "${lua[@]}")
