@@ -131,7 +131,7 @@ end
 -- While a unit test runs, each queued callback is recorded here, and an error it raises is kept rather than printed by
 -- Neovim. settle() ends the test: it gives the queued callbacks a short wait, closes the timers still running, and drops
 -- the callbacks that have not run, so none runs in a later test. The test then fails with the first recorded error.
-local SETTLE_MS = 500 -- the longest wait for the queued callbacks at the end of a test
+local SETTLE_MS = 5000 -- the longest wait for the queued callbacks at the end of a test; a passing test returns at once
 local queued = {} -- callbacks not run yet: { fn = function, live = boolean }
 local timers = {} -- timers that vim.defer_fn started
 local failures = {} -- the errors that callbacks raised in the current test

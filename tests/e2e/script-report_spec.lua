@@ -109,7 +109,7 @@ describe("end-to-end: script output and summary in the run report", function()
     assert.are.equal("hi\n", S.last_response().script_pre_output)
   end)
 
-  -- @scenario specs/behaviours/script-report.feature: Several JavaScript scripts in one phase keep only the output of the last one
+  -- @scenario specs/behaviours/script-report.feature: Several JavaScript scripts in one phase show the output of each one, in order
   it("two JavaScript pre-request scripts in one phase show one before two", function()
     server = S.start_server { ["GET /two"] = { status = 200, body = "{}" } }
     scratch = S.open_scratch({

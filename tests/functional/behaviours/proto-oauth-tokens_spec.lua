@@ -208,6 +208,43 @@ describe("OAuth access tokens for requests (integration)", function()
     assert.equal("password-token", bearer_of(sent_to(API_URL)), shown())
   end)
 
+  local PASSWORD_SECRET_CASES = {
+    { method = "basic", expect = "basic" },
+    { method = "in body", expect = "body" },
+    { method = "none", expect = "none" },
+  }
+
+  for _, case in ipairs(PASSWORD_SECRET_CASES) do
+    -- @scenario specs/behaviours/proto-oauth-tokens.feature: The Password grant sends the client secret as configured
+    it("Password grant with the method " .. case.method .. " sends the client secret as configured", function()
+      set_config(with {
+        ["Grant Type"] = "Password",
+        ["Client Credentials"] = case.method,
+        ["Client Secret"] = "s3cret",
+        Username = "alice",
+        Password = "hunter2",
+      })
+      replies[TOKEN_URL] = { stdout = '{"access_token":"token-1","expires_in":3600}' }
+
+      run_request()
+
+      local token_cmd = sent_to(TOKEN_URL)
+      local body = arg_after(token_cmd, "-d")
+      local basic = "Authorization: Basic " .. vim.base64.encode("client-id:s3cret")
+
+      if case.expect == "basic" then
+        assert.is_true(vim.tbl_contains(token_cmd, basic), vim.inspect(token_cmd))
+        assert.is_nil(body:find("client_secret=", 1, true))
+      elseif case.expect == "body" then
+        assert.is_not_nil(body:find("client_secret=s3cret", 1, true), body)
+        assert.is_false(vim.tbl_contains(token_cmd, basic))
+      else
+        assert.is_nil(body:find("client_secret=", 1, true), body)
+        assert.is_false(vim.tbl_contains(token_cmd, basic))
+      end
+    end)
+  end
+
   local SECRET_CASES = {
     { method = "basic", expect = "basic" },
     { method = "in body", expect = "body" },

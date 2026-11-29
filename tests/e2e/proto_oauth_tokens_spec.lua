@@ -225,6 +225,44 @@ describe("end-to-end: OAuth access tokens for requests", function()
     { method = "in body", check = "the client secret in the body" },
     { method = "none", check = "no client secret" },
   } do
+    -- @scenario specs/behaviours/proto-oauth-tokens.feature: The Password grant sends the client secret as configured
+    it("Password grant with the method " .. row.method .. " sends " .. row.check, function()
+      server = provider()
+      scratch = P.open_request(P.bearer_lines(server.url("/api")), {
+        config = {
+          ["Grant Type"] = "Password",
+          ["Client ID"] = "client-1",
+          ["Client Secret"] = "s3cret",
+          ["Client Credentials"] = row.method,
+          Username = "alice",
+          Password = "hunter2",
+          ["Token URL"] = server.url("/token"),
+        },
+      })
+
+      P.run_current()
+
+      local token_request = requests_to("/token")[1]
+      local form = P.form(token_request.body)
+      local basic = token_request.headers.authorization
+      if row.method == "basic" then
+        assert.are.equal("Basic " .. vim.base64.encode("client-1:s3cret"), basic)
+        assert.is_nil(form.client_secret)
+      elseif row.method == "in body" then
+        assert.is_nil(basic)
+        assert.are.equal("s3cret", form.client_secret)
+      else
+        assert.is_nil(basic)
+        assert.is_nil(form.client_secret)
+      end
+    end)
+  end
+
+  for _, row in ipairs {
+    { method = "basic", check = "the Basic authorization header" },
+    { method = "in body", check = "the client secret in the body" },
+    { method = "none", check = "no client secret" },
+  } do
     -- @scenario specs/behaviours/proto-oauth-tokens.feature: Client Credentials sends the client secret as configured
     it("Client Credentials with the method " .. row.method .. " sends " .. row.check, function()
       server = provider()

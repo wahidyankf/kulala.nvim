@@ -151,6 +151,80 @@ describe("end-to-end: OAuth token request options and failures", function()
     assert.is_not_nil(body:find("client_secret=a%26b%3Dc", 1, true))
   end)
 
+  -- @scenario specs/behaviours/proto-oauth-token-requests.feature: Username and password are form encoded in the password grant token request body
+  it("form encodes the username and the password in the password grant body", function()
+    server = P.provider {
+      ["POST /token"] = P.json_route { access_token = "access-1", expires_in = 3600 },
+      ["GET /api"] = { status = 200, body = "api ok" },
+    }
+    scratch = P.open_request(P.bearer_lines(server.url("/api")), {
+      config = {
+        ["Grant Type"] = "Password",
+        ["Client ID"] = "client-1",
+        ["Client Secret"] = "s3cret",
+        Username = "user@example.com",
+        Password = "p&ss w+rd=%",
+        ["Token URL"] = server.url("/token"),
+      },
+    })
+
+    P.run_current()
+
+    assert.are.equal(
+      "client_id=client-1&username=user%40example.com&password=p%26ss%20w%2Brd%3D%25&grant_type=password",
+      P.find_request(server, "POST", "/token").body
+    )
+  end)
+
+  -- @scenario specs/behaviours/proto-oauth-token-requests.feature: Scope and custom request parameters are form encoded in the token request body
+  it("form encodes the scope and a custom request parameter in the token request body", function()
+    server = P.provider {
+      ["POST /token"] = P.json_route { access_token = "access-1", expires_in = 3600 },
+      ["GET /api"] = { status = 200, body = "api ok" },
+    }
+    scratch = P.open_request(P.bearer_lines(server.url("/api")), {
+      config = {
+        ["Grant Type"] = "Password",
+        ["Client ID"] = "client-1",
+        ["Client Secret"] = "s3cret",
+        Username = "alice",
+        Password = "hunter2",
+        Scope = "read & write",
+        ["Custom Request Parameters"] = { audience = { Value = "https://api.example.com/?a=1", Use = "Everywhere" } },
+        ["Token URL"] = server.url("/token"),
+      },
+    })
+
+    P.run_current()
+
+    local body = P.find_request(server, "POST", "/token").body
+    assert.is_not_nil(body:find("&scope=read%20%26%20write", 1, true), body)
+    assert.is_not_nil(body:find("&audience=https%3A%2F%2Fapi.example.com%2F%3Fa%3D1", 1, true), body)
+  end)
+
+  -- @scenario specs/behaviours/proto-oauth-token-requests.feature: Client ID and client secret are form encoded in the Basic authorization header
+  it("form encodes the client ID and client secret in the Basic authorization header", function()
+    server = P.provider {
+      ["POST /token"] = P.json_route { access_token = "access-1", expires_in = 3600 },
+      ["GET /api"] = { status = 200, body = "api ok" },
+    }
+    scratch = P.open_request(P.bearer_lines(server.url("/api")), {
+      config = {
+        ["Grant Type"] = "Client Credentials",
+        ["Client ID"] = "id&x",
+        ["Client Secret"] = "a&b=c",
+        ["Token URL"] = server.url("/token"),
+      },
+    })
+
+    P.run_current()
+
+    assert.are.equal(
+      "Basic " .. vim.base64.encode("id%26x:a%26b%3Dc"),
+      P.find_request(server, "POST", "/token").headers.authorization
+    )
+  end)
+
   -- @scenario specs/behaviours/proto-oauth-token-requests.feature: Revoking without a Client Secret key shows a message, not a Lua error
   it("reports the outcome of a revoke for a configuration with no Client Secret key", function()
     server = P.provider {

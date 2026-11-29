@@ -40,6 +40,8 @@ These calls stay allowed. They touch the Neovim event loop only, with no externa
 
 - `vim.uv.new_timer`: timers that the plugin schedules. A test may wait on one with `vim.wait`.
 - `vim.schedule`, `vim.defer_fn` and `vim.wait`: deferred callbacks and bounded waits on the same loop.
+- `unit.waits` (`tests/unit/waits.lua`): `holds`, `until_true` and `drain`. A spec waits with these, on the condition it
+  needs, never with a bare delay; the timeout is five seconds and only bounds a failure.
 - `vim.api` on buffers, windows and keymaps: in-memory editor state that the test creates and discards.
 - `require` of repository modules: Neovim's loader reads the Lua source of the code under test through `vim.uv`. The
   helper lifts its stubs for that one load, so loading a module works. A banned module name is still refused.
@@ -50,8 +52,9 @@ Network denial is not feasible on this host: `unshare` is refused. The mechanica
 
 A callback that `vim.schedule` or `vim.defer_fn` queues during a test is recorded. An error it raises fails that test, and the
 failure names the error and where the callback was queued. A test that expects work on the event loop waits for it in its
-body, while its doubles are installed (`vim.wait` or the spec's own wait helper). The helper waits briefly at the end of
-the test for any callback still queued, then drops the rest and closes the timers still running, so none runs later.
+body, while its doubles are installed (`vim.wait` or the spec's own wait helper). The helper waits, up to five seconds,
+at the end of the test for any callback still queued, then drops the rest and closes the timers still running, so none
+runs later.
 
 ## Adding a double
 

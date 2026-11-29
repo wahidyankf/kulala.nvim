@@ -9,6 +9,7 @@ local Shell = require("kulala.cmd.shell_utils")
 local Tcp = require("kulala.cmd.tcp")
 
 local D = require("unit.behaviours.doubles")
+local Waits = require("unit.waits")
 
 local ENV_FILE = "/ws/http/http-client.env.json"
 local PRIVATE_FILE = "/ws/http/http-client.private.env.json"
@@ -135,14 +136,10 @@ describe("Browser sign-in for OAuth (unit)", function()
     for _, timer in ipairs(held_timers) do
       pcall(timer.fire)
     end
-    vim.wait(200, function()
-      return false
-    end, 5)
+    Waits.drain()
     -- a cancelled sign-in leaves its cancel flag set once it has ended; a run with no config clears it
     Oauth.refresh_token_manually("no-config")
-    vim.wait(300, function()
-      return false
-    end, 5)
+    Waits.drain()
     snapshot:revert()
     D.reset()
   end)

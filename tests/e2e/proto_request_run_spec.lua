@@ -84,6 +84,24 @@ describe("end-to-end: running a request and reading its result", function()
     assert.is_not_nil(logged, "no error names the URL and line 12")
   end)
 
+  -- @scenario specs/behaviours/proto-request-run.feature: A successful GET writes no error log
+  it("a successful GET writes no error log", function()
+    local notices = helper.record_log()
+    vim.cmd("messages clear")
+    server = helper.start_server { ["GET /ok"] = { status = 200, body = "{}" } }
+    scratch = helper.open_http_file { "GET " .. server.url("/ok") }
+    run_and_show()
+    helper.wait_for_settle()
+
+    assert.is_true(DB.global_data.responses[#DB.global_data.responses].status)
+    local failed = vim.iter(notices):find(function(n)
+      return n.level == vim.log.levels.ERROR and n.message:find("Errors in request", 1, true) ~= nil
+    end)
+    assert.is_nil(failed, "an error was logged for a request that succeeded")
+    local printed = vim.api.nvim_exec2("messages", { output = true }).output
+    assert.is_nil(printed:find("Errors in request", 1, true), printed)
+  end)
+
   -- @scenario specs/behaviours/proto-request-run.feature: halt_on_error decides whether the requests after a failure still run
   for _, row in ipairs {
     { halt = true, result = "the second request is not sent" },

@@ -6,6 +6,7 @@ local D = require("unit.behaviours.doubles")
 local DB = require("kulala.db")
 local Kulala = require("kulala")
 local Parser = require("kulala.parser.document")
+local Waits = require("unit.waits")
 
 local DOC_LINES = {
   "### login",
@@ -85,13 +86,11 @@ local function open_doc(lines)
   return buf
 end
 
--- True once the predicate holds, checked for up to about three seconds while the editor processes its events.
+-- True once the predicate holds, checked for up to five seconds while the editor processes its events.
 local function wait_until(predicate)
-  for _ = 1, 600 do
-    if predicate() then return true end
-    vim.wait(5)
-  end
-  return predicate() == true
+  return Waits.holds(function()
+    return predicate() == true
+  end)
 end
 
 local function json_file(path)

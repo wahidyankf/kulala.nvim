@@ -196,10 +196,9 @@ describe("OAuth grant flow steps, integration", function()
     end
   end
 
-  -- Ends a flow that still waits for its redirect, as Ctrl-C does, and clears the cancel flag it leaves behind.
+  -- Ends a flow that still waits for its redirect, as Ctrl-C does.
   local function cancel_flow()
     press_ctrl_c()
-    Oauth.refresh_token_manually("no-config")
     vim.wait(300, function()
       return false
     end, 10)
@@ -322,11 +321,50 @@ describe("OAuth grant flow steps, integration", function()
     assert.is_nil(saved_auth().access_token)
   end)
 
+  -- @scenario specs/behaviours/proto-oauth-flows.feature: A token request after a Ctrl-C starts clean and gets its token
+  it("ends the token request that Ctrl-C cancelled, and the next device poll gets the token", function()
+    set_config(auth_config { ["Grant Type"] = "Device Authorization" })
+    curl.stub { [DEVICE_URL] = { stats = DEVICE_REPLY } }
+    -- the first token request is never answered, so the next flow gets a pending answer, then the token
+    reply(TOKEN_URL, "{}", '{"error":"authorization_pending"}', '{"access_token":"access-1","expires_in":3600}')
+    browser_opens()
+    local answer, token_calls = system.opts.on_call, 0
+    system.opts.on_call = function(job)
+      local is_token = job.args.cmd[#job.args.cmd] == TOKEN_URL
+      if is_token then token_calls = token_calls + 1 end
+      system.async = is_token and token_calls == 1
+      answer(job)
+    end
+    stub(vim.fn, "confirm", 2)
+
+    Oauth.get_token("access_token", "auth-id")
+    assert.is_true(vim.wait(5000, function()
+      return #sent_to(TOKEN_URL) == 1
+    end, 10))
+    press_ctrl_c()
+    assert.is_true(wait_for("Cancelling token acquisition for config: auth-id"))
+    assert.is_true(vim.iter(system.log):any(function(entry)
+      return vim.deep_equal(entry, { "kill", 15 })
+    end))
+
+    Oauth.get_token("access_token", "auth-id")
+    assert.is_true(
+      vim.wait(10000, function()
+        return saved_auth().access_token == "access-1"
+      end, 10),
+      shown()
+    )
+    assert.equal(3, #sent_to(TOKEN_URL))
+  end)
+
   -- @scenario specs/behaviours/proto-oauth-token-requests.feature: Client ID and client secret are URL encoded in the token request body
   it("percent-encodes the client ID and client secret in the device token request body", function()
-    set_config(
-      auth_config { ["Grant Type"] = "Device Authorization", ["Client ID"] = "id&x", ["Client Secret"] = "a&b=c" }
-    )
+    set_config(auth_config {
+      ["Grant Type"] = "Device Authorization",
+      ["Client ID"] = "id&x",
+      ["Client Secret"] = "a&b=c",
+      ["Client Credentials"] = "in body",
+    })
     curl.stub { [DEVICE_URL] = { stats = DEVICE_REPLY } }
     reply(TOKEN_URL, '{"access_token":"access-1","expires_in":3600}')
     browser_opens()
@@ -421,7 +459,7 @@ describe("OAuth grant flow steps, integration", function()
           return #sent_to(TOKEN_URL) == 1
         end, 10))
 
-        local param = "&audience=https://my-audience.example"
+        local param = "&audience=https%3A%2F%2Fmy-audience.example"
         assert.equal(row.in_auth, opened[1]:find(param, 1, true) ~= nil)
         assert.equal(row.in_token, flag_value(sent_to(TOKEN_URL)[1], "-d"):find(param, 1, true) ~= nil)
         assert.is_true(vim.tbl_contains(sent_to(TOKEN_URL)[1], "X-Tenant: acme"))

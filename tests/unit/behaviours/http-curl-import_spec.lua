@@ -4,6 +4,7 @@ local CMD = require("kulala.cmd")
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local FS = require("kulala.utils.fs")
+local Waits = require("unit.waits")
 
 -- Captured before any test runs, so the pump can drain the loop while vim.wait is replaced.
 local REAL_WAIT = vim.wait
@@ -15,12 +16,6 @@ local reverts = {}
 
 local function swap(owner, key, replacement)
   reverts[#reverts + 1] = stub(owner, key, replacement)
-end
-
-local function pump(timeout, predicate)
-  REAL_WAIT(timeout or 2000, predicate or function()
-    return false
-  end, 5)
 end
 
 local function install_doubles()
@@ -164,7 +159,7 @@ end
 
 local function teardown_each()
   CMD.queue:reset()
-  pump(50)
+  Waits.drain()
   for _, buf in ipairs(bufs) do
     if vim.api.nvim_buf_is_valid(buf) then vim.api.nvim_buf_delete(buf, { force = true }) end
   end

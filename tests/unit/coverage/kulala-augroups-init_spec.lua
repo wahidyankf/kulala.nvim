@@ -53,9 +53,12 @@ describe("variable info float", function()
     Augroups.setup()
     vim.api.nvim_win_set_cursor(0, { 3, 7 })
     vim.api.nvim_exec_autocmds("CursorMoved", { group = GROUP })
-    vim.wait(200, function()
-      return timer_callback ~= nil
-    end)
+    assert.is_true(
+      vim.wait(5000, function()
+        return timer_callback ~= nil
+      end, 10),
+      "the cursor timer was not started"
+    )
     timer_callback()
 
     assert
@@ -89,9 +92,12 @@ describe("variable info float", function()
     Augroups.setup()
     vim.api.nvim_win_set_cursor(0, { 3, 7 })
     vim.api.nvim_exec_autocmds("CursorMoved", { group = GROUP })
-    vim.wait(200, function()
-      return timer_callback ~= nil
-    end)
+    assert.is_true(
+      vim.wait(5000, function()
+        return timer_callback ~= nil
+      end, 10),
+      "the cursor timer was not started"
+    )
     timer_callback()
 
     local on_buf_delete = vim.api.nvim_get_autocmds({ group = GROUP, event = "BufDelete" })[1].callback

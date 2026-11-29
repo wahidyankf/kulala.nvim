@@ -89,9 +89,12 @@ describe("OAuth token branches (unit)", function()
     D.replies[TOKEN_URL] = { stats = '{"error":"invalid_client","error_description":"bad secret"}' }
 
     Oauth.acquire_token_manually("auth-id")
-    vim.wait(200, function()
-      return #messages_with("Failed to") > 0
-    end)
+    assert.is_true(
+      vim.wait(5000, function()
+        return #messages_with("Failed to") > 0
+      end, 10),
+      "no failure message was shown"
+    )
 
     assert.is_true(#messages_with("invalid_client") > 0, vim.inspect(D.messages))
   end)
@@ -101,9 +104,12 @@ describe("OAuth token branches (unit)", function()
     D.replies[TOKEN_URL] = { stats = '{"error":"invalid_client"}' }
 
     Oauth.acquire_token_manually("auth-id")
-    vim.wait(200, function()
-      return #messages_with("Failed to acquire token for config: auth-id") > 0
-    end)
+    assert.is_true(
+      vim.wait(5000, function()
+        return #messages_with("Failed to acquire token for config: auth-id") > 0
+      end, 10),
+      "no token failure message was shown"
+    )
 
     assert.is_true(#messages_with("Failed to acquire token for config: auth-id") > 0, vim.inspect(D.messages))
   end)
@@ -121,9 +127,12 @@ describe("OAuth token branches (unit)", function()
     }
 
     Oauth.acquire_token_manually("auth-id")
-    vim.wait(200, function()
-      return stored_auth_data().access_token ~= nil
-    end)
+    assert.is_true(
+      vim.wait(5000, function()
+        return stored_auth_data().access_token ~= nil
+      end, 10),
+      "the token was not stored"
+    )
 
     local body = arg_after(sent_to(TOKEN_URL), "-d")
     assert.is_true(body:find("code=code-1", 1, true) ~= nil, body)
@@ -136,6 +145,7 @@ describe("OAuth token branches (unit)", function()
     set_config(auth_config {
       ["Client ID"] = "client id",
       ["Client Secret"] = "s&cret",
+      ["Client Credentials"] = "in body",
       ["Grant Type"] = "Authorization Code",
       ["Auth URL"] = "https://auth.example.com/authorize",
       ["Redirect URL"] = "https://app.example.com/callback",
@@ -145,9 +155,12 @@ describe("OAuth token branches (unit)", function()
     D.replies[TOKEN_URL] = { stats = '{"access_token":"token-1"}' }
 
     Oauth.acquire_token_manually("auth-id")
-    vim.wait(200, function()
-      return sent_to(TOKEN_URL) ~= nil
-    end)
+    assert.is_true(
+      vim.wait(5000, function()
+        return stored_auth_data().access_token ~= nil
+      end, 10),
+      "the code exchange did not store a token"
+    )
 
     local body = arg_after(sent_to(TOKEN_URL), "-d")
     assert.is_truthy(body:find("client_id=client%20id", 1, true), body)
@@ -168,9 +181,12 @@ describe("OAuth token branches (unit)", function()
     stub(vim.ui, "open", true)
 
     Oauth.acquire_token_manually("auth-id")
-    vim.wait(200, function()
-      return stored_auth_data().access_token ~= nil
-    end)
+    assert.is_true(
+      vim.wait(5000, function()
+        return stored_auth_data().access_token ~= nil
+      end, 10),
+      "the token was not stored"
+    )
 
     local body = arg_after(sent_to(DEVICE_URL), "-d")
     assert.is_truthy(body:find("client_id=client%20id", 1, true), body)

@@ -9,6 +9,7 @@ local Kulala = require("kulala")
 local UI = require("kulala.ui")
 
 local D = require("unit.behaviours.doubles")
+local Waits = require("unit.waits")
 
 local snapshot
 
@@ -40,11 +41,9 @@ local function sent_urls()
   return vim.iter(D.sent):map(D.url_of):totable()
 end
 
--- Lets the queued run finish its scheduled steps. Nothing else is pending, so a short wait is enough.
+-- Lets the queued run finish its scheduled steps: the callbacks queued before this call all run first.
 local function settle()
-  vim.wait(200, function()
-    return false
-  end, 5)
+  Waits.drain()
 end
 
 -- Puts the document in a scratch buffer, with the cursor on line `line`, and returns the buffer.
@@ -147,6 +146,20 @@ describe("Running a request and reading its result (unit)", function()
     assert.is_true(vim.wait(3000, function()
       return logged("Errors in request https://localhost:9/fail at line: 12")
     end, 5))
+  end)
+
+  -- @scenario specs/behaviours/proto-request-run.feature: A successful GET writes no error log
+  it("a successful GET logs no Errors in request message", function()
+    -- the verbose trace ends at a request-header line with no line end, as a trace cut short would
+    trace_on_stderr("> GET /ok HTTP/1.1\n> Host: api.example.com")
+    D.replies["*"] = { body = '{"ok": true}' }
+
+    run_at({ "GET https://api.example.com/ok" }, 1)
+
+    assert.is_true(wait_responses(1))
+    settle()
+    assert.is_true(last_response().status)
+    assert.is_false(logged("Errors in request"))
   end)
 
   -- @scenario specs/behaviours/proto-request-run.feature: halt_on_error decides whether the requests after a failure still run

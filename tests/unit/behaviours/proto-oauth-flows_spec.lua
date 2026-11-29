@@ -11,6 +11,7 @@ local Oauth = require("kulala.cmd.oauth")
 local Tcp = require("kulala.cmd.tcp")
 
 local D = require("unit.behaviours.doubles")
+local Waits = require("unit.waits")
 
 local ENV_FILE = "/ws/http/http-client.env.json"
 local PRIVATE_FILE = "/ws/http/http-client.private.env.json"
@@ -200,14 +201,7 @@ describe("OAuth grant flow steps (unit)", function()
     for _, timer in ipairs(held_timers) do
       pcall(timer.fire)
     end
-    vim.wait(200, function()
-      return false
-    end, 5)
-    -- a cancelled flow leaves its cancel flag set once it has ended; a run with no config clears it
-    Oauth.refresh_token_manually("no-config")
-    vim.wait(300, function()
-      return false
-    end, 5)
+    Waits.drain()
     vim.g.clipboard = saved_clipboard
     snapshot:revert()
     D.reset()
@@ -306,6 +300,54 @@ describe("OAuth grant flow steps (unit)", function()
     end))
   end)
 
+  -- @scenario specs/behaviours/proto-oauth-flows.feature: A token request after a Ctrl-C starts clean and gets its token
+  it("ends the token request that Ctrl-C cancelled, and the next device poll gets the token", function()
+    write_auth(auth { ["Grant Type"] = "Device Authorization" })
+    D.replies["https://auth.example.com/device"] = {
+      stats = '{"device_code":"dev-1","user_code":"ABCD-EFGH",'
+        .. '"verification_url":"https://auth.example.com/activate","interval":0,"expires_in":900}',
+    }
+    local run_curl, token_calls, killed, held = vim.system, 0, 0, nil
+    stub(vim, "system", function(cmd, opts, on_exit)
+      if cmd[#cmd] ~= TOKEN_URL then return run_curl(cmd, opts, on_exit) end
+      token_calls = token_calls + 1
+      if token_calls == 1 then
+        -- the first token request stays in flight until Ctrl-C
+        held = on_exit
+        return {
+          wait = function()
+            return {}
+          end,
+          kill = function()
+            killed = killed + 1
+          end,
+        }
+      end
+      local stats = token_calls == 2 and '{"error":"authorization_pending"}'
+        or '{"access_token":"access-1","expires_in":3600}'
+      D.replies[TOKEN_URL] = { stats = stats }
+      return run_curl(cmd, opts, on_exit)
+    end)
+    browser(true)
+    stub(vim.fn, "confirm", 2)
+
+    get_token()
+    assert.is_true(wait_until(function()
+      return held ~= nil
+    end))
+    local ctrl_c = vim.iter(vim.api.nvim_buf_get_keymap(scratch_buf, "n")):find(function(map)
+      return map.lhs:lower() == "<c-c>"
+    end)
+    assert.is_not_nil(ctrl_c)
+    ctrl_c.callback()
+    assert.equal(1, killed)
+
+    get_token()
+    assert.is_true(wait_until(function()
+      return saved_auth().access_token == "access-1"
+    end))
+  end)
+
   -- @scenario specs/behaviours/proto-oauth-flows.feature: A device flow that is never approved logs a timeout
   it("logs a timeout once the device code is never approved", function()
     write_auth(auth { ["Grant Type"] = "Device Authorization" })
@@ -337,7 +379,7 @@ describe("OAuth grant flow steps (unit)", function()
     assert.is_true(wait_until(function()
       return #opened == 1
     end))
-    assert.is_truthy(opened[1]:find("response_type=id_token token", 1, true))
+    assert.is_truthy(opened[1]:find("response_type=id_token%20token", 1, true))
   end)
 
   -- @scenario specs/behaviours/proto-oauth-flows.feature: PKCE sends a code challenge that matches the code verifier in the token request
@@ -387,7 +429,7 @@ describe("OAuth grant flow steps (unit)", function()
       return #sent_to(TOKEN_URL) == 1
     end))
 
-    local param = "&audience=https://my-audience.example"
+    local param = "&audience=https%3A%2F%2Fmy-audience.example"
     assert.is_truthy(opened[1]:find(param, 1, true))
     assert.is_truthy(flag_value(sent_to(TOKEN_URL)[1], "-d"):find(param, 1, true))
     assert.is_true(vim.tbl_contains(sent_to(TOKEN_URL)[1], "X-Tenant: acme"))
@@ -412,7 +454,7 @@ describe("OAuth grant flow steps (unit)", function()
       return #sent_to(TOKEN_URL) == 1
     end))
 
-    local param = "&audience=https://my-audience.example"
+    local param = "&audience=https%3A%2F%2Fmy-audience.example"
     assert.is_truthy(opened[1]:find(param, 1, true))
     assert.is_false(flag_value(sent_to(TOKEN_URL)[1], "-d"):find(param, 1, true) ~= nil)
     assert.is_true(vim.tbl_contains(sent_to(TOKEN_URL)[1], "X-Tenant: acme"))
@@ -439,7 +481,7 @@ describe("OAuth grant flow steps (unit)", function()
       return #sent_to(TOKEN_URL) == 1
     end))
 
-    local param = "&audience=https://my-audience.example"
+    local param = "&audience=https%3A%2F%2Fmy-audience.example"
     assert.is_false(opened[1]:find(param, 1, true) ~= nil)
     assert.is_truthy(flag_value(sent_to(TOKEN_URL)[1], "-d"):find(param, 1, true))
     assert.is_true(vim.tbl_contains(sent_to(TOKEN_URL)[1], "X-Tenant: acme"))

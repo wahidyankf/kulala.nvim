@@ -10,6 +10,7 @@ local JS = require("kulala.parser.scripts.engines.javascript")
 local Logger = require("kulala.logger")
 local ScriptUtils = require("kulala.parser.scripts.utils")
 local UI = require("kulala.ui")
+local Waits = require("unit.waits")
 require("kulala.parser.string_variables_parser") -- loaded before any test: the hermetic helper refuses a module read during a test
 
 -- The script folders and the global variables file are read once, before any test, because the hermetic helper refuses
@@ -179,10 +180,10 @@ local function run(requests, expected)
     table.insert(world.results, { success = success, line = line })
     return true
   end)
-  vim.wait(3000, function()
+  Waits.until_true(function()
     return #world.results >= expected
-  end, 5)
-  vim.wait(20)
+  end, "the run did not finish its requests")
+  Waits.drain()
   return world.results
 end
 

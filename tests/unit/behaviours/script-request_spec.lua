@@ -15,6 +15,7 @@ local INLAY = require("kulala.inlay")
 local JS = require("kulala.parser.scripts.engines.javascript")
 local Logger = require("kulala.logger")
 local REPORT = require("kulala.ui.report")
+local Waits = require("unit.waits")
 require("kulala.parser.string_variables_parser") -- loaded before any test: the hermetic helper refuses a module read during a test
 
 local VARS = "/unit/scripts/requests/request_variables.json"
@@ -338,10 +339,10 @@ local function run(requests)
     table.insert(world.results, { success = success, line = line })
     return true
   end)
-  vim.wait(3000, function()
+  Waits.until_true(function()
     return CMD.queue.done >= CMD.queue.total
-  end, 5)
-  vim.wait(20)
+  end, "the run did not finish its queue")
+  Waits.drain()
   return world.results
 end
 

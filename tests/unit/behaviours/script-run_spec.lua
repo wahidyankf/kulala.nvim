@@ -10,6 +10,7 @@ local JS = require("kulala.parser.scripts.engines.javascript")
 local Kulala = require("kulala")
 local Logger = require("kulala.logger")
 local UI = require("kulala.ui")
+local Waits = require("unit.waits")
 -- Loaded before any test: the hermetic helper refuses a module read during a test.
 require("kulala.parser.string_variables_parser")
 
@@ -201,10 +202,10 @@ local function run(requests, expected)
     table.insert(world.results, { success = success, line = line })
     return true
   end)
-  vim.wait(3000, function()
+  Waits.until_true(function()
     return #world.results >= expected
-  end, 5)
-  vim.wait(20)
+  end, "the run did not finish its requests")
+  Waits.drain()
   return world.results
 end
 
@@ -304,7 +305,7 @@ describe("Run status, replay, halting and request failures", function()
     ]])
 
     local results = run(requests, 2)
-    vim.wait(50)
+    Waits.drain()
 
     assert.equal(2, #results)
     assert.is_true(results[1].success)
@@ -342,8 +343,9 @@ describe("Run status, replay, halting and request failures", function()
     local results = run(parse { "GET https://api.example.com/slow" }, 1)
 
     assert.equal(500, world.curl[1].timeout)
-    -- The report keeps every error line; the one-line notice cuts the message after its second line.
+    -- The report keeps every error line. The notice shows the timeout at the default debug level.
     assert.is_truthy(last_response().errors:find("Request timed out (500 ms)", 1, true))
+    assert.is_true(logged("Request timed out (500 ms)", vim.log.levels.ERROR))
     assert.equal(124, last_response().code)
     assert.is_false(results[1].success)
   end)
@@ -353,7 +355,8 @@ describe("Run status, replay, halting and request failures", function()
     local url = "http://127.0.0.1:9/"
     world.replies[url] = {
       code = 7,
-      errors = "curl: (7) Failed to connect to 127.0.0.1 port 9: Connection refused\n",
+      errors = "* Trying 127.0.0.1:9...\n* Failed to connect to 127.0.0.1 port 9\n"
+        .. "curl: (7) Failed to connect to 127.0.0.1 port 9: Connection refused\n",
     }
     local requests = parse { "GET " .. url }
 

@@ -16,6 +16,7 @@ local JS = require("kulala.parser.scripts.engines.javascript")
 local Logger = require("kulala.logger")
 local REPORT = require("kulala.ui.report")
 local UI = require("kulala.ui")
+local Waits = require("unit.waits")
 require("kulala.parser.string_variables_parser") -- loaded before any test: the hermetic helper refuses a module read during a test
 
 local VARS = "/unit/scripts/requests/request_variables.json"
@@ -340,10 +341,10 @@ local function run(requests)
     table.insert(world.results, { success = success, line = line })
     return true
   end)
-  vim.wait(3000, function()
+  Waits.until_true(function()
     return CMD.queue.done >= CMD.queue.total
-  end, 5)
-  vim.wait(20)
+  end, "the run did not finish its queue")
+  Waits.drain()
   return world.results
 end
 
@@ -386,10 +387,10 @@ local function run_buffer(lines, buf)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.api.nvim_set_current_buf(buf)
   UI.open_all(nil, 0)
-  vim.wait(3000, function()
+  Waits.until_true(function()
     return CMD.queue.done >= CMD.queue.total
-  end, 5)
-  vim.wait(20)
+  end, "the run did not finish its queue")
+  Waits.drain()
 end
 
 -- A buffer named as an HTTP file, so the parser reads the whole buffer and not only the current line.
@@ -517,7 +518,7 @@ describe("Script output and summary in the run report", function()
     assert.is_true(notice_has("hi"))
   end)
 
-  -- @scenario specs/behaviours/script-report.feature: Several JavaScript scripts in one phase keep only the output of the last one
+  -- @scenario specs/behaviours/script-report.feature: Several JavaScript scripts in one phase show the output of each one, in order
   it("shows the output of both pre-request scripts, the first before the second", function()
     world.files["/unit/project/one.js"] = 'client.log("one");'
     world.files["/unit/project/two.js"] = 'client.log("two");'

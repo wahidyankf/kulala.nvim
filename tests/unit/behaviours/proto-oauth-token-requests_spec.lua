@@ -4,6 +4,7 @@
 -- a fake that the test fires by hand, so no test waits for real time.
 local CONFIG = require("kulala.config")
 local D = require("unit.behaviours.doubles")
+local Waits = require("unit.waits")
 
 local ENV_PATH = "/ws/http/http-client.env.json"
 local PRIVATE_PATH = "/ws/http/http-client.private.env.json"
@@ -125,9 +126,12 @@ describe("OAuth token request options and failures (unit)", function()
     local timers = fake_timers()
 
     run_with_token()
-    vim.wait(100)
+    Waits.until_true(function()
+      return #messages_with("Request") > 0
+    end, "the token request did not fail")
+    Waits.drain()
     timers.fire_all()
-    vim.wait(100)
+    Waits.drain()
 
     assert.equal(1, #messages_with("Request"), vim.inspect(D.messages))
     assert.equal(0, #messages_with("timeout"), vim.inspect(D.messages))
@@ -145,7 +149,9 @@ describe("OAuth token request options and failures (unit)", function()
     fake_timers()
 
     run_with_token()
-    vim.wait(100)
+    Waits.until_true(function()
+      return any_message_has("Request")
+    end, "the token request did not fail")
 
     assert.is_true(any_message_has("Request"), vim.inspect(D.messages))
     assert.is_false(any_message_has("s3cret"), vim.inspect(D.messages))
@@ -168,6 +174,55 @@ describe("OAuth token request options and failures (unit)", function()
     assert.is_true(body:find("client_secret=a%26b%3Dc", 1, true) ~= nil, body)
   end)
 
+  -- @scenario specs/behaviours/proto-oauth-token-requests.feature: Username and password are form encoded in the password grant token request body
+  it("form encodes the username and the password in the password grant body", function()
+    set_config(auth_config {
+      ["Grant Type"] = "Password",
+      Username = "user@example.com",
+      Password = "p&ss w+rd=%",
+    })
+    D.replies[TOKEN_URL] = { stats = '{"access_token":"token-1","expires_in":3600}' }
+
+    run_with_token()
+
+    assert.equal(
+      "client_id=client-id&username=user%40example.com&password=p%26ss%20w%2Brd%3D%25&grant_type=password",
+      arg_after(sent_to(TOKEN_URL), "-d")
+    )
+  end)
+
+  -- @scenario specs/behaviours/proto-oauth-token-requests.feature: Scope and custom request parameters are form encoded in the token request body
+  it("form encodes the scope and a custom request parameter in the token request body", function()
+    set_config(auth_config {
+      ["Grant Type"] = "Password",
+      Username = "alice",
+      Password = "hunter2",
+      Scope = "read & write",
+      ["Custom Request Parameters"] = { audience = { Value = "https://api.example.com/?a=1", Use = "Everywhere" } },
+    })
+    D.replies[TOKEN_URL] = { stats = '{"access_token":"token-1","expires_in":3600}' }
+
+    run_with_token()
+
+    local body = arg_after(sent_to(TOKEN_URL), "-d")
+    assert.is_true(body:find("&scope=read%20%26%20write", 1, true) ~= nil, body)
+    assert.is_true(body:find("&audience=https%3A%2F%2Fapi.example.com%2F%3Fa%3D1", 1, true) ~= nil, body)
+  end)
+
+  -- @scenario specs/behaviours/proto-oauth-token-requests.feature: Client ID and client secret are form encoded in the Basic authorization header
+  it("form encodes the client ID and client secret before the Basic authorization header is built", function()
+    set_config(auth_config {
+      ["Client ID"] = "id&x",
+      ["Client Secret"] = "a&b=c",
+    })
+    D.replies[TOKEN_URL] = { stats = '{"access_token":"token-1","expires_in":3600}' }
+
+    run_with_token()
+
+    local expected = "Authorization: Basic " .. vim.base64.encode("id%26x:a%26b%3Dc")
+    assert.is_true(vim.tbl_contains(sent_to(TOKEN_URL), expected), vim.inspect(sent_to(TOKEN_URL)))
+  end)
+
   -- @scenario specs/behaviours/proto-oauth-token-requests.feature: Revoking without a Client Secret key shows a message, not a Lua error
   it("revokes without a Client Secret key and reports the outcome instead of a Lua error", function()
     set_config {
@@ -185,9 +240,9 @@ describe("OAuth token request options and failures (unit)", function()
     assert.has_no.errors(function()
       Oauth.revoke_token("auth-id")
     end)
-    vim.wait(200, function()
+    Waits.until_true(function()
       return any_message_has("Token revoked for config: auth-id")
-    end)
+    end, "the token was not revoked")
 
     assert.is_true(any_message_has("Token revoked for config: auth-id"), vim.inspect(D.messages))
     assert.is_false(any_message_has("attempt to"), vim.inspect(D.messages))

@@ -190,7 +190,8 @@ describe("oauth", function()
     assert.has_properties(get_request(), {
       audience = "kulala_api",
       client_id = "client_id",
-      client_secret = "client_secret",
+      -- The secret is sent in the Basic header by default, not in the body (RFC 6749 section 2.3.1).
+      headers = "Authorization: Basic Y2xpZW50X2lkOmNsaWVudF9zZWNyZXQ=",
       grant_type = "refresh_token",
       refresh_token = "refresh_token",
     })
@@ -216,11 +217,12 @@ describe("oauth", function()
       assert.has_properties(get_request(), {
         audience = "kulala_api",
         client_id = "client_id",
-        client_secret = "client_secret",
+        -- The secret is sent in the Basic header by default, not in the body (RFC 6749 section 2.3.1).
+        headers = "Authorization: Basic Y2xpZW50X2lkOmNsaWVudF9zZWNyZXQ=",
         grant_type = "password",
         password = "client_password",
-        scope = "scope:sample",
-        username = "test@mail.com",
+        scope = "scope%3Asample",
+        username = "test%40mail.com",
       })
 
       assert.has_properties(get_env(), {
@@ -277,7 +279,8 @@ describe("oauth", function()
         assert.has_properties(get_request(), {
           audience = "kulala_api",
           grant_type = "client_credentials",
-          headers = "Authorization: Basic dXNlcjEyMzo/cGFzcz4+",
+          -- The secret is form-encoded before base64 (RFC 6749 section 2.3.1): "?pass>>" is "%3Fpass%3E%3E".
+          headers = "Authorization: Basic dXNlcjEyMzolM0ZwYXNzJTNFJTNF",
           url = "https://token.url",
         })
 
@@ -474,9 +477,10 @@ describe("oauth", function()
         access_type = "offline",
         audience = "kulala_api",
         client_id = "client_id",
-        redirect_uri = "http://localhost:8080",
+        -- Form values are percent-encoded: a space is %20 and ":" and "/" are %3A and %2F.
+        redirect_uri = "http%3A%2F%2Flocalhost%3A8080",
         response_type = "token",
-        scope = "scope:sample",
+        scope = "scope%3Asample",
       })
 
       -- Saves new access token
@@ -502,9 +506,9 @@ describe("oauth", function()
         access_type = "offline",
         audience = "kulala_api",
         client_id = "client_id",
-        redirect_uri = "http://localhost:8080",
+        redirect_uri = "http%3A%2F%2Flocalhost%3A8080",
         response_type = "code",
-        scope = "scope:sample",
+        scope = "scope%3Asample",
       })
 
       --- Starts tcp server to intercept the redirect request
@@ -521,10 +525,11 @@ describe("oauth", function()
       assert.has_properties(get_request(), {
         audience = "kulala_api",
         client_id = "client_id",
-        client_secret = "client_secret",
+        -- The secret is sent in the Basic header by default, not in the body (RFC 6749 section 2.3.1).
+        headers = "Authorization: Basic Y2xpZW50X2lkOmNsaWVudF9zZWNyZXQ=",
         code = "auth_code",
         grant_type = "authorization_code",
-        redirect_uri = "http://localhost:8080",
+        redirect_uri = "http%3A%2F%2Flocalhost%3A8080",
       })
 
       -- Saves new access token and refresh token
@@ -566,7 +571,7 @@ describe("oauth", function()
         access_type = "offline",
         audience = "kulala_api",
         client_id = "client_id",
-        scope = "scope:sample",
+        scope = "scope%3Asample",
       })
 
       -- Saves new device code and user code
@@ -587,7 +592,8 @@ describe("oauth", function()
         url = "https://token.url",
         audience = "kulala_api",
         client_id = "client_id",
-        client_secret = "client_secret",
+        -- The secret is sent in the Basic header by default, not in the body (RFC 6749 section 2.3.1).
+        headers = "Authorization: Basic Y2xpZW50X2lkOmNsaWVudF9zZWNyZXQ=",
         device_code = "new_device_code",
         grant_type = "urn:ietf:params:oauth:grant-type:device_code",
       })
@@ -609,7 +615,8 @@ describe("oauth", function()
       wait_for_requests(1)
 
       assert.has_properties(result.url_params, {
-        response_type = "code token",
+        -- A space in the response type is percent-encoded as %20.
+        response_type = "code%20token",
       })
     end)
 
@@ -693,8 +700,9 @@ describe("oauth", function()
         wait_for_requests(1)
 
         assert.has_properties(get_request(), {
-          client_id = "client_id client_id",
-          client_secret = "client_secret client_secret",
+          -- Each credential is sent once in the body, not twice.
+          client_id = "client_id",
+          client_secret = "client_secret",
         })
       end)
     end)
@@ -727,15 +735,16 @@ describe("oauth", function()
 
       assert.has_properties(result.url_params, {
         ["my-custom-parameter"] = "my-custom-value",
-        resource = "https://my-resource/resourceId1 https://my-resource/resourceId2",
-        usage = "https://my-usage.com/",
+        -- Form values are percent-encoded: a space is %20 and ":" and "/" are %3A and %2F.
+        resource = "https%3A%2F%2Fmy-resource%2FresourceId1 https%3A%2F%2Fmy-resource%2FresourceId2",
+        usage = "https%3A%2F%2Fmy-usage.com%2F",
         state = "state",
       })
 
       assert.has_properties(get_request(), {
         ["my-custom-parameter"] = "my-custom-value",
-        resource = "https://my-resource/resourceId1 https://my-resource/resourceId2",
-        audience = "https://my-audience.com/",
+        resource = "https%3A%2F%2Fmy-resource%2FresourceId1 https%3A%2F%2Fmy-resource%2FresourceId2",
+        audience = "https%3A%2F%2Fmy-audience.com%2F",
         state = "state",
       })
 

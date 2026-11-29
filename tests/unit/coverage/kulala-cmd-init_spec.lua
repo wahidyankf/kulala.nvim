@@ -34,9 +34,12 @@ describe("request queue", function()
     )
 
     Cmd.queue:run_next()
-    vim.wait(200, function()
-      return Cmd.queue.done == 1
-    end)
+    assert.is_true(
+      vim.wait(5000, function()
+        return Cmd.queue.done == 1
+      end, 10),
+      "the queued task did not finish"
+    )
 
     assert.is_same({ "task", "callback" }, order)
     assert.is_same(1, Cmd.queue.done)
@@ -46,9 +49,12 @@ describe("request queue", function()
     Cmd.queue:add(nil, function() end)
 
     Cmd.queue:run_next()
-    vim.wait(200, function()
-      return Cmd.queue.done == 1
-    end)
+    assert.is_true(
+      vim.wait(5000, function()
+        return Cmd.queue.done == 1
+      end, 10),
+      "the queued task did not finish"
+    )
     Cmd.queue:run_next()
 
     assert.is_same("idle", Cmd.queue.status)
@@ -62,9 +68,12 @@ describe("request queue", function()
     Cmd.queue:add(nil, function() end)
 
     Cmd.queue:run_next()
-    vim.wait(200, function()
-      return log_error.calls[1] ~= nil
-    end)
+    assert.is_true(
+      vim.wait(5000, function()
+        return log_error.calls[1] ~= nil
+      end, 10),
+      "the task failure was not logged"
+    )
 
     local message = log_error.calls[1].vals[1]
     assert.is_truthy(message:find("Errors running a scheduled task", 1, true), message)
@@ -115,13 +124,19 @@ describe("request run through the queue", function()
     Cmd.run_parser(Doc.get_document { "# @accept chunked", "GET https://api.test/chunked" }, 0, function(success)
       table.insert(calls, { success = success })
     end)
-    vim.wait(500, function()
-      return job ~= nil
-    end, 5)
+    assert.is_true(
+      vim.wait(5000, function()
+        return job ~= nil
+      end, 10),
+      "the job was not started"
+    )
     job.opts.stderr(nil, "* Established connection to api.test port 443\n")
-    vim.wait(500, function()
-      return #calls >= 1
-    end, 5)
+    assert.is_true(
+      vim.wait(5000, function()
+        return #calls >= 1
+      end, 10),
+      "the parser did not call back"
+    )
 
     assert.is_same(1, #calls)
     assert.is_nil(calls[1].success)

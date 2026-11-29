@@ -156,7 +156,7 @@ describe("end-to-end: OAuth grant flow steps", function()
 
     P.run_current()
 
-    assert.is_not_nil(P.lines(args)[1]:find("response_type=id_token token", 1, true))
+    assert.is_not_nil(P.lines(args)[1]:find("response_type=id_token%20token", 1, true))
   end)
 
   -- @scenario specs/behaviours/proto-oauth-flows.feature: PKCE sends a code challenge that matches the code verifier in the token request
@@ -200,7 +200,7 @@ describe("end-to-end: OAuth grant flow steps", function()
 
       P.run_current()
 
-      local in_auth = P.lines(args)[1]:find("audience=https://my-audience.example", 1, true) ~= nil
+      local in_auth = P.lines(args)[1]:find("audience=https%3A%2F%2Fmy-audience.example", 1, true) ~= nil
       local token = P.find_request(server, "POST", "/token")
       local in_token = P.form(token.body).audience == "https://my-audience.example"
       assert.are.equal(row.in_auth, in_auth)
@@ -305,6 +305,36 @@ describe("end-to-end: OAuth grant flow steps", function()
     end)
   end
 
+  -- @scenario specs/behaviours/proto-oauth-flows.feature: A token request after a Ctrl-C starts clean and gets its token
+  it("gets the token in the next flow after a Ctrl-C ends the device poll", function()
+    local opener = P.system_opener(P.new_dir())
+    restore_path = P.prepend_path(opener)
+    server = device_provider(function(n)
+      if n == 1 then return { hang = true, status = 200, body = "" } end -- the first token request is never answered
+      if n == 2 then return P.json_route({ error = "authorization_pending" }, 400) end
+      return P.json_route { access_token = "dev-token-1", expires_in = 3600 }
+    end)
+    scratch = P.open_request(P.bearer_lines(server.url("/api")), { config = device_config() })
+    local mark = P.mark()
+
+    require("kulala").run()
+    helper.wait_for("the token request of the device poll", function()
+      return count_path("/token") == 1
+    end)
+    vim.api.nvim_feedkeys(vim.keycode("<C-c>"), "mx", false)
+    P.wait_message("Cancelling token acquisition for config: auth-id", mark)
+    helper.wait_for("the cancelled token request to end", function()
+      return vim.fn.system { "pgrep", "-f", server.url("/token") } == ""
+    end)
+
+    P.run_current()
+
+    P.wait_saved_token(scratch)
+    local saved = P.read_json(scratch .. "/http-client.private.env.json").dev.Security.Auth["auth-id"].auth_data
+    assert.are.equal("dev-token-1", saved.access_token)
+    assert.are.equal("Bearer dev-token-1", P.find_request(server, "GET", "/api").headers.authorization)
+  end)
+
   -- @scenario specs/behaviours/proto-oauth-flows.feature: Ctrl-C ends a device poll that is still waiting for the token server
   it("ends a device poll that waits for the token server when Ctrl-C is pressed", function()
     local opener = P.system_opener(P.new_dir())
@@ -326,9 +356,7 @@ describe("end-to-end: OAuth grant flow steps", function()
     assert.is_nil(shown:find("stack traceback", 1, true))
     assert.is_nil(shown:find("attempt to", 1, true))
 
-    -- The cancelled poll is still waiting on the hung request. Closing the server ends that request, and the plugin's
-    -- auth state is reset only then, so the test waits for the request to end before the next test can start.
-    server.stop()
+    -- Ctrl-C kills the token request in flight, so no curl process is left to end.
     helper.wait_for("the cancelled token request to end", function()
       return vim.fn.system { "pgrep", "-f", server.url("/token") } == ""
     end)

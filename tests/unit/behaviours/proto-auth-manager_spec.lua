@@ -7,6 +7,7 @@ local D = require("unit.behaviours.doubles")
 local DB = require("kulala.db")
 local Keymaps = require("kulala.config.keymaps")
 local Kulala = require("kulala")
+local Waits = require("unit.waits")
 
 local AUTH_NAME = "auth-id"
 local ENV_PATH = "/ws/http/http-client.env.json"
@@ -83,13 +84,11 @@ local function saved_auth(path)
   return vim.tbl_get(json_file(path), "dev", "Security", "Auth", AUTH_NAME, "auth_data") or {}
 end
 
--- True once the predicate holds, checked for up to about three seconds while the editor processes its events.
+-- True once the predicate holds, checked for up to five seconds while the editor processes its events.
 local function wait_until(predicate)
-  for _ = 1, 600 do
-    if predicate() then return true end
-    vim.wait(5)
-  end
-  return predicate() == true
+  return Waits.holds(function()
+    return predicate() == true
+  end)
 end
 
 local function sent_urls()

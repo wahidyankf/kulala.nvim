@@ -156,7 +156,7 @@ describe("script output and summary in the run report, integration", function()
     end))
   end)
 
-  -- @scenario specs/behaviours/script-report.feature: Several JavaScript scripts in one phase keep only the output of the last one
+  -- @scenario specs/behaviours/script-report.feature: Several JavaScript scripts in one phase show the output of each one, in order
   it("shows the output of both pre-request scripts, the first before the second", function()
     local one, two = dir .. "/api/one.js", dir .. "/api/two.js"
     write_lines(one, { 'client.log("one");' })

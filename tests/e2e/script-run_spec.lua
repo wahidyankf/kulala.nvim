@@ -112,10 +112,9 @@ describe("end-to-end: script runs, replay and request failures", function()
   end)
 
   -- @scenario specs/behaviours/script-run.feature: A timeout reports that the request timed out and exits with status 124
-  -- The one-line notice keeps two lines of the message, so the timeout line shows at debug 4. At the default debug 3
-  -- the same text is kept in the response errors, which the Verbose output shows.
+  -- The notice shows the timeout at the default debug level; the response errors keep the same text.
   it("a request that outlives request_timeout reports the timeout in milliseconds and exits with status 124", function()
-    S.fresh { request_timeout = 500, debug = 4 }
+    S.fresh { request_timeout = 500 }
     server = S.start_server { ["GET /slow"] = { status = 200, body = "{}", delay_ms = 2000 } }
     scratch = S.open_scratch({ ["api/request.http"] = { "GET " .. server.url("/slow") } }, "api/request.http")
 
@@ -128,10 +127,9 @@ describe("end-to-end: script runs, replay and request failures", function()
   end)
 
   -- @scenario specs/behaviours/script-run.feature: A failed request logs its URL, its line and the curl error text
-  -- The notice names the URL and the line at any debug level. Its curl error line shows at debug 4, because the
-  -- one-line notice keeps two lines and the curl trace comes first. The Verbose output holds the full text at debug 3.
+  -- The notice names the URL, the line and the curl error at the default debug level.
   it("a request to a port with nothing listening logs its URL, its line and the curl error", function()
-    S.fresh { debug = 4 }
+    S.fresh {}
     scratch = S.open_scratch({
       ["api/request.http"] = { "# a leading comment", "", "GET http://127.0.0.1:9/" },
     }, "api/request.http")

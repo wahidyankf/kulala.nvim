@@ -97,6 +97,21 @@ describe("running a request and reading its result, integration", function()
     assert.is_truthy(shown:find('{"name": "world"}', 1, true))
   end)
 
+  -- @scenario specs/behaviours/proto-request-run.feature: A successful GET writes no error log
+  it("a successful GET writes no Errors in request message", function()
+    -- the verbose trace ends at a request-header line with no line end, as a trace cut short would
+    curl.stub {
+      ["*"] = { body = "{}", stats = '{"response_code": 200}', errors = "> GET /ok HTTP/1.1\n> Host: localhost" },
+    }
+    request_buf { "GET http://localhost:3001/ok" }
+
+    run_and_wait(1)
+    settle()
+
+    assert.is_true(DB.global_data.responses[1].status)
+    assert.is_false(logged("Errors in request"))
+  end)
+
   -- @scenario specs/behaviours/proto-request-run.feature: halt_on_error decides whether the requests after a failure still run
   it("with halt_on_error true the second request is not sent after the first fails", function()
     CONFIG.set { halt_on_error = true }

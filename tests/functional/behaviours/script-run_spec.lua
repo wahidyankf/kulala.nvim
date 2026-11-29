@@ -167,13 +167,14 @@ describe("run status, replay, halting and request failures, integration", functi
     local slow = dir .. "/slow-curl"
     write_lines(slow, { "#!/bin/sh", "sleep 2" })
     vim.fn.setfperm(slow, "rwxr-xr-x")
-    CONFIG.set { curl_path = slow, request_timeout = 500 }
+    CONFIG.set { curl_path = slow, request_timeout = 500, debug = 3 }
     request_buf({ "GET http://localhost:3001/slow" }, dir .. "/api/test.http")
 
     run_and_wait(1)
 
     assert.equal(124, last_response().code)
     assert.is_truthy(last_response().errors:find("Request timed out (500 ms)", 1, true))
+    assert.is_truthy(table.concat(output.log, "\n"):find("Request timed out (500 ms)", 1, true))
   end)
 
   -- @scenario specs/behaviours/script-run.feature: A failed request logs its URL, its line and the curl error text
@@ -183,11 +184,13 @@ describe("run status, replay, halting and request failures, integration", functi
     local failing = dir .. "/failing-curl"
     write_lines(failing, {
       "#!/bin/sh",
+      "echo '* Trying 127.0.0.1:9...' >&2",
+      "echo '* Failed to connect to 127.0.0.1 port 9' >&2",
       "echo 'curl: (7) Failed to connect to 127.0.0.1 port 9: Connection refused' >&2",
       "exit 7",
     })
     vim.fn.setfperm(failing, "rwxr-xr-x")
-    CONFIG.set { curl_path = failing }
+    CONFIG.set { curl_path = failing, debug = 3 }
     request_buf({ "GET http://127.0.0.1:9/" }, dir .. "/api/test.http")
 
     run_and_wait(0)
