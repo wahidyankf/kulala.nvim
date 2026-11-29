@@ -205,7 +205,7 @@ describe("OAuth redirect listener on localhost (integration)", function()
     assert.is_not_nil(out:find("127.0.0.1:" .. port .. " (EADDRINUSE", 1, true), out)
   end)
 
-  -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect listener binds to the Redirect URL port or to 8080
+  -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect listener reports port 8080 as taken when the Redirect URL has no port
   it("tries port 8080 when the Redirect URL has no port, and reports 8080 as taken when it is held", function()
     hold_8080()
     set_config {

@@ -35,6 +35,17 @@ local parse_params = function(str)
   end)
 end
 
+-- The raw values of every `key=` parameter in an encoded query or form body, in order. Each repeated key gives its own
+-- entry, and nothing is joined.
+local raw_values = function(str, key)
+  local values = {}
+  for param in (str or ""):gmatch("[^&]+") do
+    local k, v = param:match("^([^=]*)=(.*)$")
+    if k == key then table.insert(values, v) end
+  end
+  return values
+end
+
 local update_env = function(tbl, private)
   local path = private and http_client_private_path or http_client_path
   local env = fs.read_json(path) or {}
@@ -87,7 +98,9 @@ describe("oauth", function()
 
     system = h.System.stub({ "curl" }, {
       on_call = function(sys)
-        local params = parse_params(sys.args.cmd[#sys.args.cmd - 1])
+        local body = sys.args.cmd[#sys.args.cmd - 1]
+        local params = parse_params(body)
+        params.raw_body = body
         params.headers = sys.args.cmd[8]
         params.url = sys.args.cmd[#sys.args.cmd]
         params.cmd = sys.args.cmd
@@ -733,20 +746,26 @@ describe("oauth", function()
       kulala.run()
       wait_for_requests(1)
 
+      -- Each resource is a separate repeated parameter, in order. Values are percent-encoded:
+      -- ':' is %3A, '/' is %2F, and a space is %20.
+      local resources = {
+        "https%3A%2F%2Fmy-resource%2FresourceId1",
+        "https%3A%2F%2Fmy-resource%2FresourceId2",
+      }
+
       assert.has_properties(result.url_params, {
         ["my-custom-parameter"] = "my-custom-value",
-        -- Form values are percent-encoded: a space is %20 and ":" and "/" are %3A and %2F.
-        resource = "https%3A%2F%2Fmy-resource%2FresourceId1 https%3A%2F%2Fmy-resource%2FresourceId2",
         usage = "https%3A%2F%2Fmy-usage.com%2F",
         state = "state",
       })
+      assert.same(resources, raw_values(result.url_params.url:match("%?(.+)"), "resource"))
 
       assert.has_properties(get_request(), {
         ["my-custom-parameter"] = "my-custom-value",
-        resource = "https%3A%2F%2Fmy-resource%2FresourceId1 https%3A%2F%2Fmy-resource%2FresourceId2",
         audience = "https%3A%2F%2Fmy-audience.com%2F",
         state = "state",
       })
+      assert.same(resources, raw_values(get_request().raw_body, "resource"))
 
       assert.has_properties(get_env(), {
         code = "auth_code",

@@ -168,6 +168,21 @@ describe("OAuth redirect listener on localhost (unit)", function()
     assert.equal("OK\n", browser_request(net, "/cb?state=xyz"))
   end)
 
+  -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect listener reports port 8080 as taken when the Redirect URL has no port
+  it("reports port 8080 as taken when the Redirect URL has no port", function()
+    local net = fake_net { [8080] = true }
+    set_redirect("http://localhost/cb")
+
+    Oauth.receive_code("auth-id")
+
+    local socket = net.sockets[1]
+    assert.is_not_nil(socket, vim.inspect(D.messages))
+    assert.equal("127.0.0.1", socket.host)
+    assert.equal(8080, socket.port)
+    assert.is_nil(socket.listening)
+    assert.is_true(#messages_with("failed to bind on 127.0.0.1:8080") > 0, vim.inspect(D.messages))
+  end)
+
   -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect page passes on a token or says none was found
   it("serves a page that passes the fragment on to the listener when it has an access token", function()
     local net = fake_net {}

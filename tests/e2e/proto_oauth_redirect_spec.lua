@@ -106,7 +106,7 @@ describe("end-to-end: OAuth redirect listener on localhost", function()
     wait_for_saved_token()
   end)
 
-  -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect listener binds to the Redirect URL port or to 8080
+  -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect listener reports port 8080 as taken when the Redirect URL has no port
   it("tries port 8080 when the Redirect URL has no port, and reports 8080 as taken when it is held", function()
     release_port = hold_8080()
     local mark = start_sign_in("http://localhost/cb")
