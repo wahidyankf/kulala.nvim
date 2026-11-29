@@ -310,6 +310,7 @@ M.header_values = {
 
 ---@type SourceTable
 M.metadata = {
+  { "name", "name ", "Request name, for the UI and `run #`" },
   { "prompt", "prompt ", "Prompt `variable` `prompt string`" },
   { "secret", "secret ", "Secret prompt `variable` `prompt string`" },
   { "curl", "curl", "Curl flag" },

@@ -339,7 +339,7 @@ end
 local function process_body(request)
   local content_type_header_name, content_type_header_value = PARSER_UTILS.get_header(request.headers, "content-type")
 
-  if content_type_header_name and content_type_header_value and request.body and #request.body_computed > 0 then
+  if request.body and #request.body_computed > 0 then
     if content_type_header_value == "application/x-www-form-urlencoded" then
       request.body_computed = request.body_computed:gsub("\n", "")
     end
@@ -349,6 +349,8 @@ local function process_body(request)
     if status then
       request.body_temp_file = path
       local form = content_type_header_value == "application/x-www-form-urlencoded"
+      -- curl adds its own Content-Type to a body with none; an empty header turns that off, so the body goes as written
+      if not content_type_header_name then vim.list_extend(request.cmd, { "-H", "Content-Type:" }) end
       if request.curl.flags["data-urlencode"] and form then
         -- curl encodes a whole @file as one value, which would encode the = of each name=value pair too, so each pair
         -- goes to curl as its own argument, where curl encodes only the value.
