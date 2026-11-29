@@ -238,6 +238,16 @@ local function restore()
   saved = {}
 end
 
+-- The result window shows its news footer in a buffer of its own, named kulala://news_footer. Closing the window does not
+-- delete that buffer, and DOUBLES.reset deletes only the buffers a run created. So a test that shows the window would leave
+-- the footer for a later test, which would then see it. After each unit test the footer buffer is deleted.
+local NEWS_FOOTER = "kulala://news_footer"
+
+local function close_news_footer()
+  local buf = vim.fn.bufnr(NEWS_FOOTER)
+  if buf > 0 then pcall(vim.api.nvim_buf_delete, buf, { force = true }) end
+end
+
 -- The plugin keeps its request history in the global_data of kulala.db. A test that changes it would reach the next test,
 -- so before each test the fields that a test may change go back to their start values. A module that no test has loaded
 -- holds no state, so there is nothing to reset. This runs before install(), so no stub is in place.
@@ -269,6 +279,7 @@ return function(busted)
   busted.executors.after_each(function()
     local ok, message = pcall(settle)
     restore()
+    if unit_file then close_news_footer() end
     if not ok then error(message, 0) end
     if message then error(message, 0) end
   end)
