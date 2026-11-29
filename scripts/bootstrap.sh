@@ -68,15 +68,11 @@ write_if_changed() {
   printf '%s\n' "$content" > "$path.part" && mv "$path.part" "$path"
 }
 
-# Plugin settings (the state file the plugin reads at .tests/state/nvim/kulala/settings.json).
-SETTINGS="$TESTS/state/nvim/kulala/settings.json"
-setting_get() {
-  node -e 'try { const v = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]]; process.stdout.write(v === undefined ? "" : String(v)) } catch (e) {}' "$SETTINGS" "$1"
-}
-setting_set() {
-  mkdir -p "$(dirname "$SETTINGS")"
-  node -e 'const fs = require("fs"); const f = process.argv[1]; let s = {}; try { s = JSON.parse(fs.readFileSync(f, "utf8")) } catch (e) {} s[process.argv[2]] = process.argv[3]; fs.writeFileSync(f, JSON.stringify(s))' "$SETTINGS" "$1" "$2"
-}
+# Plugin settings: the state file the plugin reads at .tests/state/nvim/kulala/settings.json. The functions that read and
+# write it are in scripts/bootstrap-settings.sh.
+export SETTINGS="$TESTS/state/nvim/kulala/settings.json"
+# shellcheck source=bootstrap-settings.sh
+. "$ROOT/scripts/bootstrap-settings.sh"
 
 # 1. lazy.nvim and nvim-treesitter: pinned git checkouts under .tests/data/nvim/lazy.
 git_pin "$LAZY_NVIM_REPO" "$LAZY_NVIM_SHA" "$TESTS/data/nvim/lazy/lazy.nvim"
@@ -178,6 +174,8 @@ if [[ ! -f $PARSER || $ROOT/lua/tree-sitter/src/parser.c -nt $PARSER ]]; then
   mv "$PARSER.part" "$PARSER"
 fi
 link "$ROOT/lua/tree-sitter/queries/kulala_http" "$TESTS/data/nvim/site/queries/kulala_http"
+# The record the plugin compares with this parser, so a warm .tests whose record is missing or stale gets it too.
+ensure_parser_version_record
 
 # 10. JS script build cache, the same tree install_dependencies() would build, so tests never npm-install.
 JS_LIB="$ROOT/lua/kulala/parser/scripts/engines/javascript/lib"

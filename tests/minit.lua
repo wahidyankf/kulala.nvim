@@ -133,6 +133,13 @@ then
   missing("kulala-fmt build " .. tostring(fmt_version) .. " in .tests")
 end
 
+-- The kulala_http parser record must hold the version the tracked grammar declares; bootstrap records it. Without it
+-- the plugin reinstalls the parser through nvim-treesitter main, which needs a newer Neovim than the pinned one.
+local parser_version = ((read_json(root .. "/lua/tree-sitter/tree-sitter.json") or {}).metadata or {}).version
+if not parser_version or settings.parser_ver ~= parser_version then
+  missing("kulala_http parser version record in .tests")
+end
+
 -- busted and its rocks come from the pinned hererocks tree.
 package.path = lua_env .. "/share/lua/5.1/?.lua;" .. lua_env .. "/share/lua/5.1/?/init.lua;" .. package.path
 package.cpath = lua_env .. "/lib/lua/5.1/?.so;" .. package.cpath
