@@ -16,6 +16,10 @@ export TMPDIR="${TMPDIR:-/var/tmp}"
 # Pinned tools (busted, stylua, luacheck, yamllint, vale, ...) come first on PATH, as scripts/tests.sh does.
 export PATH="$ROOT/.tests/tools/bin:$PATH"
 REGISTRY="$ROOT/scripts/gates.tsv"
+# The pre-push input file. The EXIT trap expands this global, not a local of gate(): gate() returns before the script
+# exits, so a trap that names its local would fail under set -u on the success path.
+RUN_PRE_PUSH_INPUT=""
+trap 'rm -f -- "${RUN_PRE_PUSH_INPUT:-}"' EXIT
 # shellcheck source=registry-lib.sh
 . "$ROOT/scripts/registry-lib.sh"
 
@@ -108,8 +112,8 @@ gate() {
   ((${#ids[@]} > 0)) || die "no registry entry for surface '$surface'${only:+ with id '$only'}"
 
   if [[ $surface == pre-push ]]; then
-    input="$(mktemp "$TMPDIR/run-pre-push.XXXXXX")"
-    trap 'rm -f "$input"' EXIT
+    RUN_PRE_PUSH_INPUT="$(mktemp "$TMPDIR/run-pre-push.XXXXXX")"
+    input=$RUN_PRE_PUSH_INPUT
     cat > "$input"
   fi
   for i in "${!ids[@]}"; do
