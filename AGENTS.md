@@ -68,6 +68,14 @@ Do not skip a hook with `--no-verify`.
   No workflow pushes branches or opens pull requests.
 - Workflow actions are pinned by full commit SHA.
 
+## Production Data
+
+An agent never connects to, queries, or changes a production database or other production data store. This holds
+for every route: a client CLI, an ORM, a migration tool, a script, a pipeline step, or an MCP or database tool.
+It holds for a read-only query too. For production, the agent's only output is the query or command text, with one
+line saying what it does and what result to paste back. A human reviews and runs it by hand. Local, test, and
+agent-created ephemeral databases are not production.
+
 ## Fork Policy
 
 This fork does not track upstream compatibility, because the upstream moved to a closed-source backend. So changes are
