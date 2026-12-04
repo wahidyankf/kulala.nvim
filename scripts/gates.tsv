@@ -2,9 +2,13 @@
 # Columns: surface, entry-id, type, command, separated by one TAB each. A line starting with # is a comment.
 # Types: format, message-lint, leak-scan, check, test. Local surfaces hold their default types only (C6):
 #   pre-commit=format, commit-msg=message-lint, pre-push=leak-scan. Override with: #allowed <surface> <type>[,<type>]
+# pre-commit also allows check, for one entry only: staged-environment, the guard of the Git index. Only a check before
+# the commit can keep a force-added secret or machine-local file out of history. It runs after formatting.
 # Commands run from the repository root. The runner passes the arguments after "gate <surface> -- " as "$@".
 # Order is declaration order. The pull-request surface runs as one CI job per entry (run.sh gate pull-request --entry).
+#allowed pre-commit format,check
 pre-commit	format-staged	format	bash scripts/format-staged.sh
+pre-commit	staged-environment	check	bash scripts/check-tracked-paths.sh
 commit-msg	commit-message	message-lint	bash scripts/check-commit-message.sh "$@"
 pre-push	leak-scan-range	leak-scan	bash scripts/leak-scan.sh pre-push
 pull-request	format-verify	check	bash scripts/format-verify.sh
@@ -20,3 +24,8 @@ pull-request	test-quick	test	bash scripts/run.sh test:quick
 pull-request	test-integration	test	bash scripts/run.sh test:integration
 pull-request	behaviour-coverage	check	bash scripts/run.sh test:behaviour:coverage
 pull-request	mermaid	check	./rhino md mermaid validate
+pull-request	tracked-paths	check	bash scripts/check-tracked-paths.sh
+pull-request	repo-config	check	./rhino repo-config validate
+pull-request	harness-adapters	check	./rhino harness adapters validate
+pull-request	word-budget	check	./rhino governance word-budget validate
+pull-request	remote-dispatch-refusal	check	bash scripts/check-remote-dispatch-refusal.sh

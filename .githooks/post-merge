@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Agent adapters are generated on each machine, so refresh them after a merge. This hook runs no gate and never fails the
+# merge. A revision may predate the generator.
+if [[ -f scripts/generate-local-adapters.sh ]]; then
+  bash scripts/generate-local-adapters.sh
+fi

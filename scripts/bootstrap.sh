@@ -236,4 +236,9 @@ else
   log "not a Git checkout: core.hooksPath not set"
 fi
 
+# 14. Coding-agent adapters are generated on each machine and ignored. The script never fails and does nothing in CI.
+if [[ -f $ROOT/scripts/generate-local-adapters.sh ]]; then
+  bash "$ROOT/scripts/generate-local-adapters.sh"
+fi
+
 log "done: .tests is ready for scripts/tests.sh"

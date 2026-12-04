@@ -8,7 +8,8 @@ It is a fork of Kulala. See [Fork Policy](#fork-policy).
 ## Bootstrap
 
 - `bash scripts/bootstrap.sh` fills `.tests/` with the pinned tools and sets `core.hooksPath` to `.githooks`.
-  It is the only step that uses the network, and running it again changes nothing once the tools are present.
+  It is the only step that uses the network, apart from the pinned `./rhino`, which downloads itself on first use.
+  Running it again changes nothing once the tools are present. Its last step generates this machine's agent adapters.
 - `bash scripts/run.sh health` checks the hooks path, the hook files, and the pinned tools.
 - Pinned versions live in `scripts/tool-pins.conf`. Linux x86_64 only.
 
@@ -42,9 +43,11 @@ It is a fork of Kulala. See [Fork Policy](#fork-policy).
 
 ## Hooks
 
-- `pre-commit` formats staged Lua files with stylua and restages them.
+- `pre-commit` formats staged Lua files with stylua and restages them, then refuses a forbidden path in the Git
+  index, such as a secret, environment, or machine-local file.
 - `commit-msg` checks the Conventional Commits header and line lengths.
 - `pre-push` runs the leak scan over the pushed commits.
+- `post-merge` and `post-checkout` run no gate. They regenerate agent adapters and never fail the Git operation.
 
 Do not skip a hook with `--no-verify`.
 
@@ -83,3 +86,34 @@ revision probes, or local data such as a vault, local files, and local, test, an
 
 This fork does not track upstream compatibility, because the upstream moved to a closed-source backend. So changes are
 never shaped to ease an upstream merge, and no pull request goes to upstream.
+
+## Coding Agents
+
+- Canonical agents live in [agents/](agents/README.md), skills in [.agents/skills/](.agents/skills/README.md), and the
+  rules they cite under [repo-governance/](repo-governance/README.md). Edit those sources, then run
+  `./rhino harness adapters generate`. Never edit a generated route.
+- Read [Standards and Precedence](repo-governance/repository/standards.md) before following an adopted document: where
+  one disagrees with this file or with a tracked configuration, this repository wins.
+- Skill routes and `CLAUDE.md` are committed. Agent adapters are generated on each machine and ignored: see
+  [Harness Adapters](repo-governance/development/agents/harness-adapters.md). Git hooks, the bootstrap, and harness
+  session starts regenerate them: see
+  [Adapter Generation Hooks](repo-governance/development/agents/harness-adapters/004-adapter-generation-hooks.md).
+- One person's models go in the ignored `repo-config.local.yml`, shaped like
+  [repo-config.local.example.yml](repo-config.local.example.yml): see
+  [Local Configuration](repo-governance/conventions/structure/local-configuration.md).
+- Never open a `*.local.yml` file, an environment file, or a `secrets` or `credentials` folder, and never print
+  environment variables.
+- Keep agent files out of `lua/`, `doc/`, `docs/`, `README.md`, and `NEWS.md`. `.gitattributes` keeps them out of
+  the release source archives.
+
+## Local Context
+
+When a task needs a project, notes folder, or machine outside this checkout, run `./rhino context list` first and follow
+[Local Agent Context](repo-governance/conventions/structure/local-agent-context.md). Its values come from the ignored
+`agent-context.local.yml`, shaped like [agent-context.local.example.yml](agent-context.local.example.yml). Never commit
+that file or copy a listed value into published text.
+
+## Remote Dispatch
+
+Send compute to another machine only as [Remote Dispatch](repo-governance/development/workflow/remote-dispatch.md)
+allows: only to a machine that the context listing names, under every one of its conditions.

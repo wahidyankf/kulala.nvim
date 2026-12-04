@@ -359,6 +359,131 @@ jobs:
       - name: Run the gate entry
         run: bash scripts/run.sh gate pull-request --entry mermaid
 
+  tracked-paths:
+    name: tracked-paths
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the change
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: 24.22.3
+      - name: Restore pinned tools
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: .tests
+          key: >-
+            ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
+            'tests/tools/package-lock.json') }}
+      - name: Bootstrap pinned tools
+        run: bash scripts/bootstrap.sh
+      - name: Run the gate entry
+        run: bash scripts/run.sh gate pull-request --entry tracked-paths
+
+  repo-config:
+    name: repo-config
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the change
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: 24.22.3
+      - name: Restore pinned tools
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: .tests
+          key: >-
+            ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
+            'tests/tools/package-lock.json') }}
+      - name: Bootstrap pinned tools
+        run: bash scripts/bootstrap.sh
+      - name: Run the gate entry
+        run: bash scripts/run.sh gate pull-request --entry repo-config
+
+  harness-adapters:
+    name: harness-adapters
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the change
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: 24.22.3
+      - name: Restore pinned tools
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: .tests
+          key: >-
+            ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
+            'tests/tools/package-lock.json') }}
+      - name: Bootstrap pinned tools
+        run: bash scripts/bootstrap.sh
+      - name: Run the gate entry
+        run: bash scripts/run.sh gate pull-request --entry harness-adapters
+
+  word-budget:
+    name: word-budget
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the change
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: 24.22.3
+      - name: Restore pinned tools
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: .tests
+          key: >-
+            ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
+            'tests/tools/package-lock.json') }}
+      - name: Bootstrap pinned tools
+        run: bash scripts/bootstrap.sh
+      - name: Run the gate entry
+        run: bash scripts/run.sh gate pull-request --entry word-budget
+
+  remote-dispatch-refusal:
+    name: remote-dispatch-refusal
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the change
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: 24.22.3
+      - name: Restore pinned tools
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: .tests
+          key: >-
+            ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
+            'tests/tools/package-lock.json') }}
+      - name: Bootstrap pinned tools
+        run: bash scripts/bootstrap.sh
+      - name: Run the gate entry
+        run: bash scripts/run.sh gate pull-request --entry remote-dispatch-refusal
+
   quality-gate:
     name: quality-gate
     if: always()
@@ -376,6 +501,11 @@ jobs:
       - test-integration
       - behaviour-coverage
       - mermaid
+      - tracked-paths
+      - repo-config
+      - harness-adapters
+      - word-budget
+      - remote-dispatch-refusal
     runs-on: ubuntu-latest
     steps:
       - name: Fail unless every pull-request gate job succeeded
