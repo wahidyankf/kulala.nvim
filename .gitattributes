@@ -1,0 +1,15 @@
+# Agent-facing files serve work on this repository. They stay out of the source archives that a release publishes.
+# scripts/release-archive.test.sh checks this list.
+/.agents export-ignore
+/.claude export-ignore
+/.codex export-ignore
+/.commandcode export-ignore
+/.muse export-ignore
+/.opencode export-ignore
+/.pi export-ignore
+/agents export-ignore
+/repo-governance export-ignore
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
+/agent-context.local.example.yml export-ignore
+/repo-config.local.example.yml export-ignore
