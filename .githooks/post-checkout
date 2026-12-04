@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Agent adapters are generated on each machine, so refresh them after a branch change, including a new worktree. Git
+# passes 1 as the third argument then, and 0 for a file checkout. This hook runs no gate and never fails the checkout. A
+# revision may predate the generator.
+if [[ ${3:-0} == 1 && -f scripts/generate-local-adapters.sh ]]; then
+  bash scripts/generate-local-adapters.sh
+fi
