@@ -61,7 +61,8 @@ Do not skip a hook with `--no-verify`.
 
 ## Delivery
 
-- No direct pushes. Work on a task branch, and open a pull request against `main`.
+- Nobody pushes to `main`. Work on a task branch in a worktree at `worktrees/<task>`, never a sibling, and open a pull
+  request against `main`. Remove both after the merge.
 - The `quality-gate` check must pass before a change merges.
 - Commit messages follow the rule in [CONTRIBUTING.md](CONTRIBUTING.md#commit-messages).
 - Never commit credentials, private keys, or tokens. The leak scan checks each push and each pull request.
