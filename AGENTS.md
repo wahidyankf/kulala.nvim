@@ -8,8 +8,8 @@ It is a fork of Kulala. See [Fork Policy](#fork-policy).
 ## Bootstrap
 
 - `bash scripts/bootstrap.sh` fills `.tests/` with the pinned tools and sets `core.hooksPath` to `.githooks`.
-  It is the only step that uses the network, apart from the pinned `./rhino`, which downloads itself on first use.
-  Running it again changes nothing once the tools are present. Its last step generates this machine's agent adapters.
+  It is the only network step, apart from the pinned `./rhino`, which downloads itself on first use.
+  Re-running it changes nothing once tools are present. Its last step generates this machine's agent adapters.
 - `bash scripts/run.sh health` checks the hooks path, the hook files, and the pinned tools.
 - Pinned versions live in `scripts/tool-pins.conf`. Linux x86_64 only.
 
@@ -18,8 +18,8 @@ It is a fork of Kulala. See [Fork Policy](#fork-policy).
 - `scripts/run.sh` is the one entry point for gates and test targets.
 - `scripts/gates.tsv` is the single gate registry: surface, entry id, type, and command.
   `bash scripts/run.sh list` prints it.
-- Hooks and the pull-request workflow call the runner. Never copy a command list into a hook or a workflow.
-- Each pull-request entry is one job in `.github/workflows/pr-quality-gate.yml`. Its one step runs
+- Hooks and the pull-request workflow call the runner; never copy a command list into either.
+- Each pull-request entry is one job in `.github/workflows/pr-quality-gate.yml`, whose step runs
   `run.sh gate pull-request --entry <id>`. The `quality-gate` job is the required aggregate check.
 - `bash scripts/check-wiring.sh` proves that every pull-request entry is called exactly once.
 
@@ -35,9 +35,9 @@ It is a fork of Kulala. See [Fork Policy](#fork-policy).
 - `bash scripts/run.sh test:quick` runs luacheck, yamllint, the unit tests with the coverage floor, and the
   behaviour coverage check.
 - `bash scripts/run.sh test:integration` runs the functional and integration suites.
-- `bash scripts/run.sh test:e2e` runs the end-to-end suite. Only the weekly schedule, pushes to `main` and manual
-  runs of `.github/workflows/e2e.yml` run it, never a pull request.
-- `bash scripts/run.sh test:behaviour:coverage` checks the behaviour corpus statically. It runs no test.
+- `bash scripts/run.sh test:e2e` runs the end-to-end suite. Only the weekly schedule, pushes to `main`, and manual
+  `.github/workflows/e2e.yml` runs do; never a pull request.
+- `bash scripts/run.sh test:behaviour:coverage` checks the corpus statically; it runs no test.
 - `bash scripts/tests.sh paths <path>` runs one spec file or directory.
 - `KULALA_TEST_TIMEOUT` sets the limit, in seconds, of one test process (default 1200). A run that reaches it exits 124.
 
@@ -47,7 +47,7 @@ It is a fork of Kulala. See [Fork Policy](#fork-policy).
   index, such as a secret, environment, or machine-local file.
 - `commit-msg` checks the Conventional Commits header and line lengths.
 - `pre-push` runs the leak scan over the pushed commits.
-- `post-merge` and `post-checkout` run no gate. They regenerate agent adapters and never fail the Git operation.
+- `post-merge` and `post-checkout` run no gate; they regenerate adapters and never fail the operation.
 
 Do not skip a hook with `--no-verify`.
 
@@ -61,13 +61,16 @@ Do not skip a hook with `--no-verify`.
 
 ## Delivery
 
-- Nobody pushes to `main`. Work on a task branch in a worktree at `worktrees/<task>`, never a sibling, and open a pull
-  request against `main`. Whoever merges immediately removes what that delivery created — worktree, branch, build
-  output and cache, and `local-tmp/` scratch — in the same session, then proves they are gone. Waiting violates this
-  rule; no check gates it, because only the delivering actor can prove authorship.
+- - Nobody pushes to `main`. Work on a task branch in a worktree at `worktrees/<task>`, (never a sibling);
+  open a pull request against `main`. Whoever merges immediately removes what that delivery created —
+  worktree, branch, build output and cache, and `local-tmp/` scratch — in the same session, then proves they
+  are gone. Waiting violates this; no check gates it, because only the delivering actor can prove authorship.
+  When the owner says propagate, propagasi, adopt, or adopsi to {{some projects}}, land it on `origin/main`
+  where one exists, else local `main` (uncommitted is fine), and clean up the delivery's artifacts, build
+  cache, and worktrees.
 - The `quality-gate` check must pass before a change merges.
 - Commit messages follow the rule in [CONTRIBUTING.md](CONTRIBUTING.md#commit-messages).
-- Never commit credentials, private keys, or tokens. The leak scan checks each push and each pull request.
+- Never commit credentials, private keys, or tokens; the leak scan checks each push and pull request.
 - Edit the Markdown sources. `scripts/vimdocs.sh` generates the `doc/*.txt` help files from them.
   A change to the Markdown includes the regenerated `doc/*.txt` in the same pull request.
   The `docs-generated` gate regenerates the help and fails on any difference.
@@ -78,15 +81,15 @@ Do not skip a hook with `--no-verify`.
 
 An agent never connects to, queries, inspects, or changes a production database or other production data store
 directly. This covers a direct connection, a client CLI, an ORM, a script, and an MCP or database tool. It holds for
-a read-only query too. For production, the agent's only output is the query or command text, with one line saying
-what it does and what result to paste back. A human reviews and runs it by hand.
+a read-only query too. For production, give only the query or command text, one line on what it does, and what
+result to paste back. A human reviews and runs it by hand.
 
 It covers only direct access, not authorized release or deploy tooling, health probes, or local, test, or
 agent-created ephemeral data.
 
 ## Fork Policy
 
-This fork does not track upstream compatibility, because the upstream moved to a closed-source backend. So changes are
+This fork does not track upstream compatibility, because upstream moved to a closed-source backend; changes are
 never shaped to ease an upstream merge, and no pull request goes to upstream.
 
 ## Coding Agents
@@ -95,7 +98,7 @@ never shaped to ease an upstream merge, and no pull request goes to upstream.
   rules they cite under [repo-governance/](repo-governance/README.md). Edit those sources, then run
   `./rhino harness adapters generate`. Never edit a generated route.
 - Read [Standards and Precedence](repo-governance/repository/standards.md) before following an adopted document: where
-  one disagrees with this file or with a tracked configuration, this repository wins.
+  it disagrees with this file or tracked configuration, this repository wins.
 - Skill routes and `CLAUDE.md` are committed. Agent adapters are generated on each machine and ignored: see
   [Harness Adapters](repo-governance/development/agents/harness-adapters.md). Git hooks, the bootstrap, and harness
   session starts regenerate them: see
