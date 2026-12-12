@@ -62,7 +62,9 @@ Do not skip a hook with `--no-verify`.
 ## Delivery
 
 - Nobody pushes to `main`. Work on a task branch in a worktree at `worktrees/<task>`, never a sibling, and open a pull
-  request against `main`. Remove both after the merge.
+  request against `main`. Whoever merges immediately removes what that delivery created — worktree, branch, build
+  output and cache, and `local-tmp/` scratch — in the same session, then proves they are gone. Waiting violates this
+  rule; no check gates it, because only the delivering actor can prove authorship.
 - The `quality-gate` check must pass before a change merges.
 - Commit messages follow the rule in [CONTRIBUTING.md](CONTRIBUTING.md#commit-messages).
 - Never commit credentials, private keys, or tokens. The leak scan checks each push and each pull request.
@@ -79,9 +81,8 @@ directly. This covers a direct connection, a client CLI, an ORM, a script, and a
 a read-only query too. For production, the agent's only output is the query or command text, with one line saying
 what it does and what result to paste back. A human reviews and runs it by hand.
 
-This rule limits only an agent's direct access to a production database or data store. It does not cover release or
-deploy tooling the user has authorized (including its migration and convergence steps), health, readiness, and
-revision probes, or local data such as a vault, local files, and local, test, and agent-created ephemeral databases.
+It covers only direct access, not authorized release or deploy tooling, health probes, or local, test, or
+agent-created ephemeral data.
 
 ## Fork Policy
 
@@ -109,10 +110,9 @@ never shaped to ease an upstream merge, and no pull request goes to upstream.
 
 ## Local Context
 
-When a task needs a project, notes folder, or machine outside this checkout, run `./rhino context list` first and follow
-[Local Agent Context](repo-governance/conventions/structure/local-agent-context.md). Its values come from the ignored
-`agent-context.local.yml`, shaped like [agent-context.local.example.yml](agent-context.local.example.yml). Never commit
-that file or copy a listed value into published text.
+For tasks needing a project, notes folder, or machine outside this checkout, run `./rhino context list` first and
+follow [Local Agent Context](repo-governance/conventions/structure/local-agent-context.md). Never commit
+`agent-context.local.yml` or copy a listed value into published text.
 
 ## Remote Dispatch
 
