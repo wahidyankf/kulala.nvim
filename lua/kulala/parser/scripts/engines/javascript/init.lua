@@ -64,7 +64,7 @@ M.install_dependencies = function(wait)
 
   -- A failed step, or one that cannot start, releases the engine: the flag clears and the paused queue is
   -- cleared, so the next script run tries the install again. The queue is kept when the caller waits, since that
-  -- caller owns it. Process callbacks run outside the main loop, so the state changes are scheduled.
+  -- caller owns it. The state changes run on the main loop, as the success path's do.
   local function fail()
     vim.schedule(function()
       progress.hide()
