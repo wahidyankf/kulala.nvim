@@ -9,11 +9,10 @@ It is a fork of Kulala. See [Fork Policy](#fork-policy).
 
 - Install the pinned Node and pnpm first with `mise install`.
 - `bash scripts/bootstrap.sh` fills `.tests/` with the pinned tools, runs the frozen installs, and sets `core.hooksPath` to
-  `.githooks`. Its network use is the installs and the pinned `./rhino`, which downloads itself on first use.
+  `.githooks`. Its network use is the installs and the pinned `./rhino`.
 - `bash scripts/run.sh health` checks the hooks path, the hook files, and the pinned tools.
-- Pins: `mise.toml` (Node, pnpm), `scripts/tool-pins.conf` (fetched tools), each `package.json`'s lockfile, and the
-  converter overlay manifest `lua/kulala/formatter/fmt-overlay/manifest.json`, which moves with `KULALA_FMT_COMMIT`.
-  Linux x86_64 only.
+- Pins: `mise.toml` (Node, pnpm), `scripts/tool-pins.conf`, each `package.json`'s lockfile, and
+  `lua/kulala/formatter/fmt-overlay/manifest.json` (moves with `KULALA_FMT_COMMIT`). Linux x86_64 only.
 
 ## Runner and Registry
 
@@ -34,14 +33,14 @@ It is a fork of Kulala. See [Fork Policy](#fork-policy).
 
 ## Targets
 
-- `bash scripts/run.sh test:quick` runs luacheck, yamllint, the unit tests with the coverage floor, the script
-  engine parity test, the converter overlay check, the case-name check, and the behaviour coverage check.
+- `bash scripts/run.sh test:quick` runs luacheck, yamllint, unit tests with the coverage floor, the JS engine,
+  overlay, and case-name checks, and the behaviour coverage check.
 - `bash scripts/run.sh test:integration` runs the functional and integration suites.
 - `bash scripts/run.sh test:e2e` runs the end-to-end suite. Only the weekly schedule, pushes to `main`, and manual
   `.github/workflows/e2e.yml` runs do; never a pull request.
 - `bash scripts/run.sh test:behaviour:coverage` checks the corpus statically; it runs no test.
 - `bash scripts/tests.sh paths <path>` runs one spec file or directory.
-- `KULALA_TEST_TIMEOUT` sets the limit, in seconds, of one test process (default 1200). A run that reaches it exits 124.
+- `KULALA_TEST_TIMEOUT` sets the per-process limit in seconds (default 1200); a run that reaches it exits 124.
 
 ## Hooks
 
