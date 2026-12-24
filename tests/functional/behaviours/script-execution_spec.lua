@@ -161,7 +161,7 @@ describe("script execution, integration", function()
     )
   end)
 
-  -- @scenario specs/behaviours/script-execution.feature: JavaScript scripts stop with an install error when node or npm is missing
+  -- @scenario specs/behaviours/script-execution.feature: JavaScript scripts stop with an install error when node or pnpm is missing
   it("a JavaScript script stops with an install error when node is missing from PATH", function()
     local saved_path = vim.env.PATH
     local empty = dir .. "/empty-bin"

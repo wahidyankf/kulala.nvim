@@ -122,6 +122,8 @@ done
 log "installing the docs and tree-sitter workspaces with pnpm for the typed lint"
 (cd "$ROOT/docs" && pnpm install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null) || die "pnpm install failed for the docs workspace"
 (cd "$ROOT/lua/tree-sitter" && pnpm install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null) || die "pnpm install failed for the tree-sitter workspace"
+# The engine library is checked with its own lock installed, so the typed lint resolves the same types as a local checkout.
+(cd "$ROOT/lua/kulala/parser/scripts/engines/javascript/lib" && pnpm install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null) || die "pnpm install failed for the engine library"
 # 5. yamllint at an exact version, installed with pip --target into .tests/tools/pylib.
 PYLIB="$TOOLS/pylib"
 if [[ ! -d "$PYLIB/yamllint-$YAMLLINT_VERSION.dist-info" ]]; then
@@ -199,7 +201,7 @@ NODE_BIN="$(command -v node)"
 pnpm --dir "$FMT_OVERLAY" install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null || die "converter overlay install failed"
 node -p "Object.entries(require('$FMT_OVERLAY/manifest.json').files).map(([f, d]) => d + '  ' + f).join('\n')" \
   | (cd "$FMT_OVERLAY" && shasum -a 256 -c - > /dev/null) || die "the converter overlay does not match its manifest.json"
-FMT_IDENTITY="$({ cat "$FMT_OVERLAY/manifest.json"; printf '\0'; cat "$ROOT/fmt/package.json"; printf '\0'; printf '%s' "$NODE_BIN"; } | shasum -a 256 | cut -d' ' -f1)"
+FMT_IDENTITY="$(bash "$ROOT/scripts/fmt-identity.sh")"
 if [[ ! -f $FMT_BUILD/dist/cli.cjs || "$(setting_get fmt_build_ver_local)" != "$FMT_IDENTITY" ]]; then
   log "building kulala-fmt ${KULALA_FMT_COMMIT:0:12} into ${FMT_BUILD#"$ROOT/"}"
   rm -rf "$FMT_BUILD"

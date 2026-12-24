@@ -166,7 +166,7 @@ describe("end-to-end: script order, runtimes and node", function()
     assert.is_truthy(S.last_response().script_pre_output:find("Hello from the resolver", 1, true))
   end)
 
-  -- @scenario specs/behaviours/script-execution.feature: JavaScript scripts stop with an install error when node or npm is missing
+  -- @scenario specs/behaviours/script-execution.feature: JavaScript scripts stop with an install error when node or pnpm is missing
   it("a JavaScript script stops with an install error when node is missing from PATH", function()
     server = S.start_server { ["GET /ok"] = { status = 200, body = "{}" } }
     scratch = S.open_scratch({

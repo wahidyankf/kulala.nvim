@@ -52,7 +52,7 @@ describe("end-to-end: external formatter tools", function()
     end))
   end)
 
-  -- @scenario specs/behaviours/cli-formatter-tools.feature: A GraphQL body is pretty-printed with prettier when prettier is installed
+  -- @scenario specs/behaviours/cli-formatter-tools.feature: A GraphQL body is pretty-printed with oxfmt when oxfmt is installed
   it("prints a GraphQL body over several lines with the real oxfmt", function()
     scratch =
       helper.open_http_file { "GRAPHQL https://api.example.com/graphql", "", "query {", "users { id", "name }", "}" }

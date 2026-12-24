@@ -10,7 +10,7 @@
   "files": {
     "package.json": "7f76d925b690f7cc686a7c6d5187089c30a5bbc67369077bb7fae3aa52eaa5ff",
     "pnpm-lock.yaml": "d7d25e4c5ab11b017f8de87a7f8e95178fa62493ff8cc5649c0a59258b630982",
-    "pnpm-workspace.yaml": "da2c08296fdc6fe48fdde07a59a3e3f5673a35a3fd2d7daa84b2be91d8bb8cbb",
+    "pnpm-workspace.yaml": "de0299d9bc435b75ff9754ef844bb261dc88cee2584c8371b450a62fce7d352b",
     "rollup.config.js": "bb12b58f82e7014835955afce7374c9b1fb490c710c150fa54e8df63ba894375",
     "tsconfig.json": "b04527bdf279348b5d2cc0065cb9bb0fd38b8a87f8091f75e29097a45ba94c03",
     "src/lib/parser/DocumentBuilder.ts": "3e0174e61da5c723b158be93ec2af658ab60df05d3c779152dc27ef5941b84f6",

@@ -123,14 +123,18 @@ then
   missing("JS script engine build " .. tostring(js_version) .. " in .tests")
 end
 
--- The formatter's kulala-fmt build must match the fmt submodule; bootstrap builds it.
-local fmt_version = (read_json(root .. "/fmt/package.json") or {}).version
+-- The formatter's kulala-fmt build must be the one the current overlay, fmt submodule and node give; bootstrap
+-- builds it and records the same identity that scripts/fmt-identity.sh prints.
+local fmt_identity_handle = io.popen("bash " .. root .. "/scripts/fmt-identity.sh")
+local fmt_identity = fmt_identity_handle and fmt_identity_handle:read("*a") or ""
+if fmt_identity_handle then fmt_identity_handle:close() end
+fmt_identity = (fmt_identity:gsub("%s+$", ""))
 if
-  not fmt_version
-  or settings.fmt_build_ver_local ~= fmt_version
+  fmt_identity == ""
+  or settings.fmt_build_ver_local ~= fmt_identity
   or not exists(tests .. "/cache/nvim/kulala/fmt/node_modules")
 then
-  missing("kulala-fmt build " .. tostring(fmt_version) .. " in .tests")
+  missing("kulala-fmt build for the current overlay, submodule and node in .tests")
 end
 
 -- The kulala_http parser record must hold the version the tracked grammar declares; bootstrap records it. Without it

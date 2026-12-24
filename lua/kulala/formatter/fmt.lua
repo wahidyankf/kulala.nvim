@@ -1,6 +1,6 @@
--- Formatter and converter using kulala-fmt (https://github.com/mistweaverco/kulala-fmt). The plugin builds it with pnpm from
--- the pinned fmt submodule, with the converter overlay in formatter/fmt-overlay applied to a build copy. The submodule
--- itself stays unchanged.
+-- Formatter and converter using kulala-fmt (https://github.com/mistweaverco/kulala-fmt). The plugin builds it
+-- with pnpm from the pinned fmt submodule, with the converter overlay in formatter/fmt-overlay applied to a build copy.
+-- The submodule itself stays unchanged.
 
 local Async = require("kulala.utils.async")
 local Db = require("kulala.db")
@@ -21,8 +21,8 @@ local NODE_BIN = vim.fn.exepath("node")
 local PNPM_BIN = vim.fn.exepath("pnpm")
 local FMT_CMD = { NODE_BIN, FMT_CLI }
 
----Reads the converter overlay: every file the manifest lists, each checked against its recorded digest. The build copies
----exactly these bytes, so a file that differs from the manifest stops the build before it starts.
+---Reads the converter overlay: every file the manifest lists, each checked against its recorded digest.
+---The build copies exactly these bytes, so a file that differs from the manifest stops the build before it starts.
 ---@return table<string, string>|nil files relative path to contents
 ---@return string|nil reason why the overlay cannot be used
 M.read_overlay = function()
@@ -113,26 +113,23 @@ M.check_formatter = function(callback, wait)
     )
     Async.co_yield(co)
 
-    -- The native grammar is the one build script the install skips; it is built here, against the running Node's headers.
+    -- The native grammar is the one build script the install skips; it is built here, against the running
+    -- Node's headers.
     local node_dir = vim.fn.fnamemodify(NODE_BIN, ":h:h")
-    Shell.run(
-      {
-        PNPM_BIN,
-        "--dir",
-        FMT_BUILD_DIR,
-        "exec",
-        "node-gyp",
-        "rebuild",
-        "--directory",
-        GRAMMAR_DIR,
-        "--nodedir",
-        node_dir,
-      },
-      { err_msg = "Formatter native build failed: ", on_error = fail },
-      function()
-        Async.co_resume(co)
-      end
-    )
+    Shell.run({
+      PNPM_BIN,
+      "--dir",
+      FMT_BUILD_DIR,
+      "exec",
+      "node-gyp",
+      "rebuild",
+      "--directory",
+      GRAMMAR_DIR,
+      "--nodedir",
+      node_dir,
+    }, { err_msg = "Formatter native build failed: ", on_error = fail }, function()
+      Async.co_resume(co)
+    end)
     Async.co_yield(co)
 
     cmd_build = Shell.run(
