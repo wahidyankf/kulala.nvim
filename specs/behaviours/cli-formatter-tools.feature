@@ -43,7 +43,7 @@ Feature: External formatter tools for bodies, scripts and formatter updates
     And a warning reads "Formatting failed: xmllint is not available."
 
   # Behaviour: CLI-70
-  # Exemption(e2e): The first use installs kulala-fmt from the public pnpm registry, a network boundary the offline pinned runner does not provide; alternative-proof: tests/functional/behaviours/cli-formatter-tools_spec.lua
+  # Exemption(e2e): The first use installs kulala-fmt from the npm registry, a network boundary the offline pinned runner does not provide; alternative-proof: tests/functional/behaviours/cli-formatter-tools_spec.lua
   @e2e-exempt
   Scenario: The first use of the formatter installs kulala-fmt with pnpm and says it is updating
     Given the installed formatter version differs from the version the plugin ships
