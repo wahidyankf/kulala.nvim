@@ -67,9 +67,10 @@ M.node_headers_dir = function()
   local ok, result = pcall(function()
     return vim.system({ NODE_BIN, "-p", "process.execPath" }, { text = true }):wait()
   end)
-  if not ok or result.code ~= 0 then return nil end
+  local executable = ok and result.code == 0 and vim.trim(result.stdout or "") or ""
+  if executable == "" then return nil end
 
-  local prefix = vim.fs.dirname(vim.fs.dirname(vim.trim(result.stdout or "")))
+  local prefix = vim.fs.dirname(vim.fs.dirname(executable))
   if not Fs.file_exists(Fs.join_paths(prefix, "include", "node", "common.gypi")) then return nil end
   return prefix
 end

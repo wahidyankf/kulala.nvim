@@ -221,6 +221,19 @@ describe("kulala.formatter.fmt one-off formatting", function()
     assert.same({ "--nodedir", "/unit/node" }, { runs[2][#runs[2] - 1], runs[2][#runs[2]] })
   end)
 
+  it("lets node-gyp find the headers when Node does not report its executable", function()
+    sources_in_place()
+    stub(vim, "system", function()
+      return {
+        wait = function()
+          return { code = 0, stdout = "" }
+        end,
+      }
+    end)
+
+    assert.is_nil(Fmt.node_headers_dir())
+  end)
+
   it("lets node-gyp find the headers when the running Node ships none", function()
     sources_in_place()
     Db.settings.fmt_build_ver_local = "1.0.0"
