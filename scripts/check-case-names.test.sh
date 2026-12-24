@@ -90,6 +90,16 @@ add lua/kulala/client.lua 'return {}'
 run_checker
 expect "a Lua require that names another case fails" 1 "kulala.Client"
 
+reset_fixture
+guard
+# The tracked name is src/lib/notes.md, which the index records by its blob; the disk holds the other case, Notes.md.
+printf 'notes\n' > "$fixture/src/lib/Notes.md"
+blob=$(printf 'notes\n' | git_fixture hash-object -w --stdin)
+git_fixture update-index --add --cacheinfo "100644,$blob,src/lib/notes.md"
+guard
+run_checker
+expect "a tracked name that differs in case from its disk name fails" 1 "src/lib/notes.md"
+
 if ((failures > 0)); then
   printf 'check-case-names test: %s failure(s)\n' "$failures" >&2
   exit 1
