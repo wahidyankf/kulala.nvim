@@ -56,13 +56,13 @@ const generateAdapters = {
       }
     };
     // OpenCode can create a project's first session before it loads the project's plugins, so loading generates too.
-    // The start is deliberately not awaited: plugin setup must not wait for the script. The no-void exception below
-    // keeps no-floating-promises satisfied for that one fire-and-forget start.
+    // The starts are deliberately not awaited: plugin setup must not wait for the script. The no-void exception in the
+    // config keeps no-floating-promises satisfied for those fire-and-forget starts.
+    void generate();
     void (async () => {
       try {
-        await generate();
         for await (const _ of event.subscribe({ types: ['session.created'] })) {
-          await generate();
+          void generate();
         }
       } catch (error: unknown) {
         console.warn(`warning: adapter generation stopped watching: ${String(error)}`);
