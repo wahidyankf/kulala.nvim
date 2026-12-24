@@ -11,7 +11,8 @@ It is a fork of Kulala. See [Fork Policy](#fork-policy).
 - `bash scripts/bootstrap.sh` fills `.tests/` with the pinned tools, runs the frozen installs, and sets `core.hooksPath` to
   `.githooks`. Its network use is the installs and the pinned `./rhino`, which downloads itself on first use.
 - `bash scripts/run.sh health` checks the hooks path, the hook files, and the pinned tools.
-- Pins: `mise.toml` (Node, pnpm), `scripts/tool-pins.conf` (fetched tools), and each `package.json`'s lockfile.
+- Pins: `mise.toml` (Node, pnpm), `scripts/tool-pins.conf` (fetched tools), each `package.json`'s lockfile, and the
+  converter overlay manifest `lua/kulala/formatter/fmt-overlay/manifest.json`, which moves with `KULALA_FMT_COMMIT`.
   Linux x86_64 only.
 
 ## Runner and Registry
@@ -33,8 +34,8 @@ It is a fork of Kulala. See [Fork Policy](#fork-policy).
 
 ## Targets
 
-- `bash scripts/run.sh test:quick` runs luacheck, yamllint, the unit tests with the coverage floor, and the
-  behaviour coverage check.
+- `bash scripts/run.sh test:quick` runs luacheck, yamllint, the unit tests with the coverage floor, the script
+  engine parity test, the converter overlay check, the case-name check, and the behaviour coverage check.
 - `bash scripts/run.sh test:integration` runs the functional and integration suites.
 - `bash scripts/run.sh test:e2e` runs the end-to-end suite. Only the weekly schedule, pushes to `main`, and manual
   `.github/workflows/e2e.yml` runs do; never a pull request.
