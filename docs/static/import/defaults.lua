@@ -57,7 +57,7 @@ local M = {
     },
     ["text/html"] = {
       ft = "html",
-      formatter = vim.fn.executable("xmllint") == 1 and { "xmllint", "--format", "--html", "-" },
+      formatter = vim.fn.executable("oxfmt") == 1 and { "oxfmt", "--stdin-filepath", "file.html" },
       pathresolver = nil,
     },
   },
