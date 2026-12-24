@@ -25,11 +25,17 @@ local FMT_BUILD_DIR = Fs.join_paths(Fs.get_plugin_tmp_dir(), "fmt")
 local FMT_CLI = Fs.join_paths(FMT_BUILD_DIR, "dist", "cli.cjs")
 
 -- The submodule package at version 2.0.0, and an overlay whose one file matches its manifest.
+-- The Node module ABI that the build identity reads. A test changes it to show that the identity follows it.
+local node_abi = "131"
+
 local function sources_in_place()
   D.files[FMT_DIR .. "/package.json"] = vim.json.encode { version = "2.0.0" }
   D.files[OVERLAY_DIR .. "/package.json"] = "overlay package"
   D.files[OVERLAY_DIR .. "/manifest.json"] =
     vim.json.encode { files = { ["package.json"] = vim.fn.sha256("overlay package") } }
+  stub(Fmt, "node_abi", function()
+    return node_abi
+  end)
 end
 
 describe("kulala.formatter.fmt one-off formatting", function()
@@ -155,6 +161,177 @@ describe("kulala.formatter.fmt one-off formatting", function()
     assert.equal(identity, Db.settings.fmt_build_ver_local)
     assert.equal(1, callbacks)
     assert.equal(1, hidden)
+  end)
+
+  it("waits for the native build before the wait path returns, so the CLI exists when it returns", function()
+    sources_in_place()
+    Db.settings.fmt_build_ver_local = "1.0.0"
+    local waited = {}
+
+    stub(Logger, "warn", function() end)
+    stub(vim, "system", function()
+      return {
+        wait = function()
+          return { code = 1, stdout = "" }
+        end,
+      }
+    end)
+    stub(Fs, "copy_dir", function() end)
+    stub(Fs, "write_json", function()
+      return true
+    end)
+    stub(Float, "create_progress_float", function()
+      return {
+        hide = function() end,
+      }
+    end)
+    stub(Shell, "run", function(cmd, _, on_exit)
+      local index = #runs + 1
+      table.insert(runs, cmd)
+      local handle = {}
+      handle.wait = function()
+        table.insert(waited, index)
+        -- A process's exit callback has run by the time its wait returns, as vim.system guarantees.
+        if on_exit then on_exit { code = 0, stdout = "", stderr = "" } end
+        return { code = 0, stdout = "", stderr = "" }
+      end
+      return handle
+    end)
+
+    Fmt.check_formatter(nil, true)
+    vim.wait(1000, function()
+      return vim.g.kulala_fmt_installing == false
+    end, 5)
+
+    assert.equal(3, #runs)
+    assert.is_true(vim.tbl_contains(runs[2], "node-gyp"))
+    assert.same({ 1, 2, 3 }, waited)
+  end)
+
+  it("frees the formatter when a build step cannot start", function()
+    sources_in_place()
+    Db.settings.fmt_build_ver_local = "1.0.0"
+    local hidden = 0
+
+    stub(Logger, "warn", function() end)
+    stub(vim, "system", function()
+      return {
+        wait = function()
+          return { code = 1, stdout = "" }
+        end,
+      }
+    end)
+    stub(Fs, "copy_dir", function() end)
+    stub(Fs, "write_json", function()
+      return true
+    end)
+    stub(Float, "create_progress_float", function()
+      return {
+        hide = function()
+          hidden = hidden + 1
+        end,
+      }
+    end)
+    local calls = 0
+    stub(Shell, "run", function(_, _, on_exit)
+      calls = calls + 1
+      if calls == 2 then return nil end -- the native build cannot start
+      vim.schedule(on_exit)
+      return {
+        wait = function()
+          return {}
+        end,
+      }
+    end)
+
+    Fmt.check_formatter()
+    vim.wait(1000, function()
+      return vim.g.kulala_fmt_installing == false
+    end, 5)
+
+    assert.is_false(vim.g.kulala_fmt_installing)
+    assert.equal(2, calls)
+    assert.equal(1, hidden)
+  end)
+
+  it("frees the formatter from a failing process callback, which runs outside the main loop", function()
+    sources_in_place()
+    Db.settings.fmt_build_ver_local = "1.0.0"
+    local hidden = 0
+
+    stub(Logger, "warn", function() end)
+    stub(vim, "system", function()
+      return {
+        wait = function()
+          return { code = 1, stdout = "" }
+        end,
+      }
+    end)
+    stub(Fs, "copy_dir", function() end)
+    stub(Fs, "write_json", function()
+      return true
+    end)
+    stub(Float, "create_progress_float", function()
+      return {
+        hide = function()
+          -- The window close is an editor call, which a process callback is not allowed to make.
+          vim.api.nvim_get_option_value("tabstop", {})
+          hidden = hidden + 1
+        end,
+      }
+    end)
+    stub(Shell, "run", function(_, opts)
+      exit_from_process(function()
+        opts.on_error { code = 1, stdout = "", stderr = "install failed" }
+      end)
+      return {
+        wait = function()
+          return {}
+        end,
+      }
+    end)
+
+    Fmt.check_formatter()
+    vim.wait(1000, function()
+      return vim.g.kulala_fmt_installing == false
+    end, 5)
+
+    assert.is_false(vim.g.kulala_fmt_installing)
+    assert.equal(1, hidden)
+  end)
+
+  it("reads the module ABI that Node prints, and has no ABI when Node prints none", function()
+    stub(vim, "system", function()
+      return {
+        wait = function()
+          return { code = 0, stdout = "131\n" }
+        end,
+      }
+    end)
+    assert.equal("131", Fmt.node_abi())
+
+    vim.system.invocations = nil
+    stub(vim, "system", function()
+      return {
+        wait = function()
+          return { code = 1, stdout = "" }
+        end,
+      }
+    end)
+    assert.is_nil(Fmt.node_abi())
+  end)
+
+  it("gives each Node module ABI its own build identity", function()
+    sources_in_place()
+
+    node_abi = "131"
+    local current = Fmt.build_identity()
+    node_abi = "127"
+    local other = Fmt.build_identity()
+    node_abi = "131"
+
+    assert.is_string(current)
+    assert.is_not_equal(current, other)
   end)
 
   it("clears the formatter build copy before the submodule is copied over it", function()

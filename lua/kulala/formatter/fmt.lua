@@ -41,10 +41,21 @@ M.read_overlay = function()
   return files
 end
 
----The identity of one build: the SHA-256 digests of the overlay manifest and the submodule package, and the Node
----that builds the native grammar, joined by newlines. scripts/fmt-identity.sh computes the same value, so the
----bootstrap build and the plugin check agree. A build made from another identity, or from no identity, is rebuilt.
----A legacy npm build never matches.
+---The module ABI of the running Node. The native grammar links against it, so a Node replaced at the same path
+---has another ABI. scripts/fmt-identity.sh reads the same value with node -p.
+---@return string|nil abi nil when Node does not report it
+M.node_abi = function()
+  local ok, result = pcall(function()
+    return vim.system({ NODE_BIN, "-p", "process.versions.modules" }, { text = true }):wait()
+  end)
+  local abi = ok and result.code == 0 and vim.trim(result.stdout or "") or ""
+  return abi ~= "" and abi or nil
+end
+
+---The identity of one build: the SHA-256 digests of the overlay manifest and the submodule package, and the path
+---and module ABI of the Node that builds the native grammar, joined by newlines. scripts/fmt-identity.sh computes the
+---same value, so the bootstrap build and the plugin check agree. A build made from another identity, or from no
+---identity, is rebuilt. A legacy npm build never matches.
 ---@return string|nil identity nil when the build cannot start
 ---@return string|nil reason why there is no identity
 M.build_identity = function()
@@ -57,7 +68,10 @@ M.build_identity = function()
   local package = Fs.read_file(Fs.join_paths(FMT_DIR, "package.json"))
   if not manifest or not package then return nil, "the fmt submodule or its overlay manifest is missing" end
 
-  return vim.fn.sha256(table.concat({ vim.fn.sha256(manifest), vim.fn.sha256(package), NODE_BIN }, "\n"))
+  local abi = M.node_abi()
+  if not abi then return nil, "node does not report its module ABI" end
+
+  return vim.fn.sha256(table.concat({ vim.fn.sha256(manifest), vim.fn.sha256(package), NODE_BIN, abi }, "\n"))
 end
 
 ---The directory that holds the Node headers of the running Node, for the native build. It is nil when that directory
@@ -108,12 +122,16 @@ M.check_formatter = function(callback, wait)
   -- the file checks that node_headers_dir uses are not allowed.
   local headers = M.node_headers_dir()
 
+  -- A failed step runs from a process callback, where the editor calls are not allowed: the state changes run on
+  -- the main loop, as the success path's do.
   local function fail()
-    progress.hide()
-    vim.g.kulala_fmt_installing = false
+    vim.schedule(function()
+      progress.hide()
+      vim.g.kulala_fmt_installing = false
+    end)
   end
 
-  local co, cmd_install, cmd_build
+  local co, cmd_install, cmd_native, cmd_build
   co = coroutine.create(function()
     vim.g.kulala_fmt_installing = true
 
@@ -132,15 +150,17 @@ M.check_formatter = function(callback, wait)
         Async.co_resume(co)
       end
     )
+    if not cmd_install then return fail() end
     Async.co_yield(co)
 
     -- The native grammar is the one build script the install skips; it is built here, against the headers of the
     -- running Node when it ships them.
     local native = { PNPM_BIN, "--dir", FMT_BUILD_DIR, "exec", "node-gyp", "rebuild", "--directory", GRAMMAR_DIR }
     if headers then vim.list_extend(native, { "--nodedir", headers }) end
-    Shell.run(native, { err_msg = "Formatter native build failed: ", on_error = fail }, function()
+    cmd_native = Shell.run(native, { err_msg = "Formatter native build failed: ", on_error = fail }, function()
       Async.co_resume(co)
     end)
+    if not cmd_native then return fail() end
     Async.co_yield(co)
 
     cmd_build = Shell.run(
@@ -150,6 +170,7 @@ M.check_formatter = function(callback, wait)
         Async.co_resume(co)
       end
     )
+    if not cmd_build then return fail() end
     Async.co_yield(co)
 
     Async.co_wrap(co, function()
@@ -163,8 +184,10 @@ M.check_formatter = function(callback, wait)
 
   Async.co_resume(co)
 
-  if wait then cmd_install:wait() end
-  if not cmd_build then return false end -- close coutine if install failed ?
+  -- Each step's exit callback starts the next step before its wait returns, so a waited step is followed by the next.
+  if wait and cmd_install then cmd_install:wait() end
+  if wait and cmd_native then cmd_native:wait() end
+  if not cmd_build then return false end -- a step failed or could not start, so there is no build to wait for
 
   if wait then cmd_build:wait() end
 

@@ -121,6 +121,9 @@ local function installed_version_differs()
       hide = function() end,
     }
   end)
+  stub(Fmt, "node_abi", function()
+    return "131"
+  end)
 end
 
 describe("cli-formatter-tools", function()

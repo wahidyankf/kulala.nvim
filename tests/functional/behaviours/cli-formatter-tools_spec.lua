@@ -10,6 +10,7 @@ local h = require("test_helper")
 -- the converter writes the converted file, and the step the test names fails. They are real processes; no network is used.
 local FAKE_NODE = [[#!/bin/sh
 case "$1" in
+  -p) [ "$2" = process.versions.modules ] && { echo 131; exit 0; }; exit 1 ;;
   *cli.cjs) ;;
   *) exit 1 ;;
 esac
