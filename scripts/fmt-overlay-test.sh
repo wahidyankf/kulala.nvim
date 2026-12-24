@@ -11,7 +11,7 @@ OVERLAY="$ROOT/lua/kulala/formatter/fmt-overlay"
 list="$(mktemp "${TMPDIR:-/var/tmp}/fmt-overlay-test.XXXXXX")"
 trap 'rm -f "$list"' EXIT
 node -p "Object.entries(require('$OVERLAY/manifest.json').files).map(([file, digest]) => digest + '  ' + file).join('\n')" > "$list"
-(cd "$OVERLAY" && shasum -a 256 -c "$list" > /dev/null) || {
+(cd "$OVERLAY" && sha256sum -c "$list" > /dev/null) || {
   echo "fmt-overlay-test: an overlay file does not match manifest.json" >&2
   exit 1
 }

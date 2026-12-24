@@ -7,6 +7,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 node_bin="$(command -v node)"
-manifest_digest="$(shasum -a 256 "$ROOT/lua/kulala/formatter/fmt-overlay/manifest.json" | cut -d' ' -f1)"
-package_digest="$(shasum -a 256 "$ROOT/fmt/package.json" | cut -d' ' -f1)"
-printf '%s\n%s\n%s' "$manifest_digest" "$package_digest" "$node_bin" | shasum -a 256 | cut -d' ' -f1
+manifest_digest="$(sha256sum "$ROOT/lua/kulala/formatter/fmt-overlay/manifest.json" | cut -d' ' -f1)"
+package_digest="$(sha256sum "$ROOT/fmt/package.json" | cut -d' ' -f1)"
+printf '%s\n%s\n%s' "$manifest_digest" "$package_digest" "$node_bin" | sha256sum | cut -d' ' -f1
