@@ -200,7 +200,7 @@ NODE_BIN="$(command -v node)"
 # file must match its digest in manifest.json before anything is copied.
 pnpm --dir "$FMT_OVERLAY" install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null || die "converter overlay install failed"
 node -p "Object.entries(require('$FMT_OVERLAY/manifest.json').files).map(([f, d]) => d + '  ' + f).join('\n')" \
-  | (cd "$FMT_OVERLAY" && shasum -a 256 -c - > /dev/null) || die "the converter overlay does not match its manifest.json"
+  | (cd "$FMT_OVERLAY" && sha256sum -c - > /dev/null) || die "the converter overlay does not match its manifest.json"
 FMT_IDENTITY="$(bash "$ROOT/scripts/fmt-identity.sh")"
 if [[ ! -f $FMT_BUILD/dist/cli.cjs || "$(setting_get fmt_build_ver_local)" != "$FMT_IDENTITY" ]]; then
   log "building kulala-fmt ${KULALA_FMT_COMMIT:0:12} into ${FMT_BUILD#"$ROOT/"}"
