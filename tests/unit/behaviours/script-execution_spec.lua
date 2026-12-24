@@ -564,7 +564,7 @@ describe("Script execution order and runtimes", function()
     stub(Shell, "run", function(cmd, _, callback)
       step(vim.tbl_contains(cmd, "install") and "pnpm install" or "pnpm run build")
       vim.schedule(function()
-        if cmd[2] == "run" then world.js_built = true end
+        if cmd[#cmd] == "build" then world.js_built = true end
         callback { code = 0 }
       end)
       return { wait = function() end }

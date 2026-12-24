@@ -11,7 +11,7 @@ local kulala_config
 
 local h = require("test_helper")
 
-assert.is_true(vim.fn.executable("npm") == 1)
+assert.is_true(vim.fn.executable("pnpm") == 1)
 
 local function last_response()
   return DB.global_data.responses[#DB.global_data.responses]

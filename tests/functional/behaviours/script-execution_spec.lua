@@ -166,7 +166,7 @@ describe("script execution, integration", function()
     local saved_path = vim.env.PATH
     local empty = dir .. "/empty-bin"
     vim.fn.mkdir(empty, "p")
-    -- the engine looks node and npm up when it loads, so it is loaded again with an empty PATH
+    -- the engine looks node and pnpm up when it loads, so it is loaded again with an empty PATH
     local engine_name = "kulala.parser.scripts.engines.javascript"
     local original = package.loaded[engine_name]
     package.loaded[engine_name] = nil
@@ -181,6 +181,32 @@ describe("script execution, integration", function()
 
     assert.is_true(vim.iter(output.log):any(function(line)
       return tostring(line):find("node not found, please install nodejs", 1, true) ~= nil
+    end))
+  end)
+
+  -- @scenario specs/behaviours/script-execution.feature: JavaScript scripts stop with an install error when node or pnpm is missing
+  it("a JavaScript script stops with an install error when pnpm is missing from PATH", function()
+    local saved_path = vim.env.PATH
+    local bin = dir .. "/node-only-bin"
+    vim.fn.mkdir(bin, "p")
+    write_lines(bin .. "/node", { "#!/bin/sh", "exit 0" })
+    vim.fn.setfperm(bin .. "/node", "rwxr-xr-x")
+    -- the engine looks node and pnpm up when it loads, so it is loaded again with a PATH that holds node only
+    local engine_name = "kulala.parser.scripts.engines.javascript"
+    local original = package.loaded[engine_name]
+    package.loaded[engine_name] = nil
+    vim.env.PATH = bin
+    local ok, fresh = pcall(require, engine_name)
+    vim.env.PATH = saved_path
+    package.loaded[engine_name] = original
+
+    assert.is_true(ok)
+    assert.is_true(fresh.executables.node.exists)
+    assert.is_false(fresh.executables.pnpm.exists)
+    fresh.run("pre_request", { inline = { 'client.log("ab")' }, files = {}, priority = "inline" })
+
+    assert.is_true(vim.iter(output.log):any(function(line)
+      return tostring(line):find("pnpm not found, please install pnpm", 1, true) ~= nil
     end))
   end)
 
@@ -255,19 +281,19 @@ describe("script execution, integration", function()
       local engine_name = "kulala.parser.scripts.engines.javascript"
       local original = package.loaded[engine_name]
       local settings = DB.settings.js_build_ver_local
-      local log = dir .. "/npm.log"
+      local log = dir .. "/pnpm.log"
       local fake_bin = dir .. "/fake-bin"
 
-      -- a fake npm records each call and changes nothing, so no network is used
-      write_lines(fake_bin .. "/npm", { "#!/bin/sh", 'echo "$*" >> "' .. log .. '"', "exit 0" })
-      vim.fn.setfperm(fake_bin .. "/npm", "rwxr-xr-x")
+      -- a fake pnpm records each call and changes nothing, so no network is used
+      write_lines(fake_bin .. "/pnpm", { "#!/bin/sh", 'echo "$*" >> "' .. log .. '"', "exit 0" })
+      vim.fn.setfperm(fake_bin .. "/pnpm", "rwxr-xr-x")
       vim.env.PATH = fake_bin .. ":" .. saved_path
       package.loaded[engine_name] = nil
       local ok, fresh = pcall(require, engine_name)
       vim.env.PATH = saved_path
       package.loaded[engine_name] = original
       assert.is_true(ok)
-      assert.equal(fake_bin .. "/npm", fresh.executables.npm.path)
+      assert.equal(fake_bin .. "/pnpm", fresh.executables.pnpm.path)
 
       local pause = cmd.queue.pause
       local resume = cmd.queue.resume
@@ -292,7 +318,7 @@ describe("script execution, integration", function()
       assert.is_true(resumed)
       local calls = vim.fn.readfile(log)
       assert.is_true(#calls >= 2)
-      assert.is_truthy(calls[1]:find("clean-install", 1, true))
+      assert.is_truthy(calls[1]:find("install --frozen-lockfile", 1, true))
       assert.is_truthy(calls[2]:find("run build", 1, true))
       assert.is_true(vim.iter(output.log):any(function(line)
         return tostring(line):find("Javascript dependencies installed", 1, true) ~= nil

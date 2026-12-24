@@ -188,4 +188,28 @@ describe("end-to-end: script order, runtimes and node", function()
     assert.is_truthy(text:find("node not found, please install nodejs", 1, true), text)
     assert.is_nil(text:find('"ran"', 1, true), text)
   end)
+
+  -- @scenario specs/behaviours/script-execution.feature: JavaScript scripts stop with an install error when node or pnpm is missing
+  it("a JavaScript script stops with an install error when pnpm is missing from PATH", function()
+    server = S.start_server { ["GET /ok"] = { status = 200, body = "{}" } }
+    scratch = S.open_scratch({
+      ["api/request.http"] = { "< {%", '  client.log("ran");', "%}", "", "GET " .. server.url("/ok") },
+    }, "api/request.http")
+
+    -- a PATH with curl and node and no pnpm: the child Neovim looks the tools up again when it loads the plugin
+    local bin = scratch .. "/bin-without-pnpm"
+    vim.fn.mkdir(bin, "p")
+    vim.uv.fs_symlink(vim.fn.exepath("curl"), bin .. "/curl")
+    vim.uv.fs_symlink(vim.fn.exepath("node"), bin .. "/node")
+    local out = scratch .. "/child-messages.txt"
+    helper.track(S.run_in_child(scratch .. "/api/request.http", bin, out))
+
+    helper.wait_for("the child Neovim to finish its run", function()
+      return vim.uv.fs_stat(out) ~= nil
+    end, 30000)
+
+    local text = S.read(out)
+    assert.is_truthy(text:find("pnpm not found, please install pnpm", 1, true), text)
+    assert.is_nil(text:find('"ran"', 1, true), text)
+  end)
 end)

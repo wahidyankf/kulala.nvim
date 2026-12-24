@@ -41,8 +41,10 @@ M.read_overlay = function()
   return files
 end
 
----The identity of one build: the overlay manifest, the submodule package, and the Node that builds the native grammar.
----A build made from another identity, or from no identity, is rebuilt. A legacy npm build never matches.
+---The identity of one build: the SHA-256 digests of the overlay manifest and the submodule package, and the Node
+---that builds the native grammar, joined by newlines. scripts/fmt-identity.sh computes the same value, so the
+---bootstrap build and the plugin check agree. A build made from another identity, or from no identity, is rebuilt.
+---A legacy npm build never matches.
 ---@return string|nil identity nil when the build cannot start
 ---@return string|nil reason why there is no identity
 M.build_identity = function()
@@ -55,7 +57,7 @@ M.build_identity = function()
   local package = Fs.read_file(Fs.join_paths(FMT_DIR, "package.json"))
   if not manifest or not package then return nil, "the fmt submodule or its overlay manifest is missing" end
 
-  return vim.fn.sha256(table.concat({ manifest, package, NODE_BIN }, "\0"))
+  return vim.fn.sha256(table.concat({ vim.fn.sha256(manifest), vim.fn.sha256(package), NODE_BIN }, "\n"))
 end
 
 ---Copies the verified overlay files over the build copy of the submodule.

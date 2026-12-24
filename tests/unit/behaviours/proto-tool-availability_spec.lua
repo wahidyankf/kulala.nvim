@@ -51,7 +51,7 @@ describe("Helper tools needed by requests", function()
     D.files[FS.get_plugin_path { "graphql", "introspection.graphql" }] = "query IntrospectionQuery { __typename }"
     snapshot = assert:snapshot()
     logged = {}
-    installed = { curl = true, grpcurl = true, openssl = true, npm = true }
+    installed = { curl = true, grpcurl = true, openssl = true, pnpm = true }
 
     stub(vim.fn, "executable", function(name)
       return installed[name] and 1 or 0

@@ -1,12 +1,25 @@
--- Plain unit spec for kulala.formatter.fmt (coverage batch c): the one-off formatter, its install-and-build flow, and
--- the convert error report. The process runner, the file helpers, the progress window and the settings write are
--- doubled.
+-- Plain unit spec for kulala.formatter.fmt (coverage batch c): the one-off formatter, its install-and-build flow,
+-- the overlay that the build copies, and the convert error report. The process runner, the file helpers, the
+-- progress window and the settings write are doubled.
+local D = require("unit.behaviours.doubles")
 local Db = require("kulala.db")
 local Float = require("kulala.ui.float")
 local Fmt = require("kulala.formatter.fmt")
 local Fs = require("kulala.utils.fs")
 local Logger = require("kulala.logger")
 local Shell = require("kulala.cmd.shell_utils")
+
+local FMT_DIR = Fs.get_plugin_root_dir() .. "/../../fmt"
+local OVERLAY_DIR = Fs.join_paths(Fs.get_plugin_root_dir(), "formatter", "fmt-overlay")
+local FMT_CLI = Fs.join_paths(Fs.join_paths(Fs.get_plugin_tmp_dir(), "fmt"), "dist", "cli.cjs")
+
+-- The submodule package at version 2.0.0, and an overlay whose one file matches its manifest.
+local function sources_in_place()
+  D.files[FMT_DIR .. "/package.json"] = vim.json.encode { version = "2.0.0" }
+  D.files[OVERLAY_DIR .. "/package.json"] = "overlay package"
+  D.files[OVERLAY_DIR .. "/manifest.json"] =
+    vim.json.encode { files = { ["package.json"] = vim.fn.sha256("overlay package") } }
+end
 
 describe("kulala.formatter.fmt one-off formatting", function()
   local runs, saved_local, saved_repo, snapshot
@@ -15,10 +28,12 @@ describe("kulala.formatter.fmt one-off formatting", function()
     snapshot = assert:snapshot()
     runs = {}
     saved_local, saved_repo = Db.settings.fmt_build_ver_local, Db.session.fmt_build_ver_repo
+    D.install()
   end)
 
   after_each(function()
     snapshot:revert()
+    D.reset()
     Db.settings.fmt_build_ver_local = saved_local
     Db.session.fmt_build_ver_repo = saved_repo
     vim.g.kulala_fmt_installing = nil
@@ -62,8 +77,9 @@ describe("kulala.formatter.fmt one-off formatting", function()
   end)
 
   it("skips the install when the installed formatter matches this build", function()
-    Db.session.fmt_build_ver_repo = "2.0.0"
-    Db.settings.fmt_build_ver_local = "2.0.0"
+    sources_in_place()
+    D.files[FMT_CLI] = "built"
+    Db.settings.fmt_build_ver_local = Fmt.build_identity()
     local installs = 0
     stub(Shell, "run", function()
       installs = installs + 1
@@ -75,16 +91,14 @@ describe("kulala.formatter.fmt one-off formatting", function()
   end)
 
   it("copies, installs and builds the formatter, then calls back once the build has finished", function()
-    Db.session.fmt_build_ver_repo = "2.0.0"
+    sources_in_place()
     Db.settings.fmt_build_ver_local = "1.0.0"
+    local identity = Fmt.build_identity()
     local copies, hidden, callbacks = 0, 0, 0
 
     stub(Logger, "warn", function() end)
     stub(Fs, "copy_dir", function()
       copies = copies + 1
-    end)
-    stub(Fs, "write_json", function()
-      return true
     end)
     stub(Float, "create_progress_float", function()
       return {
@@ -95,9 +109,9 @@ describe("kulala.formatter.fmt one-off formatting", function()
     end)
     stub(Shell, "run", function(cmd, _, on_exit)
       table.insert(runs, cmd)
+      vim.schedule(on_exit)
       return {
         wait = function()
-          on_exit()
           return {}
         end,
       }
@@ -105,7 +119,7 @@ describe("kulala.formatter.fmt one-off formatting", function()
 
     local result = Fmt.check_formatter(function()
       callbacks = callbacks + 1
-    end, true)
+    end)
 
     vim.wait(1000, function()
       return vim.g.kulala_fmt_installing == false
@@ -113,16 +127,19 @@ describe("kulala.formatter.fmt one-off formatting", function()
 
     assert.is_false(result)
     assert.equal(1, copies)
-    assert.equal("install", runs[1][2])
-    assert.equal("run", runs[2][2])
-    assert.equal("2.0.0", Db.settings.fmt_build_ver_local)
+    assert.equal(3, #runs)
+    assert.is_true(vim.tbl_contains(runs[1], "install"))
+    assert.is_true(vim.tbl_contains(runs[2], "node-gyp"))
+    assert.is_true(vim.tbl_contains(runs[3], "build"))
+    assert.equal(identity, Db.settings.fmt_build_ver_local)
     assert.equal(1, callbacks)
     assert.equal(1, hidden)
   end)
 
   it("converts a .bru file as a Bruno request, from the folder that holds it", function()
-    Db.session.fmt_build_ver_repo = "2.0.0"
-    Db.settings.fmt_build_ver_local = "2.0.0"
+    sources_in_place()
+    D.files[FMT_CLI] = "built"
+    Db.settings.fmt_build_ver_local = Fmt.build_identity()
     stub(vim.fn, "isdirectory", 0)
     stub(Shell, "run", function(cmd, opts)
       table.insert(runs, { cmd = cmd, opts = opts })
@@ -141,8 +158,9 @@ describe("kulala.formatter.fmt one-off formatting", function()
   end)
 
   it("keeps a Bruno collection folder as the path it converts", function()
-    Db.session.fmt_build_ver_repo = "2.0.0"
-    Db.settings.fmt_build_ver_local = "2.0.0"
+    sources_in_place()
+    D.files[FMT_CLI] = "built"
+    Db.settings.fmt_build_ver_local = Fmt.build_identity()
     stub(vim.fn, "isdirectory", 1)
     stub(Shell, "run", function(cmd, opts)
       table.insert(runs, { cmd = cmd, opts = opts })
@@ -172,5 +190,65 @@ describe("kulala.formatter.fmt one-off formatting", function()
     assert.equal(1, #errors)
     assert.truthy(errors[1]:find("Errors updating formatter", 1, true))
     assert.truthy(errors[1]:find("unreadable package", 1, true))
+  end)
+
+  it("reports an overlay manifest that lists no files", function()
+    D.files[OVERLAY_DIR .. "/manifest.json"] = vim.json.encode { files = {} }
+
+    local files, reason = Fmt.read_overlay()
+
+    assert.is_nil(files)
+    assert.equal("the overlay manifest lists no files", reason)
+  end)
+
+  it("refuses an overlay file that differs from its manifest before a build starts", function()
+    sources_in_place()
+    D.files[OVERLAY_DIR .. "/package.json"] = "edited overlay package"
+
+    local files, reason = Fmt.read_overlay()
+
+    assert.is_nil(files)
+    assert.equal("overlay file does not match its manifest: package.json", reason)
+    assert.is_nil(Fmt.build_identity())
+  end)
+
+  it("has no build identity while the submodule package is missing", function()
+    sources_in_place()
+    D.files[FMT_DIR .. "/package.json"] = nil
+
+    local identity, reason = Fmt.build_identity()
+
+    assert.is_nil(identity)
+    assert.equal("the fmt submodule or its overlay manifest is missing", reason)
+  end)
+
+  it("stops the formatter with a message when node or pnpm is not on the PATH", function()
+    local errors = {}
+    stub(Logger, "error", function(message)
+      table.insert(errors, message)
+    end)
+    stub(vim.fn, "exepath", function()
+      return ""
+    end)
+
+    -- the module reads node and pnpm when it loads, so it is loaded again with neither on the PATH
+    package.loaded["kulala.formatter.fmt"] = nil
+    local Unfound = require("kulala.formatter.fmt")
+    package.loaded["kulala.formatter.fmt"] = Fmt
+
+    assert.is_false(Unfound.check_formatter())
+    assert.equal("Formatter is not ready: node and pnpm must be on the PATH", errors[1])
+  end)
+
+  it("names the overlay file that cannot be written into the build copy", function()
+    sources_in_place()
+    stub(Fs, "write_file", function()
+      return false
+    end)
+
+    local ok, reason = Fmt.stage_overlay()
+
+    assert.is_nil(ok)
+    assert.equal("could not write package.json", reason)
   end)
 end)
