@@ -15,16 +15,40 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/check-case-names-test.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT HUP INT TERM
 failures=0
 
+# The fixture is a repository of its own, isolated as the Git Fixture Isolation standard requires: the ceiling stops git's
+# upward search at the canonical temporary root, GIT_DIR names the fixture's own repository on every git call, and each
+# write first checks that git finds the fixture as its top level.
+work_root=$(CDPATH='' cd -- "$work" && pwd -P)
+export GIT_CEILING_DIRECTORIES="$work_root"
+
 fixture="$work/repo"
+git_fixture() {
+  GIT_DIR="$fixture/.git" git -C "$fixture" "$@"
+}
+guard() {
+  local top want
+  top=$(git_fixture rev-parse --show-toplevel) || {
+    printf 'fixture guard: %s is not a repository\n' "$fixture" >&2
+    exit 1
+  }
+  top=$(CDPATH='' cd -- "$top" && pwd -P)
+  want=$(CDPATH='' cd -- "$fixture" && pwd -P)
+  if [[ $top != "$want" ]]; then
+    printf 'fixture guard: git finds %s, not the fixture %s\n' "$top" "$want" >&2
+    exit 1
+  fi
+}
 reset_fixture() {
   rm -rf -- "$fixture"
   mkdir -p "$fixture/src/lib"
-  git init -q "$fixture"
+  git_fixture init -q
+  guard
 }
 add() {
+  guard
   mkdir -p "$(dirname -- "$fixture/$1")"
   printf '%s\n' "$2" > "$fixture/$1"
-  git -C "$fixture" add -- "$1"
+  git_fixture add -- "$1"
 }
 run_checker() {
   status=0
