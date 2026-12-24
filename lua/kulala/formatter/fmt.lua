@@ -104,6 +104,9 @@ M.check_formatter = function(callback, wait)
 
   Logger.warn("Updating formatter...please wait")
   local progress = Float.create_progress_float("Updating formatter...")
+  -- Probed here, before the build starts: the native build runs in a process callback, where vim.system():wait() and
+  -- the file checks that node_headers_dir uses are not allowed.
+  local headers = M.node_headers_dir()
 
   local function fail()
     progress.hide()
@@ -134,7 +137,6 @@ M.check_formatter = function(callback, wait)
     -- The native grammar is the one build script the install skips; it is built here, against the headers of the
     -- running Node when it ships them.
     local native = { PNPM_BIN, "--dir", FMT_BUILD_DIR, "exec", "node-gyp", "rebuild", "--directory", GRAMMAR_DIR }
-    local headers = M.node_headers_dir()
     if headers then vim.list_extend(native, { "--nodedir", headers }) end
     Shell.run(native, { err_msg = "Formatter native build failed: ", on_error = fail }, function()
       Async.co_resume(co)

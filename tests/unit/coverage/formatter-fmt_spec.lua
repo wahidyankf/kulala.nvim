@@ -9,6 +9,16 @@ local Fs = require("kulala.utils.fs")
 local Logger = require("kulala.logger")
 local Shell = require("kulala.cmd.shell_utils")
 
+-- Calls a process exit callback from a libuv callback, the context that process exits run in. Neovim rejects the editor
+-- API and vim.system():wait() there, so a double that runs the callback on the main loop would hide that failure.
+local function exit_from_process(on_exit)
+  local timer = vim.uv.new_timer()
+  timer:start(0, 0, function()
+    timer:close()
+    on_exit()
+  end)
+end
+
 local FMT_DIR = Fs.get_plugin_root_dir() .. "/../../fmt"
 local OVERLAY_DIR = Fs.join_paths(Fs.get_plugin_root_dir(), "formatter", "fmt-overlay")
 local FMT_BUILD_DIR = Fs.join_paths(Fs.get_plugin_tmp_dir(), "fmt")
@@ -187,7 +197,9 @@ describe("kulala.formatter.fmt one-off formatting", function()
     sources_in_place()
     Db.settings.fmt_build_ver_local = "1.0.0"
     D.files["/unit/node/include/node/common.gypi"] = "gypi"
+    local probed_in_fast_event = {}
     stub(vim, "system", function()
+      table.insert(probed_in_fast_event, vim.in_fast_event())
       return {
         wait = function()
           return { code = 0, stdout = "/unit/node/bin/node\n" }
@@ -203,9 +215,10 @@ describe("kulala.formatter.fmt one-off formatting", function()
         hide = function() end,
       }
     end)
+    -- every step's exit runs in the process callback context, as it does in the editor
     stub(Shell, "run", function(cmd, _, on_exit)
       table.insert(runs, cmd)
-      vim.schedule(on_exit)
+      exit_from_process(on_exit)
       return {
         wait = function()
           return {}
@@ -218,6 +231,8 @@ describe("kulala.formatter.fmt one-off formatting", function()
       return vim.g.kulala_fmt_installing == false
     end, 5)
 
+    -- the headers are probed before the build starts, never in the process callback, where Neovim refuses the call
+    assert.same({ false }, probed_in_fast_event)
     assert.same({ "--nodedir", "/unit/node" }, { runs[2][#runs[2] - 1], runs[2][#runs[2]] })
   end)
 
