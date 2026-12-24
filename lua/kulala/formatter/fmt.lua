@@ -60,6 +60,20 @@ M.build_identity = function()
   return vim.fn.sha256(table.concat({ vim.fn.sha256(manifest), vim.fn.sha256(package), NODE_BIN }, "\n"))
 end
 
+---The directory that holds the Node headers of the running Node, for the native build. It is nil when that directory
+---has none, so node-gyp finds the headers itself: a version-manager shim on the PATH points at no headers.
+---@return string|nil
+M.node_headers_dir = function()
+  local ok, result = pcall(function()
+    return vim.system({ NODE_BIN, "-p", "process.execPath" }, { text = true }):wait()
+  end)
+  if not ok or result.code ~= 0 then return nil end
+
+  local prefix = vim.fs.dirname(vim.fs.dirname(vim.trim(result.stdout or "")))
+  if not Fs.file_exists(Fs.join_paths(prefix, "include", "node", "common.gypi")) then return nil end
+  return prefix
+end
+
 ---Copies the verified overlay files over the build copy of the submodule.
 ---@return boolean|nil ok
 ---@return string|nil reason why the overlay was not copied
@@ -116,21 +130,12 @@ M.check_formatter = function(callback, wait)
     )
     Async.co_yield(co)
 
-    -- The native grammar is the one build script the install skips; it is built here, against the running
-    -- Node's headers.
-    local node_dir = vim.fn.fnamemodify(NODE_BIN, ":h:h")
-    Shell.run({
-      PNPM_BIN,
-      "--dir",
-      FMT_BUILD_DIR,
-      "exec",
-      "node-gyp",
-      "rebuild",
-      "--directory",
-      GRAMMAR_DIR,
-      "--nodedir",
-      node_dir,
-    }, { err_msg = "Formatter native build failed: ", on_error = fail }, function()
+    -- The native grammar is the one build script the install skips; it is built here, against the headers of the
+    -- running Node when it ships them.
+    local native = { PNPM_BIN, "--dir", FMT_BUILD_DIR, "exec", "node-gyp", "rebuild", "--directory", GRAMMAR_DIR }
+    local headers = M.node_headers_dir()
+    if headers then vim.list_extend(native, { "--nodedir", headers }) end
+    Shell.run(native, { err_msg = "Formatter native build failed: ", on_error = fail }, function()
       Async.co_resume(co)
     end)
     Async.co_yield(co)

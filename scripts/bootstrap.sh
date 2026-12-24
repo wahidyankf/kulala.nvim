@@ -213,8 +213,12 @@ if [[ ! -f $FMT_BUILD/dist/cli.cjs || "$(setting_get fmt_build_ver_local)" != "$
     cp "$FMT_OVERLAY/$relative" "$FMT_BUILD/$relative"
   done
   pnpm --dir "$FMT_BUILD" install --frozen-lockfile --ignore-scripts > /dev/null || die "kulala-fmt install failed"
+  # The Node headers come from the running Node when it ships them, as lua/kulala/formatter/fmt.lua chooses them.
+  node_prefix="$(dirname "$(dirname "$("$NODE_BIN" -p process.execPath)")")"
+  nodedir_args=()
+  if [[ -f $node_prefix/include/node/common.gypi ]]; then nodedir_args=(--nodedir "$node_prefix"); fi
   pnpm --dir "$FMT_BUILD" exec node-gyp rebuild --directory "$FMT_BUILD/node_modules/@mistweaverco/tree-sitter-kulala" \
-    --nodedir "$(dirname "$(dirname "$NODE_BIN")")" > /dev/null || die "kulala-fmt native build failed"
+    "${nodedir_args[@]}" > /dev/null || die "kulala-fmt native build failed"
   pnpm --dir "$FMT_BUILD" run build > /dev/null || die "kulala-fmt build failed"
   setting_set fmt_build_ver_local "$FMT_IDENTITY"
 else

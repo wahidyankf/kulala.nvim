@@ -98,6 +98,13 @@ describe("kulala.formatter.fmt one-off formatting", function()
     local copies, hidden, callbacks = 0, 0, 0
 
     stub(Logger, "warn", function() end)
+    stub(vim, "system", function()
+      return {
+        wait = function()
+          return { code = 1, stdout = "" }
+        end,
+      }
+    end)
     stub(Fs, "copy_dir", function()
       copies = copies + 1
     end)
@@ -174,6 +181,76 @@ describe("kulala.formatter.fmt one-off formatting", function()
     end, 5)
 
     assert.same({ "copied over a clean build" }, seen)
+  end)
+
+  it("builds the native grammar against the headers that the running Node ships", function()
+    sources_in_place()
+    Db.settings.fmt_build_ver_local = "1.0.0"
+    D.files["/unit/node/include/node/common.gypi"] = "gypi"
+    stub(vim, "system", function()
+      return {
+        wait = function()
+          return { code = 0, stdout = "/unit/node/bin/node\n" }
+        end,
+      }
+    end)
+    stub(Fs, "copy_dir", function() end)
+    stub(Float, "create_progress_float", function()
+      return {
+        hide = function() end,
+      }
+    end)
+    stub(Shell, "run", function(cmd, _, on_exit)
+      table.insert(runs, cmd)
+      vim.schedule(on_exit)
+      return {
+        wait = function()
+          return {}
+        end,
+      }
+    end)
+
+    Fmt.check_formatter()
+    vim.wait(1000, function()
+      return vim.g.kulala_fmt_installing == false
+    end, 5)
+
+    assert.same({ "--nodedir", "/unit/node" }, { runs[2][#runs[2] - 1], runs[2][#runs[2]] })
+  end)
+
+  it("lets node-gyp find the headers when the running Node ships none", function()
+    sources_in_place()
+    Db.settings.fmt_build_ver_local = "1.0.0"
+    stub(vim, "system", function()
+      return {
+        wait = function()
+          return { code = 0, stdout = "/unit/shim/node\n" }
+        end,
+      }
+    end)
+    stub(Fs, "copy_dir", function() end)
+    stub(Float, "create_progress_float", function()
+      return {
+        hide = function() end,
+      }
+    end)
+    stub(Shell, "run", function(cmd, _, on_exit)
+      table.insert(runs, cmd)
+      vim.schedule(on_exit)
+      return {
+        wait = function()
+          return {}
+        end,
+      }
+    end)
+
+    Fmt.check_formatter()
+    vim.wait(1000, function()
+      return vim.g.kulala_fmt_installing == false
+    end, 5)
+
+    assert.is_true(vim.tbl_contains(runs[2], "node-gyp"))
+    assert.is_false(vim.tbl_contains(runs[2], "--nodedir"))
   end)
 
   it("converts a .bru file as a Bruno request, from the folder that holds it", function()
