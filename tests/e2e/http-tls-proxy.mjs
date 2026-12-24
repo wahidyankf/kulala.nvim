@@ -48,12 +48,12 @@ const passOnHeaders = (headers) => {
 };
 
 /**
- * @param {{ subject?: { CN?: string } } | undefined} peer - the certificate the client presented, empty when it sent none
+ * @param {{ subject?: { CN?: string | string[] } } | undefined} peer - the certificate the client presented, empty when it sent none
  * @returns {string} the common name, or "-" when there is none
  */
 const commonName = (peer) => {
   if (peer?.subject?.CN) {
-    return peer.subject.CN;
+    return String(peer.subject.CN);
   }
   return '-';
 };

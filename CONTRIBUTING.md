@@ -125,6 +125,9 @@ Run `bash scripts/run.sh list` to print it.
 | `pull-request` | `format-verify` | check | `bash scripts/format-verify.sh` | `format-verify` |
 | `pull-request` | `lint-luacheck` | check | `luacheck lua tests` | `lint-luacheck` |
 | `pull-request` | `lint-yamllint` | check | `bash scripts/lint-yaml.sh` | `lint-yamllint` |
+| `pull-request` | `js-format` | check | `bash scripts/js-format-verify.sh` | `js-format` |
+| `pull-request` | `js-lint` | check | `bash scripts/js-lint.sh` | `js-lint` |
+| `pull-request` | `typecheck` | check | `bash scripts/typecheck.sh` | `typecheck` |
 | `pull-request` | `docs-vale` | check | `bash scripts/lint.sh check-docs` | `docs-vale` |
 | `pull-request` | `docs-generated` | check | `bash scripts/docs-generated.sh` | `docs-generated` |
 | `pull-request` | `commit-messages` | check | `bash scripts/check-commit-range.sh` | `commit-messages` |

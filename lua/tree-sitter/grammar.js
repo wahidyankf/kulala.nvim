@@ -75,7 +75,7 @@ module.exports = grammar({
 
     request_separator: ($) =>
       seq(
-        token(prec(PREC.REQ_SEPARATOR, /###+\p{Zs}*/)),
+        token(prec(PREC.REQ_SEPARATOR, /###+\p{Zs}*/u)),
         optional(token(prec(1, WS))),
         optional(field('value', $.value)),
         NL,
@@ -103,15 +103,15 @@ module.exports = grammar({
       repeat1(choice($.query_string, $.query_param_continuation, $.fragment, $.variable, WORD_CHAR, PUNCTUATION, WS)),
     target_url: ($) => seq($._target_url_line, repeat(seq(NL, WS, $._target_url_line))),
 
-    query_string: ($) => seq(alias('?', $.operator), field('params', $.query_param)),
+    query_string: ($) => seq(alias('?', sym('operator')), field('params', $.query_param)),
 
-    query_param_continuation: ($) => seq(alias('&', $.operator), field('params', $.query_param)),
+    query_param_continuation: ($) => seq(alias('&', sym('operator')), field('params', $.query_param)),
 
     query_param: ($) =>
       prec.right(
         seq(
           field('name', $.query_param_name),
-          optional(seq(alias('=', $.operator), optional(field('value', $.query_param_value)))),
+          optional(seq(alias('=', sym('operator')), optional(field('value', $.query_param_value)))),
         ),
       ),
 
@@ -157,7 +157,7 @@ module.exports = grammar({
         ),
       ),
 
-    fragment: ($) => seq(alias('#', $.operator), optional(token(prec(1, /[^\s\n\r]+/)))),
+    fragment: () => seq(alias('#', sym('operator')), optional(token(prec(1, /[^\s\n\r]+/)))),
 
     status_code: () => /[1-5]\d{2}/,
     status_text: () =>
@@ -169,7 +169,7 @@ module.exports = grammar({
         prec.right(
           repeat(
             choice(
-              alias($.metadata, $.comment),
+              alias($.metadata, sym('comment')),
               field(
                 'body',
                 choice(
@@ -238,7 +238,7 @@ module.exports = grammar({
 
     command: ($) =>
       seq(
-        field('name', alias(choice('run', 'import'), $.command_name)),
+        field('name', alias(choice('run', 'import'), sym('command_name'))),
         WS,
         field('value', prec.left($.value)),
         optional(
@@ -267,8 +267,8 @@ module.exports = grammar({
       prec.right(
         seq(
           $.graphql_data,
-          optional(alias($.graphql_json_body, $.json_body)),
-          optional(alias($.graphql_external_body, $.external_body)),
+          optional(alias($.graphql_json_body, sym('json_body'))),
+          optional(alias($.graphql_external_body, sym('external_body'))),
         ),
       ),
     graphql_data: ($) =>
@@ -297,16 +297,17 @@ module.exports = grammar({
     multipart_external_body: ($) => seq(token(prec(PREC.BODY_PREFIX + 1, '<')), WS, field('path', $.path), NL),
 
     multipart_boundary_first: ($) =>
-      seq(token(prec(PREC.BODY_PREFIX, /--/)), alias($._boundary_value, $.boundary_value), NL),
+      seq(token(prec(PREC.BODY_PREFIX, /--/)), alias($._boundary_value, sym('boundary_value')), NL),
 
-    multipart_boundary: ($) => seq(token(prec(PREC.BODY_PREFIX, /--/)), alias($._boundary_value, $.boundary_value), NL),
+    multipart_boundary: ($) =>
+      seq(token(prec(PREC.BODY_PREFIX, /--/)), alias($._boundary_value, sym('boundary_value')), NL),
 
     multipart_boundary_last: ($) =>
       prec.dynamic(
         PREC.MULTIPART_ITEM,
         seq(
           token(prec(PREC.BODY_PREFIX, /--/)),
-          alias($._boundary_value, $.boundary_value),
+          alias($._boundary_value, sym('boundary_value')),
           token(prec(PREC.MULTIPART_BOUNDARY, /--[\t \n\r]/)),
         ),
       ),
@@ -316,8 +317,8 @@ module.exports = grammar({
     form_urlencoded_body: ($) =>
       prec.right(
         seq(
-          field('params', alias($._form_param_first, $.form_param)),
-          repeat(seq(alias('&', $.operator), optional(NL), field('params', $.form_param))),
+          field('params', alias($._form_param_first, sym('form_param'))),
+          repeat(seq(alias('&', sym('operator')), optional(NL), field('params', $.form_param))),
           NL,
         ),
       ),
@@ -331,7 +332,7 @@ module.exports = grammar({
             $.form_param_name,
           ),
         ),
-        alias('=', $.operator),
+        alias('=', sym('operator')),
         optional(field('value', $.form_param_value)),
       ),
 
@@ -339,7 +340,7 @@ module.exports = grammar({
       prec.right(
         seq(
           field('name', $.form_param_name),
-          optional(seq(alias('=', $.operator), optional(field('value', $.form_param_value)))),
+          optional(seq(alias('=', sym('operator')), optional(field('value', $.form_param_value)))),
         ),
       ),
 

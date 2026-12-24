@@ -29,6 +29,30 @@ for (const [index, arg] of args.entries()) {
 }
 
 /**
+ * Reports a failed step that runs in the background. A navigation can be superseded by another, so the session goes on.
+ * @param {unknown} error - the reason the step failed
+ */
+const reportFailure = (error) => {
+  process.stderr.write(`${String(error)}\n`);
+};
+
+/**
+ * Starts a step without waiting for it. A failure goes to onFailure, so no rejection is left unhandled.
+ * @param {() => Promise<void>} step - the work to start
+ * @param {(error: unknown) => void} onFailure - receives the reason the step failed
+ */
+const startInBackground = (step, onFailure) => {
+  // The explicit void marks this fire-and-forget start, which no-floating-promises requires to be explicit.
+  void (async () => {
+    try {
+      await step();
+    } catch (error) {
+      onFailure(error);
+    }
+  })();
+};
+
+/**
  * @returns {Promise<void>} resolves when the window has been created and the authorize page has started loading
  */
 async function createWindow() {
@@ -58,7 +82,7 @@ async function createWindow() {
       for (const [key, value] of interceptedUrl.searchParams) {
         newCallbackUrl.searchParams.append(key, value);
       }
-      void mainWindow.loadURL(newCallbackUrl.toString());
+      startInBackground(() => mainWindow.loadURL(newCallbackUrl.toString()), reportFailure);
     }
   });
 
@@ -79,23 +103,37 @@ async function createWindow() {
       // Ignore errors from reading page content
     }
   };
+  // The load event has no way to await the page check, so the check runs on its own and reports any failure.
   mainWindow.webContents.on('did-finish-load', () => {
-    // The page check runs on its own; the load event has no way to await it.
-    void closeWhenReceived();
+    startInBackground(closeWhenReceived, reportFailure);
   });
 
   await mainWindow.loadURL(String(authorizeUrl));
 }
 
-await app.whenReady();
-await createWindow();
-
+// The listeners are registered before the first window starts, so no event can be missed while it loads.
 app.on('window-all-closed', () => {
   app.quit();
 });
 
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) {
-    void createWindow();
+    startInBackground(createWindow, reportFailure);
   }
 });
+
+/**
+ * A failure to start the first window ends the process with status 1, as an unhandled rejection did before.
+ * @param {unknown} error - the reason the start failed
+ */
+const startFailed = (error) => {
+  reportFailure(error);
+  app.exit(1);
+};
+
+const start = async () => {
+  await app.whenReady();
+  await createWindow();
+};
+
+startInBackground(start, startFailed);

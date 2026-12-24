@@ -5,8 +5,8 @@
  * client certificate it received, or null when the client sent none. Then it copies the decrypted bytes to the plain
  * HTTP server on the port it is given, so that server records every request.
  */
-import { appendFile, readFile } from 'node:fs/promises';
-import { on } from 'node:events';
+import { appendFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { createServer } from 'node:tls';
 
@@ -29,7 +29,7 @@ const listeningPort = (server) => {
 };
 
 /**
- * @param {{ fingerprint256?: string, subject?: { CN?: string } } | undefined} peer - the certificate the client presented, empty when it sent none
+ * @param {import('node:tls').PeerCertificate | undefined} peer - the certificate the client presented, empty when it sent none
  * @returns {string} the JSON line for the record file
  */
 const recordLine = (peer) => {
@@ -56,10 +56,8 @@ server.listen(ANY_PORT, LOOPBACK, () => {
 });
 
 // Each secure connection is recorded before its bytes are copied, so a test that reads the record after a request sees it.
-/** @type {AsyncIterable<[import('node:tls').TLSSocket]>} */
-const connections = on(server, 'secureConnection');
-for await (const [client] of connections) {
-  await appendFile(recordFile, `${recordLine(client.getPeerCertificate())}\n`);
+// The error listeners are attached before the record is written, so a failed write cannot leave a socket unwatched.
+server.on('secureConnection', (client) => {
   const upstream = connect(Number(backendPort), LOOPBACK);
   client.on('error', () => {
     upstream.destroy();
@@ -67,6 +65,7 @@ for await (const [client] of connections) {
   upstream.on('error', () => {
     client.destroy();
   });
+  appendFileSync(recordFile, `${recordLine(client.getPeerCertificate())}\n`);
   client.pipe(upstream);
   upstream.pipe(client);
-}
+});

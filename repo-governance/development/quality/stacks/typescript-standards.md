@@ -63,7 +63,7 @@ returned, or given a rejection handler, since a floating promise's rejection esc
 
 ## Gates
 
-- **Type check:** the compiler over the whole project, emitting nothing.
+- **Type check:** the compiler over the whole project, emitting nothing; this repository runs it as the `typecheck` gate.
 - **Lint:** a type-aware linter's recommended type-checked rules, the typing and promise rules above, explicit function
   return types, and `PascalCase` names for interfaces and type aliases.
 - **Format:** one formatter, with overlapping lint rules disabled so they never conflict.

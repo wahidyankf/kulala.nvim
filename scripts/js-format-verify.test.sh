@@ -13,6 +13,11 @@ failures=0
 cases=0
 # A hook may export these, and they would point git at another repository.
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE STUB_CHECK_EXIT
+# The fixture is a repository of its own: the ceiling keeps git from finding an outer one, and no user or system git
+# configuration reaches it.
+export GIT_CEILING_DIRECTORIES="$work"
+export GIT_CONFIG_GLOBAL=/dev/null
+export GIT_CONFIG_SYSTEM=/dev/null
 
 stub="$work/stub-bin"
 mkdir -p "$stub"
@@ -30,10 +35,24 @@ REPO="$work/repo"
 mkdir -p "$REPO/src"
 printf 'export const value = 1;\n' > "$REPO/src/index.ts"
 printf '{}\n' > "$REPO/package.json"
+mkdir -p "$REPO/docs"
+printf '{}\n' > "$REPO/docs/package.json"
 printf '{}\n' > "$REPO/.oxfmtrc.json"
 printf '{}\n' > "$REPO/.oxlintrc.json"
-git init -q "$REPO"
-git -C "$REPO" add -- src/index.ts package.json .oxfmtrc.json .oxlintrc.json
+git init -q "$REPO" || {
+  echo "FAIL fixture: git init failed" >&2
+  exit 1
+}
+git -C "$REPO" add -- src/index.ts package.json docs/package.json .oxfmtrc.json .oxlintrc.json || {
+  echo "FAIL fixture: git add failed" >&2
+  exit 1
+}
+# The fixture must be the top level of its own repository, not a directory inside another one.
+top="$(git -C "$REPO" rev-parse --show-toplevel 2> /dev/null)" || top=""
+if [[ $top != "$(cd "$REPO" && pwd -P)" ]]; then
+  echo "FAIL fixture: $REPO is not the top level of its own repository" >&2
+  exit 1
+fi
 
 # check LABEL WANT_EXIT WANT_TEXT [VAR=VALUE...]: runs the checker in REPO with the stub on PATH. The exit status must
 # match, and WANT_TEXT, when not empty, must appear in its output.
@@ -60,7 +79,7 @@ check "an unformatted file fails the gate" 1 "is not formatted" STUB_CHECK_EXIT=
 cases=$((cases + 1))
 rm -f "$work/stub.log"
 (cd "$REPO" && env PATH="$stub:$PATH" STUB_LOG="$work/stub.log" bash "$checker" > /dev/null 2>&1)
-if ! grep -q -- '--check --config .oxfmtrc.json' "$work/stub.log" 2> /dev/null || ! grep -q 'src/index.ts' "$work/stub.log" 2> /dev/null; then
+if ! grep -q -- '--check --config .oxfmtrc.json' "$work/stub.log" 2> /dev/null || ! grep -q 'src/index.ts' "$work/stub.log" 2> /dev/null || ! grep -q 'docs/package.json' "$work/stub.log" 2> /dev/null; then
   failures=$((failures + 1))
   printf 'FAIL the in-scope files are checked with the repository configuration: %s\n' "$(cat "$work/stub.log" 2> /dev/null)"
 else

@@ -149,6 +149,7 @@
         "repeat": "readonly",
         "repeat1": "readonly",
         "seq": "readonly",
+        "sym": "readonly",
         "token": "readonly"
       },
       "rules": {
@@ -267,11 +268,17 @@
       }
     },
     {
-      // (a) Electron event listeners cannot await; no-floating-promises requires an explicit void for those fire-and-forget starts, and no-void forbids it.
+      // (a) The one explicit void in browser.js starts a step in the background; no-floating-promises needs it, and no-void forbids it.
       "files": ["lua/kulala/browser/browser.js"],
       "rules": {
-        // The explicit void marks a fire-and-forget start in a listener, which no-floating-promises requires to be explicit.
         "eslint/no-void": "off"
+      }
+    },
+    {
+      // (c) The mTLS proxy writes each connection record synchronously, so the record exists before the bytes are copied.
+      "files": ["tests/e2e/mtls-proxy.mjs"],
+      "rules": {
+        "node/no-sync": "off"
       }
     },
     {

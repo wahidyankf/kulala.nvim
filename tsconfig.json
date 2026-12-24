@@ -18,6 +18,7 @@
   },
   "include": ["**/*.ts", "**/*.js", "**/*.mjs", "**/*.cjs", ".pi/**/*.js", ".pi/**/*.mjs", ".opencode/**/*.ts"],
   "exclude": [
+    "tests/functional/scripts",
     "node_modules",
     ".tests",
     "docs",

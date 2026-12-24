@@ -57,6 +57,10 @@ function deny(reason) {
  * @param {unknown} value - any value the host sent
  * @returns {boolean} whether the value is a non-null, non-array object
  */
+/**
+ * @param {unknown} value - any value
+ * @returns {value is Record<string, unknown>} whether it is a non-null object that is not an array
+ */
 const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
@@ -97,12 +101,12 @@ function pattern(glob) {
     } else if (body.slice(i, i + DOUBLE_STAR.length) === DOUBLE_STAR) {
       result += '.*';
       i++;
-    } else if (body[i] === '*') {
+    } else if (body.charAt(i) === '*') {
       result += '[^/]*';
-    } else if (body[i] === '?') {
+    } else if (body.charAt(i) === '?') {
       result += '[^/]';
     } else {
-      result += body[i].replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+      result += body.charAt(i).replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
     }
   }
   return new RegExp(`${result}${directory ? '(?:/.*)?' : ''}$`, 'iu');
@@ -127,14 +131,14 @@ function physical(path) {
 /**
  * @param {ToolInput} input - the tool input of a Bash call
  * @param {(path: string) => boolean} blocked - the path classification from judge
- * @returns {Denial | undefined} the refusal, or undefined when the command may proceed
+ * @returns {Denial | null} the refusal, or null when the command may proceed
  */
 const shell = (input, blocked) => {
   if (typeof input.command !== 'string') {
     return deny('Invalid shell invocation; tool refused.');
   }
   if (GIT_CARVE_OUT.test(input.command)) {
-    return;
+    return null;
   }
   // Bounded literal reference guard, including quoted snippets and assignments. It is not a shell AST.
   const text = input.command.replaceAll(/["']/gu, '');
@@ -142,6 +146,7 @@ const shell = (input, blocked) => {
   if (tokens.some((token) => blocked(token))) {
     return deny('Repository secret policy refuses shell references to protected paths.');
   }
+  return null;
 };
 
 /**
@@ -149,7 +154,7 @@ const shell = (input, blocked) => {
  * @param {Policy} policy - the validated repository secret policy
  * @param {string} root - the repository root
  * @param {'namespace' | 'dereference'} effectKind - how the endpoint resolves a path
- * @returns {Denial | undefined} the refusal, or undefined when the call may proceed
+ * @returns {Denial | null} the refusal, or null when the call may proceed
  */
 const judge = (payload, policy, root, effectKind) => {
   const protectedPatterns = policy.protected_paths.map((glob) => pattern(glob));
@@ -190,6 +195,7 @@ const judge = (payload, policy, root, effectKind) => {
   if (payload.tool_name === 'Bash') {
     return shell(input, blocked);
   }
+  return null;
 };
 
 /**
@@ -197,7 +203,7 @@ const judge = (payload, policy, root, effectKind) => {
  * @param {unknown} policy - the repository secret policy
  * @param {string} root - the repository root
  * @param {'namespace' | 'dereference'} [effectKind] - how the endpoint resolves a path
- * @returns {Denial | undefined} the refusal, or undefined when the call may proceed
+ * @returns {Denial | null} the refusal, or null when the call may proceed
  */
 export function decide(payload, policy, root, effectKind = 'dereference') {
   if (!['namespace', 'dereference'].includes(effectKind)) {

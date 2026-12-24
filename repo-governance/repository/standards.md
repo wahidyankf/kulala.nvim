@@ -16,7 +16,7 @@ rules they cite, the Lua and shell standards, and the machine-local customizatio
 from ose-rules at commit `3fc68b4`. A copied rule links to the catalog at that commit for a document this repository did
 not adopt. No plan system was adopted.
 
-One section of the adopted TypeScript standard was refreshed by explicit edit: its Illustrative Example now names oxlint and oxfmt, the wording that ose-rules commit eda892551f44e4a07ef7b661b52dc571e11862bd carries. The rest of that document still matches the adoption commit.
+Two sections of the adopted TypeScript standard were refreshed by explicit edit: its Illustrative Example, which now names oxlint and oxfmt as the wording of ose-rules commit eda892551f44e4a07ef7b661b52dc571e11862bd carries, and its Gates section, whose type check bullet names the `typecheck` gate here. The rest of that document still matches the adoption commit.
 
 ## Authorization
 
@@ -50,7 +50,8 @@ tracked configuration, the gate registry `scripts/gates.tsv`, or a document in t
 particular:
 
 - The gates are the registry's. A gate that an adopted standard names and the registry lacks, such as a language server
-  type check or a shell analyser, is not run here; adding one is the owner's decision.
+  or a shell analyser, is not run here; adding one is the owner's decision. The TypeScript type check is adopted: the
+  `typecheck` gate runs `tsc` over the root and docs projects with the pinned TypeScript.
 - A new clone is set up with `bash scripts/bootstrap.sh`, which supports x86_64 Linux only. Setup restores repository
   state only; a missing machine tool is reported, not installed.
 - Nothing agent-facing goes under `docs/` or into `README.md` or `NEWS.md`: they build the Vimdoc help and the

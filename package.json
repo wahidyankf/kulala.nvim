@@ -7,7 +7,8 @@
     "electron": "^45.8.1",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
-    "oxlint-tsgolint": "7.0.2009"
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2"
   },
   "packageManager": "pnpm@12.29.0"
 }
