@@ -179,7 +179,10 @@ if [[ ! -f $JS_BUILD/dist/pre_request.js || ! -f $JS_BUILD/dist/post_request.js 
   mkdir -p "$(dirname "$JS_BUILD")"
   cp -R "$JS_LIB" "$JS_BUILD"
   pnpm --dir "$JS_BUILD" install --frozen-lockfile --ignore-scripts > /dev/null || die "JS install failed"
-  pnpm --dir "$JS_BUILD" run build > /dev/null || die "JS build failed"
+  js_build_out="$(pnpm --dir "$JS_BUILD" run build 2>&1)" || {
+    printf '%s\n' "$js_build_out" >&2
+    die "JS build failed"
+  }
   setting_set js_build_ver_local "$JS_VER"
 else
   log "present: JS script engine $JS_VER"
