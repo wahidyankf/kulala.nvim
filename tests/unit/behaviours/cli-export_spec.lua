@@ -73,7 +73,7 @@ local function shown()
 end
 
 describe("cli-export", function()
-  local saved_version, saved_ignore
+  local saved_version, saved_ignore, saved_node_abi
 
   before_each(function()
     D.install()
@@ -100,12 +100,17 @@ describe("cli-export", function()
 
     D.formatter_build_current('{ "version": "1.0.0" }')
     saved_version = Db.settings.fmt_build_ver_local
+    saved_node_abi = Fmt.node_abi
+    Fmt.node_abi = function()
+      return "131"
+    end
     Db.settings.fmt_build_ver_local = Fmt.build_identity()
     fmt_calls = {}
   end)
 
   after_each(function()
     vim.o.eventignore = saved_ignore
+    Fmt.node_abi = saved_node_abi
     Db.settings.fmt_build_ver_local = saved_version
     Fs.write_json = real_write_json
     X.reset()

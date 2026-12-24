@@ -44,11 +44,15 @@ local function shown(run)
 end
 
 describe("cli-results", function()
-  local saved_version
+  local saved_version, saved_node_abi
 
   before_each(function()
     D.install()
     X.install()
+    saved_node_abi = Fmt.node_abi
+    Fmt.node_abi = function()
+      return "131"
+    end
     rawset(vim.fn, "isdirectory", function(path)
       return is_dir(path) and 1 or 0
     end)
@@ -58,6 +62,7 @@ describe("cli-results", function()
   end)
 
   after_each(function()
+    Fmt.node_abi = saved_node_abi
     Db.settings.fmt_build_ver_local = saved_version
     X.reset()
     D.reset()
