@@ -12,7 +12,8 @@ const GLOBAL_VARIABLES_FILEPATH = path.join(BUNDLE_DIR, '..', 'global_variables.
 // reader narrows the ones it needs. Only the file must be an object: one value of another type never discards the rest.
 type GlobalVariables = Record<string, unknown>;
 
-const isGlobalVariables = (value: unknown): value is GlobalVariables => typeof value === 'object' && value !== null;
+const isGlobalVariables = (value: unknown): value is GlobalVariables =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const getGlobalVariables = (): GlobalVariables => {
   if (!fs.existsSync(GLOBAL_VARIABLES_FILEPATH)) {

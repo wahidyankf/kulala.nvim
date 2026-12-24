@@ -39,7 +39,17 @@ interface AssertFunction {
 // The name of the test that is running. client.assert.testSuite reads and writes it.
 let currentTestSuite = '';
 
-const isAsserts = (value: unknown): value is Asserts => isRecord(value) && Array.isArray(value.results);
+const isAssertResult = (value: unknown): value is AssertResult =>
+  isRecord(value) &&
+  typeof value.message === 'string' &&
+  typeof value.name === 'string' &&
+  typeof value.status === 'boolean';
+
+const isAsserts = (value: unknown): value is Asserts =>
+  isRecord(value) &&
+  Array.isArray(value.results) &&
+  value.results.every(isAssertResult) &&
+  typeof value.status === 'boolean';
 
 const defaultAsserts = (): Asserts => ({ results: [], status: true });
 
@@ -67,12 +77,23 @@ const getNestedValue = (obj: unknown, key: string): unknown => {
   return current;
 };
 
+// A template string throws for a Symbol, as the engine always did; String() would print it instead.
+const templateText = (value: unknown): string => {
+  if (typeof value === 'symbol') {
+    throw new TypeError('Cannot convert a Symbol value to a string');
+  }
+  return String(value);
+};
+
 const save = (status: boolean, message?: string, expected?: unknown, value?: unknown): void => {
   const statusStr = status ? 'succeeded' : 'failed';
   const name = currentTestSuite;
 
   let text = message ?? `Assertion ${statusStr}`;
-  text += expected !== undefined && expected !== null ? `: expected "${String(expected)}", got "${String(value)}"` : '';
+  text +=
+    expected !== undefined && expected !== null
+      ? `: expected "${templateText(expected)}", got "${templateText(value)}"`
+      : '';
 
   try {
     const asserts = getAsserts();

@@ -26,7 +26,9 @@ interface RunResult {
 interface RunOptions {
   body?: boolean;
   // Saved global variables, written before the script runs, as an earlier run would have left them.
-  globals?: Readonly<Record<string, unknown>>;
+  globals?: Readonly<Record<string, unknown>> | readonly unknown[];
+  // The request_asserts.json text that an earlier run would have left, written before the script runs.
+  asserts?: string;
 }
 
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -53,6 +55,9 @@ const runScript = (phase: string, script: string, options: Readonly<RunOptions> 
     writeFileSync(path.join(root, 'req', 'request_variables.json'), '{"TOKEN_RAW":"tok"}');
     if (options.globals !== undefined) {
       writeFileSync(path.join(root, 'req', 'global_variables.json'), JSON.stringify(options.globals));
+    }
+    if (options.asserts !== undefined) {
+      writeFileSync(path.join(root, 'request_asserts.json'), options.asserts);
     }
     const bundle = readFileSync(path.join(DIST, `${phase}.js`), 'utf8');
     const file = path.join(sub, 's.js');
@@ -229,6 +234,26 @@ await describe('script engine parity with the npm build', async () => {
     assert.equal(actual.status, 0);
     assert.equal(actual.stdout, 'count kept\n');
     assert.deepEqual(actual.globals, { added: 'yes', count: 5, keep: 'text', nested: { x: 1 } });
+  });
+
+  await it('keeps the template error that a Symbol in an assertion message always raised', () => {
+    const actual = runScript('post_request', 'client.assert.same(Symbol("a"), Symbol("a"));');
+    assert.equal(actual.status, 1);
+    assert.equal(actual.stderr.includes('Cannot convert a Symbol value to a string'), true);
+  });
+
+  await it('replaces a global variables file that holds a JSON array before it sets a value', () => {
+    const actual = runScript('pre_request', 'client.global.set("added", "yes");', { globals: [] });
+    assert.equal(actual.status, 0);
+    assert.deepEqual(actual.globals, { added: 'yes' });
+  });
+
+  await it('discards saved assert results whose entries do not have the result shape', () => {
+    const actual = runScript('post_request', 'client.assert(true, "one");', {
+      asserts: '{"results":["ok"],"status":"yes"}',
+    });
+    assert.equal(actual.status, 0);
+    assert.deepEqual(actual.asserts, { results: [{ message: 'one', name: '', status: true }], status: true });
   });
 
   await it('fails a bodyHas on a missing body with the same error as before', () => {
