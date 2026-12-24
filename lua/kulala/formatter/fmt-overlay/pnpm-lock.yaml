@@ -199,52 +199,52 @@ importers:
         version: 0.22.4
     devDependencies:
       '@rollup/plugin-commonjs':
-        specifier: ^28.0.2
+        specifier: 28.0.9
         version: 28.0.9(rollup@4.71.0)
       '@rollup/plugin-json':
-        specifier: ^6.1.0
+        specifier: 6.2.0
         version: 6.2.0(rollup@4.71.0)
       '@rollup/plugin-node-resolve':
-        specifier: ^16.0.0
+        specifier: 16.1.0
         version: 16.1.0(rollup@4.71.0)
       '@types/diff':
-        specifier: ^7.0.1
+        specifier: 7.0.2
         version: 7.0.2
       '@types/js-yaml':
-        specifier: ^4.0.9
+        specifier: 4.0.9
         version: 4.0.9
       '@types/lodash':
-        specifier: ^4.17.0
+        specifier: 4.17.28
         version: 4.17.28
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2
       colors:
-        specifier: ^1.4.0
+        specifier: 1.4.0
         version: 1.4.0
       commander:
-        specifier: ^13.1.0
+        specifier: 13.1.0
         version: 13.1.0
       diff:
         specifier: 8.0.3
         version: 8.0.3
       js-yaml:
-        specifier: ^4.1.0
+        specifier: 4.3.3
         version: 4.3.3
       lodash:
-        specifier: ^4.17.21
+        specifier: 4.18.1
         version: 4.18.1
       node-gyp:
         specifier: 13.2.0
         version: 13.2.0
       ohm-js:
-        specifier: ^17.1.0
+        specifier: 17.5.0
         version: 17.5.0
       rollup:
-        specifier: ^4.34.8
+        specifier: 4.71.0
         version: 4.71.0
       tslib:
-        specifier: ^2.8.1
+        specifier: 2.9.1
         version: 2.9.1
       typescript:
         specifier: 7.0.2
