@@ -195,6 +195,9 @@ describe("kulala.formatter.fmt one-off formatting", function()
       }
     end)
     stub(Fs, "copy_dir", function() end)
+    stub(Fs, "write_json", function()
+      return true
+    end)
     stub(Float, "create_progress_float", function()
       return {
         hide = function() end,
@@ -229,6 +232,9 @@ describe("kulala.formatter.fmt one-off formatting", function()
       }
     end)
     stub(Fs, "copy_dir", function() end)
+    stub(Fs, "write_json", function()
+      return true
+    end)
     stub(Float, "create_progress_float", function()
       return {
         hide = function() end,

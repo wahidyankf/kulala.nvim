@@ -550,6 +550,9 @@ describe("Script execution order and runtimes", function()
   it("the first JavaScript run installs and builds the support package, then runs the script", function()
     world.js_built = false
     DB.settings.js_build_ver_local = nil
+    stub(FS, "delete_dir", function()
+      return true
+    end)
     stub(FS, "copy_dir", function()
       step("copy support package")
     end)
