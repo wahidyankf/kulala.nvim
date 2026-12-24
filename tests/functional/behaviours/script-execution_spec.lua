@@ -283,13 +283,33 @@ describe("script execution, integration", function()
       local settings = DB.settings.js_build_ver_local
       local log = dir .. "/pnpm.log"
       local fake_bin = dir .. "/fake-bin"
+      -- The engine loaded here builds in its own build directory. The request files stay where the rest of the suite
+      -- reads them, so only the build directory is redirected while the module loads.
+      local FS = require("kulala.utils.fs")
+      local shared_build = FS.get_tmp_scripts_build_dir
+      local own_build = dir .. "/build"
+      local shared_dist = shared_build() .. "/dist"
 
-      -- a fake pnpm records each call and changes nothing, so no network is used
-      write_lines(fake_bin .. "/pnpm", { "#!/bin/sh", 'echo "$*" >> "' .. log .. '"', "exit 0" })
+      -- A fake pnpm records each call, uses no network, and builds by copying the bundles that the suite already has
+      -- into the build directory it is given (pnpm --dir DIR run build).
+      write_lines(fake_bin .. "/pnpm", {
+        "#!/bin/sh",
+        'echo "$*" >> "' .. log .. '"',
+        'case "$*" in *"run build"*) mkdir -p "$2/dist" && cp "'
+          .. shared_dist
+          .. '/pre_request.js" "'
+          .. shared_dist
+          .. '/post_request.js" "$2/dist/" ;; esac',
+        "exit 0",
+      })
       vim.fn.setfperm(fake_bin .. "/pnpm", "rwxr-xr-x")
       vim.env.PATH = fake_bin .. ":" .. saved_path
+      FS.get_tmp_scripts_build_dir = function()
+        return own_build
+      end
       package.loaded[engine_name] = nil
       local ok, fresh = pcall(require, engine_name)
+      FS.get_tmp_scripts_build_dir = shared_build
       vim.env.PATH = saved_path
       package.loaded[engine_name] = original
       assert.is_true(ok)
