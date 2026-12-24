@@ -167,6 +167,10 @@ describe("cli-formatter-tools", function()
     for _, buf in ipairs(buffers) do
       if vim.api.nvim_buf_is_valid(buf) then vim.api.nvim_buf_delete(buf, { force = true }) end
     end
+    -- A failed step clears the install flag on the main loop, so a test drains that step before the next test starts.
+    vim.wait(2000, function()
+      return not vim.g.kulala_fmt_installing
+    end, 5)
     Db.settings.fmt_build_ver_local, Db.session.fmt_build_ver_repo = saved_version, saved_repo
     vim.g.kulala_fmt_installing = nil
     package.loaded["kulala.formatter.formatter"] = nil
