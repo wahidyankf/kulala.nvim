@@ -46,7 +46,7 @@ fixture() {
     return 1
   fi
   printf 'overlay package\n' > "$overlay/package.json"
-  digest="$(shasum -a 256 "$overlay/package.json" | cut -d' ' -f1)"
+  digest="$(sha256sum "$overlay/package.json" | cut -d' ' -f1)"
   printf '{\n  "vendor_commit": "%s",\n  "files": {\n    "package.json": "%s"\n  }\n}\n' "$vendor" "$digest" > "$overlay/manifest.json"
   printf 'KULALA_FMT_COMMIT=%s\n' "$pinned" > "$root/scripts/tool-pins.conf"
   git_fixture "$root" update-index --add --cacheinfo "160000,$recorded,fmt"
