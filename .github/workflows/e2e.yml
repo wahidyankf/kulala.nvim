@@ -43,7 +43,7 @@ jobs:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
+            'pnpm-lock.yaml') }}
       - name: Install the pinned Neovim
         run: bash scripts/install-neovim.sh
       - name: Bootstrap pinned tools

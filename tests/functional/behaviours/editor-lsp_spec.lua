@@ -246,7 +246,7 @@ describe("language server for HTTP files (integration)", function()
     )
     vim.lsp.util.apply_text_edits(edits, buf, "utf-16")
 
-    assert.is_not_nil(find_line(lines_of(buf), '    client.log("done");'))
+    assert.is_not_nil(find_line(lines_of(buf), "    client.log('done');"))
   end)
 
   -- @scenario specs/behaviours/editor-lsp.feature: Folding hides the body lines of a request

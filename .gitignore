@@ -4,6 +4,7 @@
 .log*
 
 node_modules
+# No npm lock file is tracked. This ignores one that npm would write by mistake.
 package-lock.json
 
 *graphql-schema.json

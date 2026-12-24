@@ -114,7 +114,7 @@ local function install_doubles()
 
   JS.executables = {
     node = { exists = true, path = "/unit/bin/node" },
-    npm = { exists = true, path = "/unit/bin/npm" },
+    pnpm = { exists = true, path = "/unit/bin/pnpm" },
   }
   DB.session.js_build_ver_repo = "1.0.0"
   DB.settings.js_build_ver_local = "1.0.0"

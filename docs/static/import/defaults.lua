@@ -47,8 +47,7 @@ local M = {
     },
     ["application/graphql"] = {
       ft = "graphql",
-      formatter = vim.fn.executable("prettier") == 1
-        and { "prettier", "--stdin-filepath", "graphql", "--parser", "graphql" },
+      formatter = vim.fn.executable("oxfmt") == 1 and { "oxfmt", "--stdin-filepath", "file.graphql" },
       pathresolver = nil,
     },
     ["application/xml"] = {
@@ -58,7 +57,7 @@ local M = {
     },
     ["text/html"] = {
       ft = "html",
-      formatter = vim.fn.executable("xmllint") == 1 and { "xmllint", "--format", "--html", "-" },
+      formatter = vim.fn.executable("oxfmt") == 1 and { "oxfmt", "--stdin-filepath", "file.html" },
       pathresolver = nil,
     },
   },

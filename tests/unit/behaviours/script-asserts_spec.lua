@@ -97,7 +97,7 @@ local function install()
 
   JS.executables = {
     node = { exists = true, path = NODE },
-    npm = { exists = true, path = "/unit/bin/npm" },
+    pnpm = { exists = true, path = "/unit/bin/pnpm" },
   }
   CONFIG.set { debug = 3 }
   DB.session.js_build_ver_repo = "1.0.0"

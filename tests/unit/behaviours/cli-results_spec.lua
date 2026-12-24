@@ -5,11 +5,8 @@
 
 local D = require("unit.behaviours.doubles")
 local Db = require("kulala.db")
-local Fs = require("kulala.utils.fs")
+local Fmt = require("kulala.formatter.fmt")
 local X = require("unit.behaviours.cli_doubles")
-
--- The formatter reads its version from this package file; the same path is built by the formatter module.
-local FMT_PACKAGE = Fs.get_plugin_root_dir() .. "/../../fmt/package.json"
 
 local function http(...)
   return table.concat({ ... }, "\n")
@@ -47,20 +44,25 @@ local function shown(run)
 end
 
 describe("cli-results", function()
-  local saved_version
+  local saved_version, saved_node_abi
 
   before_each(function()
     D.install()
     X.install()
+    saved_node_abi = Fmt.node_abi
+    Fmt.node_abi = function()
+      return "131"
+    end
     rawset(vim.fn, "isdirectory", function(path)
       return is_dir(path) and 1 or 0
     end)
-    D.files[FMT_PACKAGE] = '{ "version": "1.0.0" }'
+    D.formatter_build_current('{ "version": "1.0.0" }')
     saved_version = Db.settings.fmt_build_ver_local
-    Db.settings.fmt_build_ver_local = "1.0.0"
+    Db.settings.fmt_build_ver_local = Fmt.build_identity()
   end)
 
   after_each(function()
+    Fmt.node_abi = saved_node_abi
     Db.settings.fmt_build_ver_local = saved_version
     X.reset()
     D.reset()

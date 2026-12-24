@@ -118,7 +118,7 @@ local function install_doubles()
 
   JS.executables = {
     node = { exists = true, path = "/unit/bin/node" },
-    npm = { exists = true, path = "/unit/bin/npm" },
+    pnpm = { exists = true, path = "/unit/bin/pnpm" },
   }
   DB.session.js_build_ver_repo = "1.0.0"
   DB.settings.js_build_ver_local = "1.0.0"
@@ -510,7 +510,7 @@ describe("Script execution order and runtimes", function()
     assert.equal("Hello from the resolver\n", last_response().script_pre_output)
   end)
 
-  -- @scenario specs/behaviours/script-execution.feature: JavaScript scripts stop with an install error when node or npm is missing
+  -- @scenario specs/behaviours/script-execution.feature: JavaScript scripts stop with an install error when node or pnpm is missing
   it("a JavaScript script stops with an install error when node is missing and prints nothing", function()
     JS.executables.node.exists = false
     local requests = doc([[
@@ -528,9 +528,9 @@ describe("Script execution order and runtimes", function()
     assert.equal("", last_response().script_pre_output)
   end)
 
-  -- @scenario specs/behaviours/script-execution.feature: JavaScript scripts stop with an install error when node or npm is missing
-  it("a JavaScript script stops with an install error when npm is missing and prints nothing", function()
-    JS.executables.npm.exists = false
+  -- @scenario specs/behaviours/script-execution.feature: JavaScript scripts stop with an install error when node or pnpm is missing
+  it("a JavaScript script stops with an install error when pnpm is missing and prints nothing", function()
+    JS.executables.pnpm.exists = false
     local requests = doc([[
       < {%
         client.log("ab".toUpperCase())
@@ -541,7 +541,7 @@ describe("Script execution order and runtimes", function()
 
     run(requests, 1)
 
-    assert.is_true(logged("npm not found, please install nodejs", vim.log.levels.ERROR))
+    assert.is_true(logged("pnpm not found, please install pnpm", vim.log.levels.ERROR))
     assert.equal(0, #world.node_runs)
     assert.equal("", last_response().script_pre_output)
   end)
@@ -550,6 +550,9 @@ describe("Script execution order and runtimes", function()
   it("the first JavaScript run installs and builds the support package, then runs the script", function()
     world.js_built = false
     DB.settings.js_build_ver_local = nil
+    stub(FS, "delete_dir", function()
+      return true
+    end)
     stub(FS, "copy_dir", function()
       step("copy support package")
     end)
@@ -562,9 +565,9 @@ describe("Script execution order and runtimes", function()
       }
     end)
     stub(Shell, "run", function(cmd, _, callback)
-      step(cmd[2] == "clean-install" and "npm clean-install" or "npm run build")
+      step(vim.tbl_contains(cmd, "install") and "pnpm install" or "pnpm run build")
       vim.schedule(function()
-        if cmd[2] == "run" then world.js_built = true end
+        if cmd[#cmd] == "build" then world.js_built = true end
         callback { code = 0 }
       end)
       return { wait = function() end }
@@ -589,10 +592,10 @@ describe("Script execution order and runtimes", function()
     JS.run("pre_request", data)
 
     local install = index_of(function(e)
-      return e.kind == "step" and e.text == "npm clean-install"
+      return e.kind == "step" and e.text == "pnpm install"
     end)
     local build = index_of(function(e)
-      return e.kind == "step" and e.text == "npm run build"
+      return e.kind == "step" and e.text == "pnpm run build"
     end)
     local progress = index_of(function(e)
       return e.kind == "step" and e.text:find("^progress: Installing")

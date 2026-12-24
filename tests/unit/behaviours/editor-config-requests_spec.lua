@@ -321,7 +321,7 @@ describe("Request sending options", function()
       return "/opt/lib/node"
     end
     JS.executables.node = { exists = true, path = "/usr/bin/node" }
-    JS.executables.npm = { exists = true, path = "/usr/bin/npm" }
+    JS.executables.pnpm = { exists = true, path = "/usr/bin/pnpm" }
     stub(JS, "install_dependencies", function()
       return true
     end)

@@ -115,6 +115,12 @@ function M.install()
     M.files[path] = nil
     return true
   end)
+  hook(Fs, "delete_dir", function(path)
+    for file in pairs(M.files) do
+      if file:sub(1, #path + 1) == path .. "/" then M.files[file] = nil end
+    end
+    return true
+  end)
   hook(Fs, "find_file_in_parent_dirs", function(name)
     return M.find_upward(name)[1]
   end)
@@ -264,6 +270,20 @@ end
 -- The URL that a sent command carries (its last argument).
 function M.url_of(cmd)
   return cmd[#cmd]
+end
+
+-- The kulala-fmt build inputs as the repository ships them: the submodule package, and an overlay whose one file
+-- matches its manifest. The built formatter is present too, so a formatter check finds the build current.
+local FMT_ROOT = Fs.get_plugin_root_dir()
+local FMT_OVERLAY = Fs.join_paths(FMT_ROOT, "formatter", "fmt-overlay")
+local FMT_CLI = Fs.join_paths(Fs.join_paths(Fs.get_plugin_tmp_dir(), "fmt"), "dist", "cli.cjs")
+
+function M.formatter_build_current(package_text)
+  M.files[FMT_ROOT .. "/../../fmt/package.json"] = package_text
+  M.files[FMT_OVERLAY .. "/package.json"] = "overlay package"
+  M.files[FMT_OVERLAY .. "/manifest.json"] =
+    vim.json.encode { files = { ["package.json"] = vim.fn.sha256("overlay package") } }
+  M.files[FMT_CLI] = "built"
 end
 
 return M

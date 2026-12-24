@@ -32,12 +32,20 @@ List of requirements for using kulala.
 
 (Only required for formatted JSON responses)
 
-## prettier
+## oxfmt
 
-- [prettier](https://prettier.io) 
-- [prettierd](https://github.com/fsouza/prettierd) - preferred for better performance
+- [oxfmt](https://oxc.rs/docs/guide/usage/formatter)
 
 (Required for formatting HTML, JS, GraphQL)
+
+## Node.js and pnpm
+
+- [Node.js](https://nodejs.org/) (24.24.0 is the version this project pins)
+- [pnpm](https://pnpm.io/) (12.29.0 is the version this project pins)
+
+(Required for JavaScript scripts, and for the formatter and converter. The first use of each builds its support
+package with pnpm. The formatter and converter build also compiles the native grammar with node-gyp, which needs a
+C/C++ toolchain and Python 3.)
 
 ## xmllint
 

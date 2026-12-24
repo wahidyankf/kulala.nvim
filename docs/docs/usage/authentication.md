@@ -520,7 +520,10 @@ Specify a shell command to open a browser/app to intercept `Redirect URL`. Accep
 
 ##### Example:
 
-In `lua/kulala/browser` you will find a working example of a custom Electron-based browser, that will open `Auth URL`, intercept `Redirect URL` (which does not have to point to localhost) and redirect the callback request to Kulala local HTTP server.  To install Electron - `npm install -g electron`.
+In `lua/kulala/browser` you will find a working example of a custom Electron-based browser, that will open `Auth URL`,
+intercept `Redirect URL` (which does not have to point to localhost) and redirect the callback request to Kulala local
+HTTP server. To install Electron, run `pnpm add -g electron`. The first run of `electron` downloads the Electron binary
+from GitHub, so that run needs network access.
 
 Add to your Authentication configuration:
 

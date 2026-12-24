@@ -5,7 +5,7 @@ export TERM=xterm-color
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 
-# Pinned tools (busted, stylua, prettier, jq, xmllint, yamllint) come first on PATH; scripts/bootstrap.sh fills them.
+# Pinned tools (busted, stylua, oxfmt, jq, xmllint, yamllint) come first on PATH; scripts/bootstrap.sh fills them.
 export PATH="$ROOT/.tests/tools/bin:$PATH"
 
 if ! command -v nvim &> /dev/null; then

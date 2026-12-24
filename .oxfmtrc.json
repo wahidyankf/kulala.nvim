@@ -5,7 +5,6 @@
     "node_modules/**",
     ".tests/**",
     "fmt/**",
-    "lua/kulala/parser/scripts/engines/javascript/lib/**",
     "tests/functional/scripts/**",
     "tests/functional/fixtures/**",
     "docs/static/import/**",

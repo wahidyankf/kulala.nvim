@@ -10,11 +10,11 @@ local Shell = require("kulala.cmd.shell_utils")
 
 local M = {}
 
--- The Node and npm executables, looked up once when the engine loads.
+-- The Node and pnpm executables, looked up once when the engine loads.
 -- A unit test replaces these fields (tests/unit/README.md).
 M.executables = {
   node = { exists = vim.fn.executable("node") == 1, path = vim.fn.exepath("node") },
-  npm = { exists = vim.fn.executable("npm") == 1, path = vim.fn.exepath("npm") },
+  pnpm = { exists = vim.fn.executable("pnpm") == 1, path = vim.fn.exepath("pnpm") },
 }
 
 local SCRIPTS_DIR = FS.get_scripts_dir()
@@ -61,25 +61,41 @@ M.install_dependencies = function(wait)
   if not wait then cmd.queue:pause() end
 
   local co, cmd_install, cmd_build
+
+  -- A failed step, or one that cannot start, releases the engine: the flag clears and the paused queue is
+  -- cleared, so the next script run tries the install again. The queue is kept when the caller waits, since that
+  -- caller owns it. The state changes run on the main loop, as the success path's do.
+  local function fail()
+    vim.schedule(function()
+      progress.hide()
+      vim.g.kulala_js_installing = false
+      if not wait then cmd.queue:reset() end
+    end)
+  end
+
   co = coroutine.create(function()
+    -- The build directory only: global_variables.json sits one level above it and must survive the rebuild.
+    FS.delete_dir(SCRIPTS_BUILD_DIR)
     FS.copy_dir(BASE_DIR, SCRIPTS_BUILD_DIR)
 
     cmd_install = Shell.run(
-      { M.executables.npm.path, "clean-install", "--prefix", SCRIPTS_BUILD_DIR },
-      { err_msg = "JS dependencies install failed: ", on_error = progress.hide },
+      { M.executables.pnpm.path, "--dir", SCRIPTS_BUILD_DIR, "install", "--frozen-lockfile", "--ignore-scripts" },
+      { err_msg = "JS dependencies install failed: ", on_error = fail },
       function()
         Async.co_resume(co)
       end
     )
+    if not cmd_install then return fail() end
     Async.co_yield(co)
 
     cmd_build = Shell.run(
-      { M.executables.npm.path, "run", "build", "--prefix", SCRIPTS_BUILD_DIR },
-      { err_msg = "JS dependencies build failed: ", on_error = progress.hide },
+      { M.executables.pnpm.path, "--dir", SCRIPTS_BUILD_DIR, "run", "build" },
+      { err_msg = "JS dependencies build failed: ", on_error = fail },
       function()
         Async.co_resume(co)
       end
     )
+    if not cmd_build then return fail() end
     Async.co_yield(co)
 
     Async.co_wrap(co, function()
@@ -185,7 +201,7 @@ M.run = function(type, data)
 
   if scripts_is_empty(data) then return end
   if not M.executables.node.exists then return Logger.error("node not found, please install nodejs") end
-  if not M.executables.npm.exists then return Logger.error("npm not found, please install nodejs") end
+  if not M.executables.pnpm.exists then return Logger.error("pnpm not found, please install pnpm") end
 
   if not M.install_dependencies() then return end
 

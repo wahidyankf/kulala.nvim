@@ -180,7 +180,8 @@ The tests run at three levels.
 
 Run the targets with `bash scripts/run.sh <target>`.
 
-- `test:quick` runs luacheck, yamllint, the unit tests with the coverage floor, and the behaviour coverage check.
+- `test:quick` runs luacheck, yamllint, the unit tests with the coverage floor, the script engine parity test,
+  the converter overlay check, the case-name check, and the behaviour coverage check.
 - `test:integration` runs the busted suites in `tests/functional` and `tests/integration`, whichever exist.
 - `test:e2e` runs the end-to-end suite in `tests/e2e`.
 - `test:behaviour:coverage` checks the behaviour corpus statically. It runs no test.
