@@ -17,6 +17,7 @@ interface Expected {
 
 interface RunResult {
   asserts: unknown;
+  globals: unknown;
   status: number | null;
   stderr: string;
   stdout: string;
@@ -24,6 +25,8 @@ interface RunResult {
 
 interface RunOptions {
   body?: boolean;
+  // Saved global variables, written before the script runs, as an earlier run would have left them.
+  globals?: Readonly<Record<string, unknown>>;
 }
 
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -48,6 +51,9 @@ const runScript = (phase: string, script: string, options: Readonly<RunOptions> 
       }
     }
     writeFileSync(path.join(root, 'req', 'request_variables.json'), '{"TOKEN_RAW":"tok"}');
+    if (options.globals !== undefined) {
+      writeFileSync(path.join(root, 'req', 'global_variables.json'), JSON.stringify(options.globals));
+    }
     const bundle = readFileSync(path.join(DIST, `${phase}.js`), 'utf8');
     const file = path.join(sub, 's.js');
     writeFileSync(file, `${bundle}\n${script}`);
@@ -58,8 +64,11 @@ const runScript = (phase: string, script: string, options: Readonly<RunOptions> 
     });
     const assertsFile = path.join(root, 'request_asserts.json');
     const asserts: unknown = existsSync(assertsFile) ? JSON.parse(readFileSync(assertsFile, 'utf8')) : null;
+    const globalsFile = path.join(root, 'req', 'global_variables.json');
+    const globals: unknown = existsSync(globalsFile) ? JSON.parse(readFileSync(globalsFile, 'utf8')) : null;
     return {
       asserts,
+      globals,
       status: run.status,
       stderr: run.stderr.split(root).join('<root>'),
       stdout: run.stdout.split(root).join('<root>'),
@@ -210,6 +219,17 @@ await describe('script engine parity with the npm build', async () => {
       });
     }),
   );
+
+  await it('keeps every saved global variable when a script sets one, whatever the type of the others', () => {
+    const actual = runScript(
+      'pre_request',
+      'console.log(client.global.get("count") === 5 ? "count kept" : "count lost"); client.global.set("added", "yes");',
+      { globals: { count: 5, keep: 'text', nested: { x: 1 } } },
+    );
+    assert.equal(actual.status, 0);
+    assert.equal(actual.stdout, 'count kept\n');
+    assert.deepEqual(actual.globals, { added: 'yes', count: 5, keep: 'text', nested: { x: 1 } });
+  });
 
   await it('fails a bodyHas on a missing body with the same error as before', () => {
     const actual = runScript('post_request', 'client.assert.bodyHas("x");', { body: false });

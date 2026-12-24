@@ -8,7 +8,9 @@ import { BUNDLE_DIR } from './bundle.js';
 // client.global is synchronous because scripts read a value on the line that follows the write.
 const GLOBAL_VARIABLES_FILEPATH = path.join(BUNDLE_DIR, '..', 'global_variables.json');
 
-type GlobalVariables = Record<string, string>;
+// A script is plain JavaScript, so a saved value can be a string, a number or an object. The values stay unknown here, and a
+// reader narrows the ones it needs. Only the file must be an object: one value of another type never discards the rest.
+type GlobalVariables = Record<string, unknown>;
 
 const isGlobalVariables = (value: unknown): value is GlobalVariables => typeof value === 'object' && value !== null;
 
@@ -40,12 +42,12 @@ export const Client = {
     clearAll: (): void => {
       fs.writeFileSync(GLOBAL_VARIABLES_FILEPATH, '{}');
     },
-    get: (key: string): string | undefined => getGlobalVariables()[key],
+    get: (key: string): unknown => getGlobalVariables()[key],
     isEmpty: (): boolean => {
       const noItemsInObject = 0;
       return Object.keys(getGlobalVariables()).length === noItemsInObject;
     },
-    set: (key: string, value: string): void => {
+    set: (key: string, value: unknown): void => {
       const json = getGlobalVariables();
       json[key] = value;
       writeGlobalVariables(json);
