@@ -425,7 +425,7 @@ function M.start_tls(server, hosts)
   local port
   local proxy = M.track(vim.system({
     M.node_binary(),
-    debug.getinfo(1, "S").source:sub(2):gsub("[^/]*$", "") .. "tls_proxy.js",
+    debug.getinfo(1, "S").source:sub(2):gsub("[^/]*$", "") .. "tls-proxy.mjs",
     cert,
     key,
     tostring(server.port),

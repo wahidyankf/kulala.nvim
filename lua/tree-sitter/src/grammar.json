@@ -269,7 +269,8 @@
             "value": 9,
             "content": {
               "type": "PATTERN",
-              "value": "###+\\p{Zs}*"
+              "value": "###+\\p{Zs}*",
+              "flags": "u"
             }
           }
         },

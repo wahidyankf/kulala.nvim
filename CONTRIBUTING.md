@@ -74,12 +74,15 @@ When writing code, please follow these configurations:
 - [luacheck](./.luacheckrc): the `lint-luacheck` gate.
 - [EditorConfig](./.editorconfig)
 - [yamllint](./.yamllint.yaml): the `lint-yamllint` gate.
+- [oxlint](./.oxlintrc.json): the `js-lint` gate, the canonical configuration, over every tracked JavaScript and TypeScript file the repository owns.
+- [oxfmt](./.oxfmtrc.json): the `js-format` gate, over the JavaScript, TypeScript, and package JSON the repository owns.
 
 The pull-request gate runs these checks, so you do not need to run them by hand, though `test:quick` runs two of them.
 
 ## Setting up your environment
 
-You need Linux on x86_64, `git`, `curl`, `gcc`, `python3`, `node`, `npm`, `tar`, and `sha256sum`.
+You need Linux on x86_64, `git`, `curl`, `gcc`, `python3`, `tar`, `sha256sum`, and [mise](https://mise.jdx.dev).
+Run `mise install` in the checkout. `mise.toml` pins Node 24.24.0 and pnpm 12.29.0, and `bootstrap.sh` refuses any other version.
 Windows is not a test platform: the runner is bash-only, and the pinned tools are for x86_64 Linux.
 
 1. Run `bash scripts/bootstrap.sh`. It fills `.tests/` with the pinned tools and sets `core.hooksPath` to `.githooks`.
@@ -122,6 +125,9 @@ Run `bash scripts/run.sh list` to print it.
 | `pull-request` | `format-verify` | check | `bash scripts/format-verify.sh` | `format-verify` |
 | `pull-request` | `lint-luacheck` | check | `luacheck lua tests` | `lint-luacheck` |
 | `pull-request` | `lint-yamllint` | check | `bash scripts/lint-yaml.sh` | `lint-yamllint` |
+| `pull-request` | `js-format` | check | `bash scripts/js-format-verify.sh` | `js-format` |
+| `pull-request` | `js-lint` | check | `bash scripts/js-lint.sh` | `js-lint` |
+| `pull-request` | `typecheck` | check | `bash scripts/typecheck.sh` | `typecheck` |
 | `pull-request` | `docs-vale` | check | `bash scripts/lint.sh check-docs` | `docs-vale` |
 | `pull-request` | `docs-generated` | check | `bash scripts/docs-generated.sh` | `docs-generated` |
 | `pull-request` | `commit-messages` | check | `bash scripts/check-commit-range.sh` | `commit-messages` |

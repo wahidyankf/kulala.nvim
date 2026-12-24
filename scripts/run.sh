@@ -7,7 +7,7 @@
 #   run.sh script-tests                                the self-tests of scripts/*.test.sh
 #   run.sh test:quick | test:integration | test:e2e | test:behaviour:coverage
 # test:e2e is not a registry entry: its workflow runs it on a schedule and on main, never per pull request. Typecheck is
-# not adopted: no type checker is pinned, so no typecheck target exists and none stands in for one.
+# a registry entry, the typecheck gate (scripts/typecheck.sh), not a test target.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -158,7 +158,7 @@ test_behaviour_coverage() {
 }
 
 # test:quick: the fast local set, in the contract's order (C14). The lint entries run from the registry, so their commands
-# are declared once. The unit run is instrumented (C15); the floor reads its report alone. No typecheck is adopted.
+# are declared once. The unit run is instrumented (C15); the floor reads its report alone. The typecheck gate is a registry entry, not a test target.
 test_quick() {
   run_entry lint-luacheck
   run_entry lint-yamllint

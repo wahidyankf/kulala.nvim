@@ -7,11 +7,12 @@ It is a fork of Kulala. See [Fork Policy](#fork-policy).
 
 ## Bootstrap
 
-- `bash scripts/bootstrap.sh` fills `.tests/` with the pinned tools and sets `core.hooksPath` to `.githooks`.
-  It is the only network step, apart from the pinned `./rhino`, which downloads itself on first use.
-  Re-running it changes nothing once tools are present. Its last step generates this machine's agent adapters.
+- Install the pinned Node and pnpm first with `mise install`.
+- `bash scripts/bootstrap.sh` fills `.tests/` with the pinned tools, runs the frozen installs, and sets `core.hooksPath` to
+  `.githooks`. Its network use is the installs and the pinned `./rhino`, which downloads itself on first use.
 - `bash scripts/run.sh health` checks the hooks path, the hook files, and the pinned tools.
-- Pinned versions live in `scripts/tool-pins.conf`. Linux x86_64 only.
+- Pins: `mise.toml` (Node, pnpm), `scripts/tool-pins.conf` (fetched tools), and each `package.json`'s lockfile.
+  Linux x86_64 only.
 
 ## Runner and Registry
 
@@ -109,7 +110,7 @@ never shaped to ease an upstream merge, and no pull request goes to upstream.
 - Never open a `*.local.yml` file, an environment file, or a `secrets` or `credentials` folder, and never print
   environment variables.
 - Keep agent files out of `lua/`, `doc/`, `docs/`, `README.md`, and `NEWS.md`. `.gitattributes` keeps them out of
-  the release source archives.
+  release archives.
 
 ## Local Context
 

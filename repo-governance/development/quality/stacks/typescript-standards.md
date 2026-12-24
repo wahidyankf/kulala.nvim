@@ -63,7 +63,7 @@ returned, or given a rejection handler, since a floating promise's rejection esc
 
 ## Gates
 
-- **Type check:** the compiler over the whole project, emitting nothing.
+- **Type check:** the compiler over the whole project, emitting nothing; this repository runs it as the `typecheck` gate.
 - **Lint:** a type-aware linter's recommended type-checked rules, the typing and promise rules above, explicit function
   return types, and `PascalCase` names for interfaces and type aliases.
 - **Format:** one formatter, with overlapping lint rules disabled so they never conflict.
@@ -76,16 +76,15 @@ and any higher floor is recorded under [Layers and Adapters][catalog-002-layers-
 
 ## Illustrative Example
 
-`typescript-eslint`'s type-checked configuration enforces `no-explicit-any`, the `no-unsafe-*` rules,
-`no-non-null-assertion`, and `no-floating-promises`; Prettier formats, with `eslint-config-prettier` disabling
-overlapping rules; `tsc --noEmit` type-checks.
+oxlint's type-aware rules enforce `no-explicit-any`, the `no-unsafe-*` rules, `no-non-null-assertion`, and
+`no-floating-promises`; oxfmt formats; `tsc --noEmit` type-checks.
 
 ## Hermetic Unit Tests
 
 A lint override whose files glob matches only unit-test files bans what reaches outside the process:
 `no-restricted-imports` for modules such as `node:fs`, `node:child_process`, `node:net`, and `node:http`, and
 `no-restricted-globals` for `fetch` and `process`, with `no-restricted-properties` for `Date.now` and `Math.random`.
-Biome's `noRestrictedImports` and `noRestrictedGlobals` serve the same purpose.
+oxlint's rules of the same names serve the same purpose.
 
 ## Enforcement
 

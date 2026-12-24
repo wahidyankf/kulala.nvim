@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["**/*.ts", "**/*.js", "**/*.mjs", "**/*.cjs", ".pi/**/*.js", ".pi/**/*.mjs", ".opencode/**/*.ts"],
+  "exclude": [
+    "tests/functional/scripts",
+    "node_modules",
+    ".tests",
+    "docs",
+    "fmt",
+    "lua/kulala/parser/scripts/engines/javascript/lib",
+    "tests/tools/node_modules"
+  ]
+}

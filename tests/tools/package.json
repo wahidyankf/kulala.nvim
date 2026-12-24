@@ -1,9 +1,10 @@
 {
   "name": "kulala-test-tools",
   "private": true,
-  "description": "Pinned Node test tools; scripts/bootstrap.sh installs them into .tests/tools.",
+  "description": "Pinned runtime-facing tools for the test runner: npm and prettier stay until the plugin runtime moves to pnpm and oxfmt. scripts/bootstrap.sh installs them into .tests/tools with pnpm.",
   "devDependencies": {
     "npm": "11.13.0",
     "prettier": "3.10.1"
-  }
+  },
+  "packageManager": "pnpm@12.29.0"
 }

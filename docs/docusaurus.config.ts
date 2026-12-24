@@ -1,122 +1,115 @@
-import { themes as prismThemes } from "prism-react-renderer";
-import type { Config } from "@docusaurus/types";
-import type * as Preset from "@docusaurus/preset-classic";
+import type { Options, ThemeConfig } from '@docusaurus/preset-classic';
+import type { Config } from '@docusaurus/types';
+import { themes as prismThemes } from 'prism-react-renderer';
 
 const config: Config = {
-  title: "Kulala.nvim",
-  tagline: "A minimal 🤏 HTTP-client 🐼 interface 🖥️ for Neovim ❤️.",
-  favicon: "img/favicon.png",
-
-  url: "https://kulala.mwco.app",
-  baseUrl: "/",
-
-  organizationName: "mistweaverco",
-  projectName: "kulala.nvim",
-
-  onBrokenLinks: "throw",
-  onBrokenMarkdownLinks: "warn",
-
+  baseUrl: '/',
+  favicon: 'img/favicon.png',
   i18n: {
-    defaultLocale: "en",
-    locales: ["en"],
+    defaultLocale: 'en',
+    locales: ['en'],
   },
-
-  plugins: [require.resolve("docusaurus-lunr-search")],
-
+  onBrokenLinks: 'throw',
+  onBrokenMarkdownLinks: 'warn',
+  organizationName: 'mistweaverco',
+  plugins: ['docusaurus-lunr-search'],
   presets: [
     [
-      "@docusaurus/preset-classic",
+      '@docusaurus/preset-classic',
       {
         docs: {
-          sidebarPath: "./sidebars.ts",
-          editUrl: "https://github.com/mistweaverco/kulala.nvim/blob/main/docs",
+          editUrl: 'https://github.com/mistweaverco/kulala.nvim/blob/main/docs',
+          sidebarPath: './sidebars.ts',
         },
         theme: {
-          customCss: "./src/css/custom.css",
+          customCss: './src/css/custom.css',
         },
-      } satisfies Preset.Options,
+      } satisfies Options,
     ],
   ],
-
+  projectName: 'kulala.nvim',
+  tagline: 'A minimal 🤏 HTTP-client 🐼 interface 🖥️ for Neovim ❤️.',
   themeConfig: {
-    image: "img/kulala-social-card.png",
     docs: {
       sidebar: {
         autoCollapseCategories: true,
       },
     },
-    navbar: {
-      title: "Kulala.nvim",
-      logo: {
-        alt: "Kulala.nvim Logo",
-        src: "img/logo.svg",
-      },
-      items: [
-        {
-          position: "left",
-          label: "Configuration",
-          to: "/docs/getting-started/configuration-options",
-        },
-        {
-          position: "left",
-          label: "Usage",
-          to: "/docs/usage",
-        },
-        {
-          position: "left",
-          label: "Scripts",
-          to: "/docs/scripts/overview",
-        },
-        {
-          href: "https://github.com/mistweaverco/kulala.nvim",
-          label: "GitHub",
-          position: "right",
-        },
-      ],
-    },
     footer: {
-      style: "dark",
+      copyright: `Copyright © ${new Date().getFullYear()} mistweaverco.`,
       links: [
         {
-          title: "Docs",
           items: [
             {
-              label: "Install",
-              to: "/docs/getting-started/install",
+              label: 'Install',
+              to: '/docs/getting-started/install',
             },
             {
-              label: "Usage",
-              to: "/docs/usage",
+              label: 'Usage',
+              to: '/docs/usage',
             },
           ],
+          title: 'Docs',
         },
         {
-          title: "Community",
           items: [
             {
-              label: "Discord",
-              href: "https://discord.gg/QyVQmfY4Rt",
+              href: 'https://discord.gg/QyVQmfY4Rt',
+              label: 'Discord',
             },
           ],
+          title: 'Community',
         },
         {
-          title: "More",
           items: [
             {
-              label: "GitHub",
-              href: "https://github.com/mistweaverco/kulala.nvim",
+              href: 'https://github.com/mistweaverco/kulala.nvim',
+              label: 'GitHub',
             },
           ],
+          title: 'More',
         },
       ],
-      copyright: `Copyright © ${new Date().getFullYear()} mistweaverco.`,
+      style: 'dark',
+    },
+    image: 'img/kulala-social-card.png',
+    navbar: {
+      items: [
+        {
+          label: 'Configuration',
+          position: 'left',
+          to: '/docs/getting-started/configuration-options',
+        },
+        {
+          label: 'Usage',
+          position: 'left',
+          to: '/docs/usage',
+        },
+        {
+          label: 'Scripts',
+          position: 'left',
+          to: '/docs/scripts/overview',
+        },
+        {
+          href: 'https://github.com/mistweaverco/kulala.nvim',
+          label: 'GitHub',
+          position: 'right',
+        },
+      ],
+      logo: {
+        alt: 'Kulala.nvim Logo',
+        src: 'img/logo.svg',
+      },
+      title: 'Kulala.nvim',
     },
     prism: {
-      theme: prismThemes.github,
+      additionalLanguages: ['lua', 'http', 'json'],
       darkTheme: prismThemes.dracula,
-      additionalLanguages: ["lua", "http", "json"],
+      theme: prismThemes.github,
     },
-  } satisfies Preset.ThemeConfig,
+  } satisfies ThemeConfig,
+  title: 'Kulala.nvim',
+  url: 'https://kulala.mwco.app',
 };
 
 export default config;

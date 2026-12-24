@@ -5,7 +5,6 @@
 
 node_modules
 package-lock.json
-!/tests/tools/package-lock.json
 
 *graphql-schema.json
 

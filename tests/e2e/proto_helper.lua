@@ -181,13 +181,13 @@ function M.form(body)
   return out
 end
 
----Starts a node process, the TLS terminator of e2e/mtls_proxy.js or e2e/tls_proxy.js, and waits for its port.
+---Starts a node process, the TLS terminator of e2e/mtls-proxy.mjs or e2e/tls-proxy.mjs, and waits for its port.
 ---@param args string[] the arguments after the script
----@param script? string the file name in this folder, default mtls_proxy.js
+---@param script? string the file name in this folder, default mtls-proxy.mjs
 ---@return table with port and stop()
 function M.start_node_proxy(args, script)
   local port
-  local command = { helper.node_binary(), E2E_DIR .. "/" .. (script or "mtls_proxy.js") }
+  local command = { helper.node_binary(), E2E_DIR .. "/" .. (script or "mtls-proxy.mjs") }
   vim.list_extend(command, args)
   local proxy = helper.track(vim.system(command, {
     stdout = function(_, data)

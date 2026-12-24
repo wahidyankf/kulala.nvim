@@ -1,3 +1,6 @@
+-- Writes docs/docs/index.md, the table of contents that the Vimdoc build turns into kulala.index.txt.
+-- It reads docs/sidebars.ts line by line. Each category is one object at the top of defaultSidebar, and the keys inside
+-- an object may come in any order: a section is opened by its opening brace, not by its label line.
 local path = "docs/sidebars.ts"
 local toc_path = "docs/docs/index.md"
 
@@ -20,22 +23,27 @@ local current_section = nil
 local is_items = false
 
 for line in sidebars:lines() do
-  if line:match("^%s*label:") then
-    table.insert(sections, current_section)
+  if line:match("^    {%s*$") then
     current_section = section()
-    current_section.label = line:match("^%s*label: ['\"](.*)[\"']")
+    table.insert(sections, current_section)
+    is_items = false
+  elseif current_section == nil then
+    -- Lines before the first category are the sidebar's header and carry no section.
+  elseif line:match("^%s*label:") then
+    current_section.label = line:match("^%s*label: ['\"](.*)['\"]")
   elseif line:match("^%s*description:") then
     current_section.description = line:match("^%s*description: [\"'](.*)[\"']")
   elseif line:match("^%s*items:") then
     is_items = true
-  elseif is_items then
-    table.insert(current_section.items, line:match("^%s*[\"'](.*)[\"']"))
   elseif is_items and line:match("^%s*%]") then
     is_items = false
+  elseif is_items then
+    local item = line:match("^%s*[\"'](.*)[\"']")
+    if item then table.insert(current_section.items, item) end
   end
 end
 
-table.insert(sections, current_section)
+sidebars:close()
 
 local template = [[
 # Kulala.nvim Documentation
@@ -55,5 +63,6 @@ for _, section in ipairs(sections) do
   end
 end
 
-io.open(toc_path, "w"):write(template)
-sidebars:close()
+local out = io.open(toc_path, "w")
+out:write(template)
+out:close()

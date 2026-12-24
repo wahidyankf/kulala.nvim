@@ -2,4 +2,4 @@
 
 set -euo pipefail
 
-cd docs && npm ci && npm run build
+cd docs && pnpm install --frozen-lockfile && pnpm run build
