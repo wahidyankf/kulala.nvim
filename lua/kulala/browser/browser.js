@@ -37,6 +37,16 @@ const reportFailure = (error) => {
 };
 
 /**
+ * Reports a failed page load. A load that a newer load supersedes is aborted, and an abort is not a failure.
+ * @param {unknown} error - the reason the load failed
+ */
+const reportLoadFailure = (error) => {
+  if (!String(error).includes('ERR_ABORTED')) {
+    reportFailure(error);
+  }
+};
+
+/**
  * Starts a step without waiting for it. A failure goes to onFailure, so no rejection is left unhandled.
  * @param {() => Promise<void>} step - the work to start
  * @param {(error: unknown) => void} onFailure - receives the reason the step failed
@@ -82,7 +92,7 @@ async function createWindow() {
       for (const [key, value] of interceptedUrl.searchParams) {
         newCallbackUrl.searchParams.append(key, value);
       }
-      startInBackground(() => mainWindow.loadURL(newCallbackUrl.toString()), reportFailure);
+      startInBackground(() => mainWindow.loadURL(newCallbackUrl.toString()), reportLoadFailure);
     }
   });
 
@@ -108,7 +118,8 @@ async function createWindow() {
     startInBackground(closeWhenReceived, reportFailure);
   });
 
-  await mainWindow.loadURL(String(authorizeUrl));
+  // A redirect that arrives at once supersedes this load, so it runs in the background and only a real failure is reported.
+  startInBackground(() => mainWindow.loadURL(String(authorizeUrl)), reportLoadFailure);
 }
 
 // The listeners are registered before the first window starts, so no event can be missed while it loads.
@@ -123,7 +134,7 @@ app.on('activate', () => {
 });
 
 /**
- * A failure to start the first window ends the process with status 1, as an unhandled rejection did before.
+ * A failure to set up the first window ends the process with status 1: no window is open, so nothing else would end it.
  * @param {unknown} error - the reason the start failed
  */
 const startFailed = (error) => {

@@ -16,7 +16,10 @@ rules they cite, the Lua and shell standards, and the machine-local customizatio
 from ose-rules at commit `3fc68b4`. A copied rule links to the catalog at that commit for a document this repository did
 not adopt. No plan system was adopted.
 
-Two sections of the adopted TypeScript standard were refreshed by explicit edit: its Illustrative Example, which now names oxlint and oxfmt as the wording of ose-rules commit eda892551f44e4a07ef7b661b52dc571e11862bd carries, and its Gates section, whose type check bullet names the `typecheck` gate here. The rest of that document still matches the adoption commit.
+Three sections of the adopted TypeScript standard were refreshed by explicit edit: its Gates section, whose type check
+bullet names the `typecheck` gate here; its Illustrative Example, which now names oxlint and oxfmt as the wording of
+ose-rules commit eda892551f44e4a07ef7b661b52dc571e11862bd carries; and its Hermetic Unit Tests section, which names
+oxlint's rules where the standard named Biome's. The rest of that document still matches the adoption commit.
 
 ## Authorization
 

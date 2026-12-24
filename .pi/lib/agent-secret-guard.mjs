@@ -55,10 +55,6 @@ function deny(reason) {
 
 /**
  * @param {unknown} value - any value the host sent
- * @returns {boolean} whether the value is a non-null, non-array object
- */
-/**
- * @param {unknown} value - any value
  * @returns {value is Record<string, unknown>} whether it is a non-null object that is not an array
  */
 const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
