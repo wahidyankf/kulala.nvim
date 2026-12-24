@@ -5,7 +5,7 @@ export interface RequestJson {
   body: string | object;
   body_computed: string | undefined;
   body_raw: string;
-  environment: Record<string, string>;
+  environment: Record<string, unknown>;
   headers: Record<string, string>;
   headers_raw: Record<string, string>;
   method: string;

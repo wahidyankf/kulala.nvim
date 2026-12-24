@@ -41,7 +41,7 @@ const url = {
 };
 
 const environment = {
-  get: (name: string): string | null => {
+  get: (name: string): unknown => {
     if (name in req.environment) {
       return req.environment[name] ?? null;
     }

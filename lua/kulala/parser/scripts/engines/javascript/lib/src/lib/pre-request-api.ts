@@ -45,7 +45,7 @@ const environment = {
     const value = getObjectValueByPath(req.environment, name);
     return value === undefined ? null : value;
   },
-  getName: (name: string): string | null => {
+  getName: (name: string): unknown => {
     if (name in req.environment) {
       return req.environment[name] ?? null;
     }
