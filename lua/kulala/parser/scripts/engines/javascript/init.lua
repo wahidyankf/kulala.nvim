@@ -61,6 +61,18 @@ M.install_dependencies = function(wait)
   if not wait then cmd.queue:pause() end
 
   local co, cmd_install, cmd_build
+
+  -- A failed step, or one that cannot start, releases the engine: the flag clears and the paused queue is
+  -- cleared, so the next script run tries the install again. The queue is kept when the caller waits, since that
+  -- caller owns it. Process callbacks run outside the main loop, so the state changes are scheduled.
+  local function fail()
+    vim.schedule(function()
+      progress.hide()
+      vim.g.kulala_js_installing = false
+      if not wait then cmd.queue:reset() end
+    end)
+  end
+
   co = coroutine.create(function()
     -- The build directory only: global_variables.json sits one level above it and must survive the rebuild.
     FS.delete_dir(SCRIPTS_BUILD_DIR)
@@ -68,20 +80,22 @@ M.install_dependencies = function(wait)
 
     cmd_install = Shell.run(
       { M.executables.pnpm.path, "--dir", SCRIPTS_BUILD_DIR, "install", "--frozen-lockfile", "--ignore-scripts" },
-      { err_msg = "JS dependencies install failed: ", on_error = progress.hide },
+      { err_msg = "JS dependencies install failed: ", on_error = fail },
       function()
         Async.co_resume(co)
       end
     )
+    if not cmd_install then return fail() end
     Async.co_yield(co)
 
     cmd_build = Shell.run(
       { M.executables.pnpm.path, "--dir", SCRIPTS_BUILD_DIR, "run", "build" },
-      { err_msg = "JS dependencies build failed: ", on_error = progress.hide },
+      { err_msg = "JS dependencies build failed: ", on_error = fail },
       function()
         Async.co_resume(co)
       end
     )
+    if not cmd_build then return fail() end
     Async.co_yield(co)
 
     Async.co_wrap(co, function()

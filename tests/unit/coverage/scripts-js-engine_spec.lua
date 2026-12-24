@@ -1,6 +1,7 @@
 -- Plain unit spec for kulala.parser.scripts.engines.javascript (coverage batch c): the dependency install that a test
 -- waits for, and a script file that cannot be read. The file system, the process runner, the progress window and the
 -- settings write are doubled with stubs, so no file or process is touched.
+local Cmd = require("kulala.cmd")
 local Config = require("kulala.config")
 local DB = require("kulala.db")
 local FS = require("kulala.utils.fs")
@@ -11,8 +12,6 @@ local Shell = require("kulala.cmd.shell_utils")
 -- The paths are read when the spec loads: a test cannot read the file system, so the stdpath is read here.
 local BUILD_DIR = FS.get_tmp_scripts_build_dir()
 local ENGINE_LIB_DIR = FS.join_paths(FS.get_scripts_dir(), "engines", "javascript", "lib")
--- Loaded before any test: the install requires it, and the hermetic helper refuses a module first read during a test.
-require("kulala.cmd")
 
 describe("kulala.parser.scripts.engines.javascript dependencies and script files", function()
   local saved, snapshot
@@ -127,6 +126,76 @@ describe("kulala.parser.scripts.engines.javascript dependencies and script files
     end, 5)
 
     assert.same({ "delete " .. BUILD_DIR, "copy " .. ENGINE_LIB_DIR .. " -> " .. BUILD_DIR }, order)
+  end)
+
+  it("releases the engine and clears the paused queue when the build fails", function()
+    DB.session.js_build_ver_repo = "2.0.0"
+    DB.settings.js_build_ver_local = "1.0.0"
+    local hidden = 0
+    Cmd.queue:reset()
+    Cmd.queue:add({ request = {} }, function() end)
+
+    stub(FS, "delete_dir", function()
+      return true
+    end)
+    stub(FS, "copy_dir", function() end)
+    stub(Float, "create_progress_float", function()
+      return {
+        hide = function()
+          hidden = hidden + 1
+        end,
+      }
+    end)
+    stub(Shell, "run", function(cmd, opts, on_exit)
+      if vim.tbl_contains(cmd, "install") then
+        vim.schedule(on_exit)
+      else
+        vim.schedule(function()
+          opts.on_error { code = 1, stdout = "", stderr = "tsc failed" }
+        end)
+      end
+      return {
+        wait = function()
+          return {}
+        end,
+      }
+    end)
+
+    local status = JS.install_dependencies()
+    vim.wait(1000, function()
+      return vim.g.kulala_js_installing == false
+    end, 5)
+
+    assert.is_false(status)
+    assert.is_false(vim.g.kulala_js_installing)
+    assert.equal(1, hidden)
+    assert.equal("idle", Cmd.queue.status)
+    assert.same({}, Cmd.queue.tasks)
+  end)
+
+  it("releases the engine when a step cannot start", function()
+    DB.session.js_build_ver_repo = "2.0.0"
+    DB.settings.js_build_ver_local = "1.0.0"
+    stub(FS, "delete_dir", function()
+      return true
+    end)
+    stub(FS, "copy_dir", function() end)
+    stub(Float, "create_progress_float", function()
+      return {
+        hide = function() end,
+      }
+    end)
+    stub(Shell, "run", function()
+      return nil
+    end)
+
+    assert.is_false(JS.install_dependencies())
+    vim.wait(1000, function()
+      return vim.g.kulala_js_installing == false
+    end, 5)
+
+    assert.is_false(vim.g.kulala_js_installing)
+    assert.equal("idle", Cmd.queue.status)
   end)
 
   it("logs an external script that cannot be read and runs the phase without it", function()
