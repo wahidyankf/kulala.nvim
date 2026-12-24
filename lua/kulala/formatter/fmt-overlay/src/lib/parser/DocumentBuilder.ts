@@ -49,7 +49,7 @@ function splitGraphQLBody(body: string): {
     // Rejoin the JSON part if it was split
     const variables = parts.slice(1).join('');
     return {
-      query: parts[0].trim(),
+      query: (parts[0] ?? '').trim(),
       variables: variables.trim(),
     };
   }
@@ -218,10 +218,11 @@ async function buildBlock(block: Block, formatBody: boolean): Promise<string> {
 
 // The blocks are formatted one after another, so the first body that fails is the one reported.
 async function buildBlocksFrom(blocks: readonly Block[], index: number, formatBody: boolean): Promise<string> {
-  if (index >= blocks.length) {
+  const block = blocks.at(index);
+  if (block === undefined) {
     return '';
   }
-  const current = await buildBlock(blocks[index], formatBody);
+  const current = await buildBlock(block, formatBody);
   return `${current}${await buildBlocksFrom(blocks, index + 1, formatBody)}`;
 }
 
