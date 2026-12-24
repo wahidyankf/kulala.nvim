@@ -1,52 +1,60 @@
-import * as fs from 'fs';
-import * as path from 'path';
-import { Assert  } from './Assert';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const _GLOBAL_VARIABLES_FILEPATH = path.join(__dirname, '..', 'global_variables.json');
+import { Assert } from './assertions.js';
+import { BUNDLE_DIR } from './bundle.js';
 
-const getGlobalVariables = (): Record<string, string> => {
-  let json: Record<string, string> = {};
-  if (fs.existsSync(_GLOBAL_VARIABLES_FILEPATH)) {
-    json = JSON.parse(fs.readFileSync(_GLOBAL_VARIABLES_FILEPATH, { encoding: 'utf8' })) as Record<string, string>;
+// The script engine runs as a Node process, and its global-variables file sits beside the bundle.
+// client.global is synchronous because scripts read a value on the line that follows the write.
+const GLOBAL_VARIABLES_FILEPATH = path.join(BUNDLE_DIR, '..', 'global_variables.json');
+
+type GlobalVariables = Record<string, string>;
+
+const isGlobalVariables = (value: unknown): value is GlobalVariables => typeof value === 'object' && value !== null;
+
+const getGlobalVariables = (): GlobalVariables => {
+  if (!fs.existsSync(GLOBAL_VARIABLES_FILEPATH)) {
+    return {};
   }
-  return json;
+  const value: unknown = JSON.parse(fs.readFileSync(GLOBAL_VARIABLES_FILEPATH, { encoding: 'utf8' }));
+  return isGlobalVariables(value) ? value : {};
+};
+
+const writeGlobalVariables = (json: Readonly<GlobalVariables>): void => {
+  fs.writeFileSync(GLOBAL_VARIABLES_FILEPATH, JSON.stringify(json));
 };
 
 export const Client = {
-  log: (...args: unknown[]): void => {
-    console.log(...args);
-  },
-  test: (name: string, fn: () => void): void => {
-    Assert.test(name, fn);
-  },
   assert: Assert,
   exit: (): void => {
     process.exit();
   },
   global: {
-    set: function (key: string, value: string) {
+    clear: (key: string): void => {
+      const json = getGlobalVariables();
+      if (key in json) {
+        Reflect.deleteProperty(json, key);
+      }
+      writeGlobalVariables(json);
+    },
+    clearAll: (): void => {
+      fs.writeFileSync(GLOBAL_VARIABLES_FILEPATH, '{}');
+    },
+    get: (key: string): string | undefined => getGlobalVariables()[key],
+    isEmpty: (): boolean => {
+      const noItemsInObject = 0;
+      return Object.keys(getGlobalVariables()).length === noItemsInObject;
+    },
+    set: (key: string, value: string): void => {
       const json = getGlobalVariables();
       json[key] = value;
-      fs.writeFileSync(_GLOBAL_VARIABLES_FILEPATH, JSON.stringify(json));
+      writeGlobalVariables(json);
     },
-    get: function (key: string) {
-      const json = getGlobalVariables();
-      return json[key];
-    },
-    isEmpty: function () {
-      const noItemsInObject = 0;
-      const json = getGlobalVariables();
-      return Object.keys(json).length === noItemsInObject;
-    },
-    clear: function (key: string) {
-      const json = getGlobalVariables();
-      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
-      if (key in json) delete json[key];
-      fs.writeFileSync(_GLOBAL_VARIABLES_FILEPATH, JSON.stringify(json));
-    },
-    clearAll: function () {
-      fs.writeFileSync(_GLOBAL_VARIABLES_FILEPATH, '{}');
-    }
-  }
+  },
+  log: (...args: readonly unknown[]): void => {
+    console.log(...args);
+  },
+  test: (name: string | undefined, fn: () => void): void => {
+    Assert.test(name, fn);
+  },
 };
-

@@ -11,7 +11,7 @@ local FS = require("kulala.utils.fs")
 local GLOBALS = require("kulala.globals")
 local JS = require("kulala.parser.scripts.engines.javascript")
 
-local NODE, NPM = "/unit/bin/node", "/unit/bin/npm"
+local NODE, PNPM = "/unit/bin/node", "/unit/bin/pnpm"
 local CACHE_DIR = GLOBALS.BODY_FILE:match("^(.*)/[^/]+$") -- the plugin's cache folder, read once at load
 local URL = "https://api.example.com/item"
 
@@ -101,7 +101,7 @@ describe("script response object", function()
     saved_executables = JS.executables
     JS.executables = {
       node = { exists = true, path = NODE },
-      npm = { exists = true, path = NPM },
+      pnpm = { exists = true, path = PNPM },
     }
     -- A failure reported by the plugin would open a bug report; the double records it instead.
     swap(require("kulala.logger.bug_report"), "generate_bug_report", function(message)

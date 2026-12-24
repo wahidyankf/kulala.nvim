@@ -1,0 +1,19 @@
+{
+  "vendor_commit": "304929661c3aa218f1903376c6db5153b4ee443f",
+  "vendor_license_sha256": "9be55955a1292e7e0b31943c86edf8d173dce122219da900a48ee6cb9bc71491",
+  "revision": 2,
+  "proof": {
+    "corpus": "format and convert cases over .http, Postman, OpenAPI and Bruno inputs (30 cases)",
+    "result": "identical output and exit status to revision 1 on every case",
+    "previous_successful_proof_sha256": "de04c9b2106980063718a00112db5de31855f5be5fbc4d37a17c1c4c963c2b55"
+  },
+  "files": {
+    "package.json": "7f76d925b690f7cc686a7c6d5187089c30a5bbc67369077bb7fae3aa52eaa5ff",
+    "pnpm-lock.yaml": "d7d25e4c5ab11b017f8de87a7f8e95178fa62493ff8cc5649c0a59258b630982",
+    "pnpm-workspace.yaml": "da2c08296fdc6fe48fdde07a59a3e3f5673a35a3fd2d7daa84b2be91d8bb8cbb",
+    "rollup.config.js": "bb12b58f82e7014835955afce7374c9b1fb490c710c150fa54e8df63ba894375",
+    "tsconfig.json": "b04527bdf279348b5d2cc0065cb9bb0fd38b8a87f8091f75e29097a45ba94c03",
+    "src/lib/parser/DocumentBuilder.ts": "3e0174e61da5c723b158be93ec2af658ab60df05d3c779152dc27ef5941b84f6",
+    "src/lib/parser/document-types.ts": "7f585c4c04e4c36a7ef24233aae8dfedcb4b69b4ea76f393e396256f90e4dd4e"
+  }
+}

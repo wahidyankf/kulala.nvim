@@ -29,7 +29,7 @@ describe("kulala.parser.scripts.engines.javascript dependencies and script files
     }
     JS.executables = {
       node = { exists = true, path = "/unit/bin/node" },
-      npm = { exists = true, path = "/unit/bin/npm" },
+      pnpm = { exists = true, path = "/unit/bin/pnpm" },
     }
     vim.g.kulala_js_installing = nil
   end)
@@ -79,8 +79,8 @@ describe("kulala.parser.scripts.engines.javascript dependencies and script files
 
     assert.is_false(status)
     assert.equal(1, copies)
-    assert.equal("clean-install", commands[1][2])
-    assert.same({ "/unit/bin/npm", "run", "build" }, { commands[2][1], commands[2][2], commands[2][3] })
+    assert.equal("install", commands[1][4])
+    assert.same({ "/unit/bin/pnpm", "run", "build" }, { commands[2][1], commands[2][4], commands[2][5] })
     assert.equal("2.0.0", DB.settings.js_build_ver_local)
     assert.same({ "Javascript dependencies not found or are out of date.", "Javascript dependencies installed" }, infos)
   end)

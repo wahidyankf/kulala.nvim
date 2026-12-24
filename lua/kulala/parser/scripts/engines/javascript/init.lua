@@ -10,11 +10,11 @@ local Shell = require("kulala.cmd.shell_utils")
 
 local M = {}
 
--- The Node and npm executables, looked up once when the engine loads.
+-- The Node and pnpm executables, looked up once when the engine loads.
 -- A unit test replaces these fields (tests/unit/README.md).
 M.executables = {
   node = { exists = vim.fn.executable("node") == 1, path = vim.fn.exepath("node") },
-  npm = { exists = vim.fn.executable("npm") == 1, path = vim.fn.exepath("npm") },
+  pnpm = { exists = vim.fn.executable("pnpm") == 1, path = vim.fn.exepath("pnpm") },
 }
 
 local SCRIPTS_DIR = FS.get_scripts_dir()
@@ -65,7 +65,7 @@ M.install_dependencies = function(wait)
     FS.copy_dir(BASE_DIR, SCRIPTS_BUILD_DIR)
 
     cmd_install = Shell.run(
-      { M.executables.npm.path, "clean-install", "--prefix", SCRIPTS_BUILD_DIR },
+      { M.executables.pnpm.path, "--dir", SCRIPTS_BUILD_DIR, "install", "--frozen-lockfile", "--ignore-scripts" },
       { err_msg = "JS dependencies install failed: ", on_error = progress.hide },
       function()
         Async.co_resume(co)
@@ -74,7 +74,7 @@ M.install_dependencies = function(wait)
     Async.co_yield(co)
 
     cmd_build = Shell.run(
-      { M.executables.npm.path, "run", "build", "--prefix", SCRIPTS_BUILD_DIR },
+      { M.executables.pnpm.path, "--dir", SCRIPTS_BUILD_DIR, "run", "build" },
       { err_msg = "JS dependencies build failed: ", on_error = progress.hide },
       function()
         Async.co_resume(co)
@@ -185,7 +185,7 @@ M.run = function(type, data)
 
   if scripts_is_empty(data) then return end
   if not M.executables.node.exists then return Logger.error("node not found, please install nodejs") end
-  if not M.executables.npm.exists then return Logger.error("npm not found, please install nodejs") end
+  if not M.executables.pnpm.exists then return Logger.error("pnpm not found, please install pnpm") end
 
   if not M.install_dependencies() then return end
 

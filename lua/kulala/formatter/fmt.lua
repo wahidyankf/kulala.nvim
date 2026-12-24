@@ -1,4 +1,6 @@
--- Formatter using kulala-fmt (https://www.npmjs.com/package/kulala-fmt)
+-- Formatter and converter using kulala-fmt (https://github.com/mistweaverco/kulala-fmt). The plugin builds it with pnpm from
+-- the pinned fmt submodule, with the converter overlay in formatter/fmt-overlay applied to a build copy. The submodule
+-- itself stays unchanged.
 
 local Async = require("kulala.utils.async")
 local Db = require("kulala.db")
@@ -10,34 +12,123 @@ local Shell = require("kulala.cmd.shell_utils")
 local M = {}
 
 local FMT_DIR = Fs.get_plugin_root_dir() .. "/../../fmt"
+local OVERLAY_DIR = Fs.join_paths(Fs.get_plugin_root_dir(), "formatter", "fmt-overlay")
 local FMT_BUILD_DIR = Fs.join_paths(Fs.get_plugin_tmp_dir(), "fmt") -- .cache/nvim/kulala/fmt
+local FMT_CLI = Fs.join_paths(FMT_BUILD_DIR, "dist", "cli.cjs")
+local GRAMMAR_DIR = Fs.join_paths(FMT_BUILD_DIR, "node_modules", "@mistweaverco", "tree-sitter-kulala")
 
-local NPM_BIN = vim.fn.exepath("npm")
-local FMT_CMD = { NPM_BIN, "exec", "--prefix", FMT_BUILD_DIR, "--", "kulala-fmt" }
+local NODE_BIN = vim.fn.exepath("node")
+local PNPM_BIN = vim.fn.exepath("pnpm")
+local FMT_CMD = { NODE_BIN, FMT_CLI }
+
+---Reads the converter overlay: every file the manifest lists, each checked against its recorded digest. The build copies
+---exactly these bytes, so a file that differs from the manifest stops the build before it starts.
+---@return table<string, string>|nil files relative path to contents
+---@return string|nil reason why the overlay cannot be used
+M.read_overlay = function()
+  local manifest = Fs.read_json(Fs.join_paths(OVERLAY_DIR, "manifest.json"))
+  local digests = type(manifest) == "table" and type(manifest.files) == "table" and manifest.files or nil
+  if not digests or vim.tbl_isempty(digests) then return nil, "the overlay manifest lists no files" end
+
+  local files = {}
+  for relative, digest in pairs(digests) do
+    local content = Fs.read_file(Fs.join_paths(OVERLAY_DIR, relative), true)
+    if not content or vim.fn.sha256(content) ~= digest then
+      return nil, "overlay file does not match its manifest: " .. relative
+    end
+    files[relative] = content
+  end
+  return files
+end
+
+---The identity of one build: the overlay manifest, the submodule package, and the Node that builds the native grammar.
+---A build made from another identity, or from no identity, is rebuilt. A legacy npm build never matches.
+---@return string|nil identity nil when the build cannot start
+---@return string|nil reason why there is no identity
+M.build_identity = function()
+  if NODE_BIN == "" or PNPM_BIN == "" then return nil, "node and pnpm must be on the PATH" end
+
+  local _, overlay_reason = M.read_overlay()
+  if overlay_reason then return nil, overlay_reason end
+
+  local manifest = Fs.read_file(Fs.join_paths(OVERLAY_DIR, "manifest.json"))
+  local package = Fs.read_file(Fs.join_paths(FMT_DIR, "package.json"))
+  if not manifest or not package then return nil, "the fmt submodule or its overlay manifest is missing" end
+
+  return vim.fn.sha256(table.concat({ manifest, package, NODE_BIN }, "\0"))
+end
+
+---Copies the verified overlay files over the build copy of the submodule.
+---@return boolean|nil ok
+---@return string|nil reason why the overlay was not copied
+M.stage_overlay = function()
+  local files, reason = M.read_overlay()
+  if not files then return nil, reason end
+
+  for relative, content in pairs(files) do
+    local target = Fs.join_paths(FMT_BUILD_DIR, relative)
+    Fs.ensure_dir_exists(vim.fs.dirname(target))
+    if not Fs.write_file(target, content, false, true) then return nil, "could not write " .. relative end
+  end
+  return true
+end
 
 M.check_formatter = function(callback, wait)
   if vim.g.kulala_fmt_installing then return false end
 
-  local function get_build_ver()
-    local package = Fs.read_json(FMT_DIR .. "/package.json")
-    return package and package.version or ""
+  local identity, reason = M.build_identity()
+  if not identity then
+    Logger.error("Formatter is not ready: " .. reason, 1, { report = true })
+    return false
   end
 
-  Db.session.fmt_build_ver_repo = Db.session.fmt_build_ver_repo or get_build_ver()
-  if Db.settings.fmt_build_ver_local == Db.session.fmt_build_ver_repo then return true end
+  Db.session.fmt_build_ver_repo = identity
+  if Db.settings.fmt_build_ver_local == identity and Fs.file_exists(FMT_CLI) then return true end
 
   Logger.warn("Updating formatter...please wait")
   local progress = Float.create_progress_float("Updating formatter...")
+
+  local function fail()
+    progress.hide()
+    vim.g.kulala_fmt_installing = false
+  end
 
   local co, cmd_install, cmd_build
   co = coroutine.create(function()
     vim.g.kulala_fmt_installing = true
 
     Fs.copy_dir(FMT_DIR, FMT_BUILD_DIR)
+    local staged, stage_reason = M.stage_overlay()
+    if not staged then
+      Logger.error("Formatter build stopped: " .. stage_reason, 1, { report = true })
+      return fail()
+    end
 
     cmd_install = Shell.run(
-      { NPM_BIN, "install", "--prefix", FMT_BUILD_DIR },
-      { err_msg = "Formatter install failed: ", on_error = progress.hide },
+      { PNPM_BIN, "--dir", FMT_BUILD_DIR, "install", "--frozen-lockfile", "--ignore-scripts" },
+      { err_msg = "Formatter install failed: ", on_error = fail },
+      function()
+        Async.co_resume(co)
+      end
+    )
+    Async.co_yield(co)
+
+    -- The native grammar is the one build script the install skips; it is built here, against the running Node's headers.
+    local node_dir = vim.fn.fnamemodify(NODE_BIN, ":h:h")
+    Shell.run(
+      {
+        PNPM_BIN,
+        "--dir",
+        FMT_BUILD_DIR,
+        "exec",
+        "node-gyp",
+        "rebuild",
+        "--directory",
+        GRAMMAR_DIR,
+        "--nodedir",
+        node_dir,
+      },
+      { err_msg = "Formatter native build failed: ", on_error = fail },
       function()
         Async.co_resume(co)
       end
@@ -45,8 +136,8 @@ M.check_formatter = function(callback, wait)
     Async.co_yield(co)
 
     cmd_build = Shell.run(
-      { NPM_BIN, "run", "build", "--prefix", FMT_BUILD_DIR },
-      { err_msg = "Formatter build failed: ", on_error = progress.hide },
+      { PNPM_BIN, "--dir", FMT_BUILD_DIR, "run", "build" },
+      { err_msg = "Formatter build failed: ", on_error = fail },
       function()
         Async.co_resume(co)
       end
@@ -54,7 +145,7 @@ M.check_formatter = function(callback, wait)
     Async.co_yield(co)
 
     Async.co_wrap(co, function()
-      Db.settings:write { fmt_build_ver_local = Db.session.fmt_build_ver_repo }
+      Db.settings:write { fmt_build_ver_local = identity }
       vim.g.kulala_fmt_installing = false
     end)
 

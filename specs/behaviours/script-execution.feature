@@ -53,8 +53,8 @@ Feature: Script execution order and runtimes
     Then the greeting is printed
 
   # Behaviour: SCRIPT-07
-  Scenario: JavaScript scripts stop with an install error when node or npm is missing
-    Given node or npm cannot be found on the PATH
+  Scenario: JavaScript scripts stop with an install error when node or pnpm is missing
+    Given node or pnpm cannot be found on the PATH
     When a request with a JavaScript pre-request script is sent
     Then an install error notice is shown
     And the JavaScript script prints nothing

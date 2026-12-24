@@ -24,6 +24,7 @@
     "docs",
     "fmt",
     "lua/kulala/parser/scripts/engines/javascript/lib",
-    "tests/tools/node_modules"
+    "tests/tools/node_modules",
+    "lua/kulala/formatter/fmt-overlay"
   ]
 }

@@ -288,6 +288,81 @@
         // The proxies are Node platform code: they terminate TLS and speak HTTP with Node's own modules.
         "import/no-nodejs-modules": "off"
       }
+    },
+    {
+      // (c) The engine bundles run as Node scripts inside the user's Neovim, and the script API is that platform:
+      // the file system, synchronous reads and writes, process.exit, and the console that a script prints to.
+      "files": ["lua/kulala/parser/scripts/engines/javascript/lib/src/**"],
+      "rules": {
+        "import/no-nodejs-modules": "off",
+        "node/no-sync": "off",
+        "unicorn/no-process-exit": "off",
+        "eslint/no-console": "off"
+      }
+    },
+    {
+      // (e) The assertion message shows any value a script passes, as the template string always did; the value is untyped script data.
+      "files": ["lua/kulala/parser/scripts/engines/javascript/lib/src/lib/assertions.ts"],
+      "rules": {
+        "typescript/no-base-to-string": "off"
+      }
+    },
+    {
+      // (c) The parity test is a Node program: it spawns the engine bundle as a Node process and reads its files synchronously.
+      // (b) The test runs as an ES module and needs the directory of its own file; rollup is not involved.
+      "files": ["lua/kulala/parser/scripts/engines/javascript/lib/test/**"],
+      "rules": {
+        "import/no-nodejs-modules": "off",
+        "node/no-process-env": "off",
+        "node/no-sync": "off",
+        "unicorn/prefer-import-meta-properties": "off"
+      }
+    },
+    {
+      // (c) The converter is a Node command-line program: it prints its errors and exits with a status, as its users expect.
+      "files": ["lua/kulala/formatter/fmt-overlay/src/**"],
+      "rules": {
+        "eslint/no-console": "off",
+        "unicorn/no-process-exit": "off"
+      }
+    },
+    {
+      // (b) The upstream index imports DocumentBuilder by this exact file name, so the file cannot be renamed here.
+      "files": ["lua/kulala/formatter/fmt-overlay/src/lib/parser/DocumentBuilder.ts"],
+      "rules": {
+        "unicorn/filename-case": "off"
+      }
+    },
+    {
+      // (b) rollup reads its configuration through the default export, the shape its loader requires.
+      "files": ["lua/kulala/formatter/fmt-overlay/rollup.config.js"],
+      "rules": {
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      // (b) rollup writes CommonJS, where import.meta.dirname is undefined; the import.meta.url form is the one it rewrites to the script path.
+      "files": ["lua/kulala/parser/scripts/engines/javascript/lib/src/lib/bundle.ts"],
+      "rules": {
+        "unicorn/prefer-import-meta-properties": "off"
+      }
+    },
+    {
+      // (b) rollup reads its configuration through the default export, the shape its loader requires.
+      "files": ["lua/kulala/parser/scripts/engines/javascript/lib/rollup.config.mjs"],
+      "rules": {
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      // (b) The user script runs in the same scope as its bundle and reads client and request as bindings; a re-export creates none.
+      "files": [
+        "lua/kulala/parser/scripts/engines/javascript/lib/src/pre-request.ts",
+        "lua/kulala/parser/scripts/engines/javascript/lib/src/post-request.ts"
+      ],
+      "rules": {
+        "unicorn/prefer-export-from": "off"
+      }
     }
   ],
   "ignorePatterns": [
@@ -297,7 +372,6 @@
     "specs/fixtures/**",
     ".tests/**",
     "fmt/**",
-    "lua/kulala/parser/scripts/engines/javascript/lib/**",
     "tests/functional/scripts/**",
     "tests/functional/fixtures/**",
     "docs/static/import/**",

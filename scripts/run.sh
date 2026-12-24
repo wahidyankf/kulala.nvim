@@ -163,6 +163,8 @@ test_quick() {
   run_entry lint-luacheck
   run_entry lint-yamllint
   bash scripts/unit.sh
+  bash scripts/js-engine-test.sh
+  bash scripts/fmt-overlay-test.sh
   bash scripts/coverage-floor.sh "$ROOT/.tests/coverage/luacov.report.out"
   test_behaviour_coverage
 }

@@ -1,5 +1,5 @@
 -- End-to-end examples for the external formatter tools. The whole buffer is formatted by the real formatter in this
--- Neovim, which runs the real xmllint, prettier, stylua and jq binaries on the body and script blocks. A tool that is
+-- Neovim, which runs the real xmllint, oxfmt, stylua and jq binaries on the body and script blocks. A tool that is
 -- not installed is shown by an empty PATH folder, so the plugin finds no executable of that name.
 local Formatter = require("kulala.formatter.formatter")
 local helper = require("e2e.helper")
@@ -53,7 +53,7 @@ describe("end-to-end: external formatter tools", function()
   end)
 
   -- @scenario specs/behaviours/cli-formatter-tools.feature: A GraphQL body is pretty-printed with prettier when prettier is installed
-  it("prints a GraphQL body over several lines with the real prettier", function()
+  it("prints a GraphQL body over several lines with the real oxfmt", function()
     scratch =
       helper.open_http_file { "GRAPHQL https://api.example.com/graphql", "", "query {", "users { id", "name }", "}" }
     local before = #lines_of(0)

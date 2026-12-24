@@ -236,7 +236,7 @@ local function install_doubles()
 
   JS.executables = {
     node = { exists = true, path = "/unit/bin/node" },
-    npm = { exists = true, path = "/unit/bin/npm" },
+    pnpm = { exists = true, path = "/unit/bin/pnpm" },
   }
   CONFIG.options = vim.tbl_deep_extend("force", vim.deepcopy(CONFIG.defaults), { debug = true })
   DB.global_data.responses = {}

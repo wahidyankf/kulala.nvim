@@ -25,7 +25,7 @@ for hook in pre-commit commit-msg pre-push; do
 done
 
 # The tools the gates run, as bootstrap.sh links them into .tests/tools/bin.
-for tool in busted luacheck lua luarocks stylua prettier jq xmllint yamllint npm vale oxlint oxfmt tsgolint; do
+for tool in busted luacheck lua luarocks stylua jq xmllint yamllint pnpm vale oxlint oxfmt tsgolint; do
   if [[ ! -x "$ROOT/.tests/tools/bin/$tool" ]]; then
     finding "pinned tool missing from .tests/tools/bin: $tool (run scripts/bootstrap.sh)"
   fi

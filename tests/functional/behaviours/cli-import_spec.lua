@@ -1,61 +1,80 @@
 -- Integration binding for cli-import.feature. The CLI entry point runs as a process would: its real argument parsing, a real
--- folder or file on disk, and the converter as a real process (a stand-in npm, see fake_npm). The converted file is opened
+-- folder or file on disk, and the converter as a real process (stand-ins for node and pnpm, see fake_tools). The converted file is opened
 -- as a real buffer, so the text the user sees is read from disk.
 ---@diagnostic disable: undefined-field
 local config = require("kulala.config")
 local h = require("test_helper")
 
--- A stand-in for npm: it records each call, writes the converted file for the converter command, and fails the step the
--- test names. It is a real process on the executing machine; no network is used.
-local FAKE_NPM = [[#!/bin/sh
-printf '%s\n' "$*" >> "$FAKE_NPM_LOG"
+-- Stand-ins for node and pnpm: node runs the converter (cli.cjs) and pnpm installs and builds it. Each call is recorded,
+-- the converter writes the converted file, and the step the test names fails. They are real processes; no network is used.
+local FAKE_NODE = [[#!/bin/sh
 case "$1" in
-  exec)
-    for last; do :; done
-    from=""
-    prev=""
-    for arg; do
-      if [ "$prev" = "--from" ]; then from="$arg"; fi
-      prev="$arg"
-    done
-    case "$last" in
-      *broken*) echo "Invalid collection: no item array" >&2; exit 1 ;;
-    esac
-    out="${last%.*}.http"
-    printf 'GET https://example.test/one\n' > "$out"
-    case "$from" in
-      postman) name=PostMan ;;
-      openapi) name=OpenAPI ;;
-      bruno) name=Bruno ;;
-      *) name=$from ;;
-    esac
-    echo "Converted $name Collection $last to $out"
+  *cli.cjs) ;;
+  *) exit 1 ;;
+esac
+printf '%s\n' "node $*" >> "$FAKE_TOOLS_LOG"
+shift
+from=""
+prev=""
+for arg; do
+  if [ "$prev" = "--from" ]; then from="$arg"; fi
+  prev="$arg"
+done
+for last; do :; done
+case "$last" in
+  *broken*) echo "Invalid collection: no item array" >&2; exit 1 ;;
+esac
+out="${last%.*}.http"
+printf 'GET https://example.test/one\n' > "$out"
+case "$from" in
+  postman) name=PostMan ;;
+  openapi) name=OpenAPI ;;
+  bruno) name=Bruno ;;
+  *) name=$from ;;
+esac
+echo "Converted $name Collection $last to $out"
+exit 0
+]]
+
+local FAKE_PNPM = [[#!/bin/sh
+printf '%s\n' "pnpm $*" >> "$FAKE_TOOLS_LOG"
+dir=""
+prev=""
+for arg; do
+  if [ "$prev" = "--dir" ]; then dir="$arg"; fi
+  prev="$arg"
+done
+case "$*" in
+  *install*)
+    [ "$FAKE_PNPM_FAIL" = install ] && { echo "ERR_PNPM_FETCH_404" >&2; exit 1; }
     exit 0 ;;
-  install)
-    [ "$FAKE_NPM_FAIL" = install ] && { echo "npm ERR! network request failed" >&2; exit 1; }
-    exit 0 ;;
-  run)
-    [ "$FAKE_NPM_FAIL" = build ] && { echo "npm ERR! build failed" >&2; exit 1; }
+  *node-gyp*) exit 0 ;;
+  *"run build"*)
+    [ "$FAKE_PNPM_FAIL" = build ] && { echo "build failed" >&2; exit 1; }
+    mkdir -p "$dir/dist" && : > "$dir/dist/cli.cjs"
     exit 0 ;;
 esac
 exit 0
 ]]
 
--- Puts the stand-in first on PATH for one test, and returns the path of its call log.
-local function fake_npm(dir)
+-- Puts the stand-ins first on PATH for one test, and returns the path of their call log.
+local function fake_tools(dir)
   vim.fn.mkdir(dir, "p")
-  vim.fn.writefile(vim.split(FAKE_NPM, "\n", { plain = true }), dir .. "/npm")
-  vim.fn.setfperm(dir .. "/npm", "rwxr-xr-x")
-  local log = dir .. "/npm-calls.log"
-  vim.env.FAKE_NPM_LOG = log
+  for name, text in pairs { node = FAKE_NODE, pnpm = FAKE_PNPM } do
+    vim.fn.writefile(vim.split(text, "\n", { plain = true }), dir .. "/" .. name)
+    vim.fn.setfperm(dir .. "/" .. name, "rwxr-xr-x")
+  end
+  local log = dir .. "/tool-calls.log"
+  vim.env.FAKE_TOOLS_LOG = log
   vim.env.PATH = dir .. ":" .. vim.env.PATH
   return log
 end
+
 local saved_path = vim.env.PATH
 local dir, log
 
 local function fresh_cli_run(args)
-  package.loaded["kulala.formatter.fmt"] = nil -- the formatter module reads the npm path when it loads
+  package.loaded["kulala.formatter.fmt"] = nil -- the formatter module reads the node and pnpm paths when it loads
   local Fmt = require("kulala.formatter.fmt")
   stub(Fmt, "check_formatter", true) -- the update step is not under test here; see the formatter tools binding
   stub(require("kulala.parser.scripts.engines.javascript"), "install_dependencies", true)
@@ -88,7 +107,7 @@ describe("cli-import (integration)", function()
   before_each(function()
     snapshot = assert:snapshot()
     dir = vim.fn.tempname()
-    log = fake_npm(dir)
+    log = fake_tools(dir)
     output = h.Output.stub()
     exit_stub = stub(os, "exit", function() end)
   end)

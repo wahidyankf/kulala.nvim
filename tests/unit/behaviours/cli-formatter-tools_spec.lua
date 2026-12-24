@@ -1,12 +1,12 @@
 -- Unit binding for cli-formatter-tools.feature. The formatter works on a real in-memory buffer parsed by the kulala_http
--- grammar library. The tools are doubles: jq is a job, and xmllint, prettier and stylua are processes (vim.system) that
--- answer with the text a test sets. The npm steps that install kulala-fmt are processes whose exit a test sets. The copy of
+-- grammar library. The tools are doubles: jq is a job, and xmllint, oxfmt and stylua are processes (vim.system) that
+-- answer with the text a test sets. The pnpm steps that install and build kulala-fmt are processes whose exit a test sets. The copy of
 -- the formatter folder and the progress window are stubs, so the cache and the screen are not touched.
 local CONFIG = require("kulala.config")
 local D = require("unit.behaviours.doubles")
 local Db = require("kulala.db")
 local Float = require("kulala.ui.float")
-local Fmt = require("kulala.formatter.fmt") -- loaded here, before the hermetic helper, as the module reads npm at load
+local Fmt = require("kulala.formatter.fmt") -- loaded here, before the hermetic helper, as the module reads node and pnpm at load
 local Fs = require("kulala.utils.fs")
 
 local real_get_parser = vim.treesitter.get_parser
@@ -17,8 +17,9 @@ for _, lang in ipairs { "comment", "graphql", "javascript", "json", "kulala_http
 end
 
 local FMT_DIR = Fs.get_plugin_root_dir() .. "/../../fmt" -- the folder of the formatter sources, as kulala.formatter.fmt reads it
+local OVERLAY_DIR = Fs.get_plugin_root_dir() .. "/formatter/fmt-overlay" -- the converter overlay copied over the sources
 
-local buffers, tool_runs, tool_replies, npm_runs, npm_replies, jq_runs, jq_input, jq_reply, jq_opts, available
+local buffers, tool_runs, tool_replies, pnpm_runs, pnpm_replies, jq_runs, jq_input, jq_reply, jq_opts, available
 local formatter
 
 -- Loads the formatter module again, so that it reads the options of this test (it keeps its formatter options at load).
@@ -27,11 +28,13 @@ local function load_formatter()
   return require("kulala.formatter.formatter")
 end
 
--- npm answers each step once its callback is scheduled, as the process does: the install and the build steps.
-local function npm_double(cmd, on_exit)
-  table.insert(npm_runs, cmd)
-  local step = cmd[2] == "run" and "build" or "install"
-  local done = npm_replies[step] or { code = 0, signal = 0, stdout = "", stderr = "" }
+-- pnpm answers each step once its callback is scheduled, as the process does: the install, the native build and the build.
+local function pnpm_double(cmd, on_exit)
+  table.insert(pnpm_runs, cmd)
+  local step = vim.tbl_contains(cmd, "install") and "install"
+    or vim.tbl_contains(cmd, "node-gyp") and "native"
+    or "build"
+  local done = pnpm_replies[step] or { code = 0, signal = 0, stdout = "", stderr = "" }
   vim.schedule(function()
     if on_exit then on_exit(done) end
   end)
@@ -44,7 +47,7 @@ end
 
 -- A formatter process: it answers with the test's reply, or with its input unchanged, and reports its exit at once.
 local function tool_double(cmd, opts, on_exit)
-  if cmd[1]:match("npm$") then return npm_double(cmd, on_exit) end
+  if cmd[1]:match("pnpm$") then return pnpm_double(cmd, on_exit) end
 
   table.insert(tool_runs, { cmd = cmd, stdin = opts.stdin })
   local reply = tool_replies[cmd[1]]
@@ -103,6 +106,13 @@ end
 -- Sets the install state of the formatter: the installed version differs from the version the plugin ships.
 local function installed_version_differs()
   D.files[FMT_DIR .. "/package.json"] = vim.json.encode { version = "2.0.0" }
+  D.files[OVERLAY_DIR .. "/package.json"] = "overlay package"
+  D.files[OVERLAY_DIR .. "/manifest.json"] =
+    vim.json.encode { files = { ["package.json"] = vim.fn.sha256("overlay package") } }
+  stub(Fs, "write_file", function()
+    return true
+  end)
+  stub(Fs, "ensure_dir_exists", function() end)
   Db.settings.fmt_build_ver_local = "1.0.0"
   Db.session.fmt_build_ver_repo = nil
   stub(Fs, "copy_dir", function() end)
@@ -123,16 +133,16 @@ describe("cli-formatter-tools", function()
 
     local contenttypes = CONFIG.options.contenttypes
     contenttypes["application/json"].formatter = { "jq", "." }
-    contenttypes["application/graphql"].formatter = { "prettier", "--stdin-filepath", "file.graphql" }
-    contenttypes["application/javascript"].formatter = { "prettier", "--stdin-filepath", "file.js" }
+    contenttypes["application/graphql"].formatter = { "oxfmt", "--stdin-filepath", "file.graphql" }
+    contenttypes["application/javascript"].formatter = { "oxfmt", "--stdin-filepath", "file.js" }
     contenttypes["application/lua"].formatter = { "stylua", "-" }
 
-    buffers, tool_runs, tool_replies, npm_runs, npm_replies = {}, {}, {}, {}, {}
+    buffers, tool_runs, tool_replies, pnpm_runs, pnpm_replies = {}, {}, {}, {}, {}
     jq_runs, jq_input, jq_opts = {}, {}, nil
     jq_reply = function(text)
       return { stdout = text }
     end
-    available = { prettierd = false } -- the formatter prefers prettierd when it is installed; this test uses prettier
+    available = {}
 
     stub(vim.fn, "executable", function(name)
       return available[name] == false and 0 or 1
@@ -175,24 +185,24 @@ describe("cli-formatter-tools", function()
     assert.is_true(has_line(lines, "  <b>1</b>"))
   end)
 
-  -- @scenario specs/behaviours/cli-formatter-tools.feature: A GraphQL body is pretty-printed with prettier when prettier is installed
-  it("pretty-prints the GraphQL body with prettier so that the query is printed over several lines", function()
-    tool_replies.prettier = { stdout = "query Users {\n  users {\n    id\n    name\n  }\n}\n" }
+  -- @scenario specs/behaviours/cli-formatter-tools.feature: A GraphQL body is pretty-printed with oxfmt when oxfmt is installed
+  it("pretty-prints the GraphQL body with oxfmt so that the query is printed over several lines", function()
+    tool_replies.oxfmt = { stdout = "query Users {\n  users {\n    id\n    name\n  }\n}\n" }
     local buf =
       buffer_with { "GRAPHQL https://api.example.com/graphql HTTP/1.1", "", "query {", "  users { id name }", "}" }
 
     local lines = lines_of(formatted_text(buf))
 
-    assert.is_same("prettier", tool_runs[1].cmd[1])
+    assert.is_same("oxfmt", tool_runs[1].cmd[1])
     assert.is_same("query {\n  users { id name }\n}", tool_runs[1].stdin)
     assert.is_true(has_line(lines, "  users {"))
     assert.is_true(has_line(lines, "    id"))
   end)
 
   -- @scenario specs/behaviours/cli-formatter-tools.feature: Each script block is formatted by the tool for its language
-  it("formats the Lua script block with stylua and the JavaScript script block with prettier", function()
+  it("formats the Lua script block with stylua and the JavaScript script block with oxfmt", function()
     tool_replies.stylua = { stdout = "-- lua\nlocal x = 1\n" }
-    tool_replies.prettier = { stdout = "const a = 1;\n" }
+    tool_replies.oxfmt = { stdout = "const a = 1;\n" }
     local buf = buffer_with {
       "### Lua",
       "GET https://api.example.com/users",
@@ -216,7 +226,7 @@ describe("cli-formatter-tools", function()
       stdin_of[run.cmd[1]] = run.stdin
     end
     assert.is_same("-- lua\nlocal  x=1", stdin_of.stylua)
-    assert.is_same("const a=1", stdin_of.prettier)
+    assert.is_same("const a=1", stdin_of.oxfmt)
     assert.is_truthy(text:find("local x = 1", 1, true))
     assert.is_truthy(text:find("const a = 1;", 1, true))
   end)
@@ -267,25 +277,27 @@ describe("cli-formatter-tools", function()
     assert.is_true(messages_have("Formatting failed: xmllint is not available."))
   end)
 
-  -- @scenario specs/behaviours/cli-formatter-tools.feature: The first use of the formatter installs kulala-fmt with npm and says it is updating
-  it("says it is updating and installs kulala-fmt with npm when the installed version differs", function()
+  -- @scenario specs/behaviours/cli-formatter-tools.feature: The first use of the formatter installs kulala-fmt with pnpm and says it is updating
+  it("says it is updating and installs kulala-fmt with pnpm when the installed version differs", function()
     installed_version_differs()
+    local identity = Fmt.build_identity()
 
     Fmt.check_formatter()
     vim.wait(2000, function()
-      return Db.settings.fmt_build_ver_local == "2.0.0"
+      return Db.settings.fmt_build_ver_local == identity
     end, 10)
 
     assert.is_true(messages_have("Updating formatter...please wait"))
-    assert.is_same("install", npm_runs[1][2])
-    assert.is_same({ "run", "build" }, { npm_runs[2][2], npm_runs[2][3] })
-    assert.is_same("2.0.0", Db.settings.fmt_build_ver_local)
+    assert.is_true(vim.tbl_contains(pnpm_runs[1], "install"))
+    assert.is_true(vim.tbl_contains(pnpm_runs[2], "node-gyp"))
+    assert.is_true(vim.tbl_contains(pnpm_runs[3], "build"))
+    assert.is_same(identity, Db.settings.fmt_build_ver_local)
   end)
 
-  -- @scenario specs/behaviours/cli-formatter-tools.feature: An npm install or build failure prints a formatter error
-  it("prints Formatter install failed with the npm install command when the install step fails", function()
+  -- @scenario specs/behaviours/cli-formatter-tools.feature: A pnpm install or build failure prints a formatter error
+  it("prints Formatter install failed with the pnpm install command when the install step fails", function()
     installed_version_differs()
-    npm_replies.install = { code = 1, signal = 0, stdout = "", stderr = "npm ERR! network request failed" }
+    pnpm_replies.install = { code = 1, signal = 0, stdout = "", stderr = "ERR_PNPM_FETCH_404" }
 
     Fmt.check_formatter()
     vim.wait(2000, function()
@@ -293,13 +305,13 @@ describe("cli-formatter-tools", function()
     end, 10)
 
     assert.is_true(messages_have("Formatter install failed:"))
-    assert.is_true(messages_have(table.concat(npm_runs[#npm_runs], " ")))
+    assert.is_true(messages_have(table.concat(pnpm_runs[#pnpm_runs], " ")))
   end)
 
-  -- @scenario specs/behaviours/cli-formatter-tools.feature: An npm install or build failure prints a formatter error
-  it("prints Formatter build failed with the npm build command when the build step fails", function()
+  -- @scenario specs/behaviours/cli-formatter-tools.feature: A pnpm install or build failure prints a formatter error
+  it("prints Formatter build failed with the pnpm build command when the build step fails", function()
     installed_version_differs()
-    npm_replies.build = { code = 1, signal = 0, stdout = "", stderr = "build error" }
+    pnpm_replies.build = { code = 1, signal = 0, stdout = "", stderr = "build error" }
 
     Fmt.check_formatter()
     vim.wait(2000, function()
@@ -307,6 +319,6 @@ describe("cli-formatter-tools", function()
     end, 10)
 
     assert.is_true(messages_have("Formatter build failed:"))
-    assert.is_true(messages_have(table.concat(npm_runs[#npm_runs], " ")))
+    assert.is_true(messages_have(table.concat(pnpm_runs[#pnpm_runs], " ")))
   end)
 end)

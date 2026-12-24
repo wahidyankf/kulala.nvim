@@ -59,7 +59,7 @@ describe("kulala.formatter.formatter HTTP formatting", function()
       jobs[id].on_stdout(id, vim.split(text, "\n", { plain = true }), "stdout")
       return #text
     end)
-    -- A script formatter (prettier, stylua) is a process: it hands back its input with a semicolon after each
+    -- A script formatter (oxfmt, stylua) is a process: it hands back its input with a semicolon after each
     -- statement.
     local curl = vim.system
     swap(vim, "system", function(cmd, opts, on_exit)

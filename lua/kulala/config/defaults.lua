@@ -62,12 +62,12 @@ local M = {
     },
     ["application/graphql"] = {
       ft = "graphql",
-      formatter = vim.fn.executable("prettier") == 1 and { "prettier", "--stdin-filepath", "file.graphql" },
+      formatter = vim.fn.executable("oxfmt") == 1 and { "oxfmt", "--stdin-filepath", "file.graphql" },
       pathresolver = nil,
     },
     ["application/javascript"] = {
       ft = "javascript",
-      formatter = vim.fn.executable("prettier") == 1 and { "prettier", "--stdin-filepath", "file.js" },
+      formatter = vim.fn.executable("oxfmt") == 1 and { "oxfmt", "--stdin-filepath", "file.js" },
       pathresolver = nil,
     },
     ["application/lua"] = {
@@ -83,7 +83,7 @@ local M = {
     },
     ["text/html"] = {
       ft = "html",
-      formatter = vim.fn.executable("prettier") == 1 and { "prettier", "--stdin-filepath", "file.html" },
+      formatter = vim.fn.executable("oxfmt") == 1 and { "oxfmt", "--stdin-filepath", "file.html" },
       pathresolver = nil,
     },
   },

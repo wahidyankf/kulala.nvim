@@ -1,5 +1,5 @@
 -- Unit binding for cli-import.feature. The CLI entry point runs under the CLI doubles: its argument list, its output and
--- its host reads. The converter (kulala-fmt through npm) is a process, so it is a double that writes the converted text into
+-- its host reads. The converter (kulala-fmt through node) is a process, so it is a double that writes the converted text into
 -- the in-memory file system and answers with the summary line the converter prints. Opening the converted file is the
 -- editor's file open, so it is a double that opens a scratch buffer named as the file, holding its in-memory text.
 local D = require("unit.behaviours.doubles")

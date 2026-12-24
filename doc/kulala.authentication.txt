@@ -641,7 +641,7 @@ EXAMPLE:
 In `lua/kulala/browser` you will find a working example of a custom
 Electron-based browser, that will open `Auth URL`, intercept `Redirect URL`
 (which does not have to point to localhost) and redirect the callback request
-to Kulala local HTTP server. To install Electron - `npm install -g electron`.
+to Kulala local HTTP server. To install Electron - `pnpm add -g electron`.
 
 Add to your Authentication configuration:
 

@@ -5,8 +5,10 @@ KULALA_DIR=nvim/kulala/scripts/build
 
 echo "Building in ${XDG_CACHE_HOME}/$KULALA_DIR"
 cp -r $SCRIPT_DIR ${XDG_CACHE_HOME}/$KULALA_DIR
-npm run build --prefix ${XDG_CACHE_HOME}/$KULALA_DIR
+pnpm --dir ${XDG_CACHE_HOME}/$KULALA_DIR install --frozen-lockfile --ignore-scripts
+pnpm --dir ${XDG_CACHE_HOME}/$KULALA_DIR run build
 
 echo "Building in .tests/cache/$KULALA_DIR"
 cp -r $SCRIPT_DIR .tests/cache/$KULALA_DIR
-npm run build --prefix .tests/cache/$KULALA_DIR
+pnpm --dir .tests/cache/$KULALA_DIR install --frozen-lockfile --ignore-scripts
+pnpm --dir .tests/cache/$KULALA_DIR run build

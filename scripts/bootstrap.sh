@@ -13,7 +13,6 @@ PINS="$ROOT/scripts/tool-pins.conf"
 # Keep every package manager cache inside .tests.
 export XDG_CACHE_HOME="$TESTS/cache/xdg"
 export PIP_CACHE_DIR="$TESTS/cache/pip"
-export npm_config_cache="$TESTS/cache/npm"
 export TMPDIR="${TMPDIR:-/var/tmp}"
 
 log() { printf 'bootstrap: %s\n' "$*"; }
@@ -26,7 +25,7 @@ set -a
 set +a
 
 [[ "$(uname -m)" == "x86_64" ]] || die "only x86_64 Linux is pinned"
-for tool in curl git gcc python3 node npm pnpm tar sha256sum; do need "$tool"; done
+for tool in curl git gcc python3 node pnpm tar sha256sum; do need "$tool"; done
 [[ "$(node -p 'process.versions.node')" == "$NODE_VERSION" ]] || die "Node $NODE_VERSION is pinned; found $(node -p 'process.versions.node'). mise.toml pins it: run mise install."
 [[ "$(pnpm --version)" == "$PNPM_VERSION" ]] || die "pnpm $PNPM_VERSION is pinned; found $(pnpm --version). mise.toml pins it: run mise install."
 
@@ -45,11 +44,11 @@ fetch() {
 # git_pin REPO SHA DIR: clone once, then check out the exact commit.
 git_pin() {
   local repo=$1 sha=$2 dir=$3
-  if [[ -d $dir/.git ]] && [[ "$(git -C "$dir" rev-parse HEAD 2> /dev/null || true)" == "$sha" ]]; then
+  if [[ -e $dir/.git ]] && [[ "$(git -C "$dir" rev-parse HEAD 2> /dev/null || true)" == "$sha" ]]; then
     log "pinned checkout present: ${dir#"$ROOT/"} at ${sha:0:12}"
     return 0
   fi
-  if [[ ! -d $dir/.git ]]; then
+  if [[ ! -e $dir/.git ]]; then
     rm -rf "$dir"
     git clone --quiet --filter=blob:none --no-checkout "$repo" "$dir" || die "clone failed: $repo"
   fi
@@ -112,38 +111,17 @@ link "$LUA_ENV/bin/lua" "$BIN/lua"
 link "$LUA_ENV/bin/luarocks" "$BIN/luarocks"
 
 # 4. Node tools. The lint, format, and type-check tools come from the root package.json, installed with a frozen pnpm
-# lock into the root node_modules and linked into .tests/tools/bin. The runtime-facing npm and prettier come from
-# tests/tools, a second frozen pnpm project, because the plugin runtime still runs them.
+# lock into the root node_modules and linked into .tests/tools/bin. The runtime no longer runs npm or prettier.
 log "installing the root lint, format, and type tools with pnpm"
 (cd "$ROOT" && pnpm install --frozen-lockfile --reporter silent > /dev/null) || die "pnpm install failed for the root tools"
 for tool in oxlint oxfmt tsgolint; do
   link "$ROOT/node_modules/.bin/$tool" "$BIN/$tool"
 done
-cp "$ROOT/tests/tools/package.json" "$ROOT/tests/tools/pnpm-lock.yaml" "$ROOT/tests/tools/pnpm-workspace.yaml" "$TOOLS/"
-installed_prettier="$(node -p "require('$TOOLS/node_modules/prettier/package.json').version" 2> /dev/null || true)"
-installed_npm="$(node -p "require('$TOOLS/node_modules/npm/package.json').version" 2> /dev/null || true)"
-if [[ "$installed_prettier" != "$PRETTIER_VERSION" || "$installed_npm" != "$NPM_VERSION" ]]; then
-  log "installing prettier $PRETTIER_VERSION and npm $NPM_VERSION with pnpm"
-  (cd "$TOOLS" && pnpm install --frozen-lockfile --reporter silent > /dev/null) || die "pnpm install failed for the test tools"
-fi
 # The typed lint reads the types of the docs site and of the tree-sitter package from their own frozen installs. The
 # scripts stay off: the lint needs the types, and the native tree-sitter build is not a gate.
 log "installing the docs and tree-sitter workspaces with pnpm for the typed lint"
 (cd "$ROOT/docs" && pnpm install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null) || die "pnpm install failed for the docs workspace"
 (cd "$ROOT/lua/tree-sitter" && pnpm install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null) || die "pnpm install failed for the tree-sitter workspace"
-write_if_changed "$BIN/prettier" <<EOF
-#!/usr/bin/env bash
-exec node "$TOOLS/node_modules/prettier/bin/prettier.cjs" "\$@"
-EOF
-chmod +x "$BIN/prettier"
-write_if_changed "$BIN/npm" <<EOF
-#!/usr/bin/env bash
-# Pinned npm for the test runner: offline, no update check, cache inside .tests.
-export npm_config_update_notifier=false npm_config_offline=true npm_config_cache="$TESTS/cache/npm"
-exec node "$TOOLS/node_modules/npm/bin/npm-cli.js" "\$@"
-EOF
-chmod +x "$BIN/npm"
-
 # 5. yamllint at an exact version, installed with pip --target into .tests/tools/pylib.
 PYLIB="$TOOLS/pylib"
 if [[ ! -d "$PYLIB/yamllint-$YAMLLINT_VERSION.dist-info" ]]; then
@@ -200,28 +178,42 @@ if [[ ! -f $JS_BUILD/dist/pre_request.js || ! -f $JS_BUILD/dist/post_request.js 
   rm -rf "$JS_BUILD"
   mkdir -p "$(dirname "$JS_BUILD")"
   cp -R "$JS_LIB" "$JS_BUILD"
-  npm clean-install --prefix "$JS_BUILD" --no-audit --no-fund > /dev/null || die "JS clean-install failed"
-  npm run build --prefix "$JS_BUILD" > /dev/null || die "JS build failed"
+  pnpm --dir "$JS_BUILD" install --frozen-lockfile --ignore-scripts > /dev/null || die "JS install failed"
+  pnpm --dir "$JS_BUILD" run build > /dev/null || die "JS build failed"
   setting_set js_build_ver_local "$JS_VER"
 else
   log "present: JS script engine $JS_VER"
 fi
 
-# 11. kulala-fmt: the fmt submodule at its pinned commit, built into the formatter's build directory.
+# 11. kulala-fmt: the fmt submodule at its pinned commit, built with pnpm from a copy that the converter overlay patches.
+# The identity matches lua/kulala/formatter/fmt.lua: the overlay manifest, the submodule package, and the node that builds.
 git_pin "https://github.com/mistweaverco/kulala-fmt.git" "$KULALA_FMT_COMMIT" "$ROOT/fmt"
 FMT_BUILD="$TESTS/cache/nvim/kulala/fmt"
-FMT_VER="$(node -p "require('$ROOT/fmt/package.json').version")"
-if [[ ! -d $FMT_BUILD/node_modules || "$(setting_get fmt_build_ver_local)" != "$FMT_VER" ]]; then
-  log "building kulala-fmt $FMT_VER into ${FMT_BUILD#"$ROOT/"}"
+FMT_OVERLAY="$ROOT/lua/kulala/formatter/fmt-overlay"
+NODE_BIN="$(command -v node)"
+# The overlay is maintained code: its own lock installs the types that the typed lint and the typecheck gate read, and each
+# file must match its digest in manifest.json before anything is copied.
+pnpm --dir "$FMT_OVERLAY" install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null || die "converter overlay install failed"
+node -p "Object.entries(require('$FMT_OVERLAY/manifest.json').files).map(([f, d]) => d + '  ' + f).join('\n')" \
+  | (cd "$FMT_OVERLAY" && shasum -a 256 -c - > /dev/null) || die "the converter overlay does not match its manifest.json"
+FMT_IDENTITY="$({ cat "$FMT_OVERLAY/manifest.json"; printf '\0'; cat "$ROOT/fmt/package.json"; printf '\0'; printf '%s' "$NODE_BIN"; } | shasum -a 256 | cut -d' ' -f1)"
+if [[ ! -f $FMT_BUILD/dist/cli.cjs || "$(setting_get fmt_build_ver_local)" != "$FMT_IDENTITY" ]]; then
+  log "building kulala-fmt ${KULALA_FMT_COMMIT:0:12} into ${FMT_BUILD#"$ROOT/"}"
   rm -rf "$FMT_BUILD"
   mkdir -p "$(dirname "$FMT_BUILD")"
   cp -R "$ROOT/fmt" "$FMT_BUILD"
   rm -rf "$FMT_BUILD/.git"
-  npm install --prefix "$FMT_BUILD" --no-audit --no-fund > /dev/null || die "kulala-fmt install failed"
-  npm run build --prefix "$FMT_BUILD" > /dev/null || die "kulala-fmt build failed"
-  setting_set fmt_build_ver_local "$FMT_VER"
+  node -p "Object.keys(require('$FMT_OVERLAY/manifest.json').files).join('\n')" | while IFS= read -r relative; do
+    mkdir -p "$(dirname "$FMT_BUILD/$relative")"
+    cp "$FMT_OVERLAY/$relative" "$FMT_BUILD/$relative"
+  done
+  pnpm --dir "$FMT_BUILD" install --frozen-lockfile --ignore-scripts > /dev/null || die "kulala-fmt install failed"
+  pnpm --dir "$FMT_BUILD" exec node-gyp rebuild --directory "$FMT_BUILD/node_modules/@mistweaverco/tree-sitter-kulala" \
+    --nodedir "$(dirname "$(dirname "$NODE_BIN")")" > /dev/null || die "kulala-fmt native build failed"
+  pnpm --dir "$FMT_BUILD" run build > /dev/null || die "kulala-fmt build failed"
+  setting_set fmt_build_ver_local "$FMT_IDENTITY"
 else
-  log "present: kulala-fmt $FMT_VER"
+  log "present: kulala-fmt ${KULALA_FMT_COMMIT:0:12}"
 fi
 
 # 12. vale: the prose linter behind scripts/lint.sh check-docs, checksum-verified tarball.
