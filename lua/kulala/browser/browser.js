@@ -1,81 +1,101 @@
 #!/usr/bin/env electron
 
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow } from 'electron';
 
-const args = process.argv.slice(2);
+const ARG_OFFSET = 2;
+const DEFAULT_CALLBACK_URL = 'http://localhost:8080';
+const CLOSE_DELAY_MS = 1000;
+const WINDOW_WIDTH = 900;
+const WINDOW_HEIGHT = 720;
+const NOT_FOUND = -1;
+const PREFIX_LENGTH = 2;
+
+const args = process.argv.slice(ARG_OFFSET);
 
 // Parse named arguments (--key=value) and positional arguments
-const argv = args.reduce((acc, arg, index) => {
-  const i = arg.indexOf("=");
-  if (arg.startsWith("--")) {
-    const key = i == -1 ? arg : arg.slice(0, i);
-    const value = i == -1 ? true : arg.slice(i + 1);
-    const cleanKey = key.slice(2);
-    acc[cleanKey] = value;
-  } else if (index === 0 && !acc.authorizeUrl) {
-    acc.authorizeUrl = arg;
-  } else if (index === 1 && !acc.callbackUrl) {
-    acc.callbackUrl = arg;
+/** @type {Record<string, string | boolean>} */
+const argv = {};
+for (const [index, arg] of args.entries()) {
+  const i = arg.indexOf('=');
+  if (arg.startsWith('--')) {
+    const key = i === NOT_FOUND ? arg : arg.slice(0, i);
+    const value = i === NOT_FOUND ? true : arg.slice(i + 1);
+    argv[key.slice(PREFIX_LENGTH)] = value;
+  } else if (index === 0 && !argv.authorizeUrl) {
+    argv.authorizeUrl = arg;
+  } else if (index === 1 && !argv.callbackUrl) {
+    argv.callbackUrl = arg;
   }
-  return acc;
-}, {});
+}
 
+/**
+ * @returns {Promise<void>} resolves when the window has been created and the authorize page has started loading
+ */
 async function createWindow() {
-  const authorizeUrl = argv.authorizeUrl;
-  const callbackUrl = argv.callbackUrl || "http://localhost:8080";
-  const resetCookies = argv.resetCookies;
-  const url = new URL(authorizeUrl);
-  const redirectUrl = url.searchParams.get("redirect_uri");
+  const { authorizeUrl } = argv;
+  const givenCallback = argv.callbackUrl;
+  const callbackUrl = givenCallback === undefined || givenCallback === '' ? DEFAULT_CALLBACK_URL : givenCallback;
+  const { resetCookies } = argv;
+  const url = new URL(String(authorizeUrl));
+  const redirectUrl = url.searchParams.get('redirect_uri');
 
   const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 720,
+    height: WINDOW_HEIGHT,
+    width: WINDOW_WIDTH,
   });
 
   if (resetCookies) {
     await mainWindow.webContents.session.clearStorageData({
-      storages: ["cookies"],
+      storages: ['cookies'],
     });
   }
 
-  mainWindow.webContents.on("will-redirect", (event, url) => {
-    if (url.startsWith(redirectUrl)) {
+  mainWindow.webContents.on('will-redirect', (event, redirected) => {
+    if (redirected.startsWith(String(redirectUrl))) {
       event.preventDefault();
-      const interceptedUrl = new URL(url);
-      const newCallbackUrl = new URL(callbackUrl);
-      interceptedUrl.searchParams.forEach((value, key) => {
+      const interceptedUrl = new URL(redirected);
+      const newCallbackUrl = new URL(String(callbackUrl));
+      for (const [key, value] of interceptedUrl.searchParams) {
         newCallbackUrl.searchParams.append(key, value);
-      });
-      mainWindow.loadURL(newCallbackUrl.toString());
+      }
+      void mainWindow.loadURL(newCallbackUrl.toString());
     }
   });
 
-  mainWindow.webContents.on("did-finish-load", async () => {
+  /**
+   * Closes the window once the page shows that the code or token was received.
+   * @returns {Promise<void>} resolves when the page has been read
+   */
+  const closeWhenReceived = async () => {
     try {
-      const content = await mainWindow.webContents.executeJavaScript(
-        "document.body.innerText",
-      );
-      if (content && content.includes("Code/Token received")) {
+      /** @type {unknown} */
+      const content = await mainWindow.webContents.executeJavaScript('document.body.innerText');
+      if (typeof content === 'string' && content.includes('Code/Token received')) {
         setTimeout(() => {
           mainWindow.close();
-        }, 1000);
+        }, CLOSE_DELAY_MS);
       }
-    } catch (error) {
+    } catch {
       // Ignore errors from reading page content
     }
+  };
+  mainWindow.webContents.on('did-finish-load', () => {
+    // The page check runs on its own; the load event has no way to await it.
+    void closeWhenReceived();
   });
 
-  mainWindow.loadURL(authorizeUrl);
+  await mainWindow.loadURL(String(authorizeUrl));
 }
 
-app.whenReady().then(createWindow);
+await app.whenReady();
+await createWindow();
 
-app.on("window-all-closed", () => {
+app.on('window-all-closed', () => {
   app.quit();
 });
 
-app.on("activate", () => {
+app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow();
+    void createWindow();
   }
 });

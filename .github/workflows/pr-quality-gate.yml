@@ -35,14 +35,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       - name: Run the gate entry
@@ -60,14 +64,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       - name: Run the gate entry
@@ -85,18 +93,80 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       - name: Run the gate entry
         run: bash scripts/run.sh gate pull-request --entry lint-yamllint
+
+  js-format:
+    name: js-format
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the change
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
+      - name: Restore pinned tools
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: .tests
+          key: >-
+            ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
+      - name: Bootstrap pinned tools
+        run: bash scripts/bootstrap.sh
+      - name: Run the gate entry
+        run: bash scripts/run.sh gate pull-request --entry js-format
+
+  js-lint:
+    name: js-lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the change
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
+      - name: Restore pinned tools
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: .tests
+          key: >-
+            ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
+      - name: Bootstrap pinned tools
+        run: bash scripts/bootstrap.sh
+      - name: Run the gate entry
+        run: bash scripts/run.sh gate pull-request --entry js-lint
 
   docs-vale:
     name: docs-vale
@@ -110,14 +180,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       - name: Run the gate entry
@@ -138,7 +212,7 @@ jobs:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Install Lua 5.4
         run: |
           sudo apt-get update
@@ -160,14 +234,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       - name: Run the gate entry
@@ -185,14 +263,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       - name: Run the gate entry
@@ -210,14 +292,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       - name: Run the gate entry
@@ -235,14 +321,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       # Unpinned on purpose: lua5.4 is the interpreter vimdocs.sh names, and the runner's apt package supplies it.
@@ -265,14 +355,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Install the pinned Neovim
         run: bash scripts/install-neovim.sh
       - name: Bootstrap pinned tools
@@ -292,14 +386,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Install the pinned Neovim
         run: bash scripts/install-neovim.sh
       - name: Bootstrap pinned tools
@@ -319,14 +417,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Install the pinned Neovim
         run: bash scripts/install-neovim.sh
       - name: Bootstrap pinned tools
@@ -346,14 +448,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       - name: Run the gate entry
@@ -371,14 +477,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       - name: Run the gate entry
@@ -396,14 +506,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       - name: Run the gate entry
@@ -421,14 +535,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       - name: Run the gate entry
@@ -446,14 +564,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       - name: Run the gate entry
@@ -471,14 +593,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 12.29.0
       - name: Restore pinned tools
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .tests
           key: >-
             ${{ runner.os }}-tests-${{ hashFiles('scripts/tool-pins.conf',
-            'tests/tools/package-lock.json') }}
+            'tests/tools/pnpm-lock.yaml', 'pnpm-lock.yaml') }}
       - name: Bootstrap pinned tools
         run: bash scripts/bootstrap.sh
       - name: Run the gate entry
@@ -491,6 +617,8 @@ jobs:
       - format-verify
       - lint-luacheck
       - lint-yamllint
+      - js-format
+      - js-lint
       - docs-vale
       - docs-generated
       - commit-messages

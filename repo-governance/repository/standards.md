@@ -16,6 +16,8 @@ rules they cite, the Lua and shell standards, and the machine-local customizatio
 from ose-rules at commit `3fc68b4`. A copied rule links to the catalog at that commit for a document this repository did
 not adopt. No plan system was adopted.
 
+One section of the adopted TypeScript standard was refreshed by explicit edit: its Illustrative Example now names oxlint and oxfmt, the wording that ose-rules commit eda892551f44e4a07ef7b661b52dc571e11862bd carries. The rest of that document still matches the adoption commit.
+
 ## Authorization
 
 No adopted document grants a standing permission. Each of these needs the owner's authorization for that one operation:

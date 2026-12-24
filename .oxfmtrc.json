@@ -1,0 +1,15 @@
+{
+  "printWidth": 120,
+  "singleQuote": true,
+  "ignorePatterns": [
+    "node_modules/**",
+    ".tests/**",
+    "fmt/**",
+    "lua/kulala/parser/scripts/engines/javascript/lib/**",
+    "tests/functional/scripts/**",
+    "tests/functional/fixtures/**",
+    "docs/static/import/**",
+    "docs/build/**",
+    "docs/.docusaurus/**"
+  ]
+}

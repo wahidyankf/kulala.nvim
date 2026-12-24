@@ -1,0 +1,5 @@
+minimumReleaseAge: 10080
+autoInstallPeers: false
+allowBuilds:
+  tree-sitter: true
+  tree-sitter-cli: true

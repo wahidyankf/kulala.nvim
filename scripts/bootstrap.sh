@@ -26,7 +26,9 @@ set -a
 set +a
 
 [[ "$(uname -m)" == "x86_64" ]] || die "only x86_64 Linux is pinned"
-for tool in curl git gcc python3 node npm tar sha256sum; do need "$tool"; done
+for tool in curl git gcc python3 node npm pnpm tar sha256sum; do need "$tool"; done
+[[ "$(node -p 'process.versions.node')" == "$NODE_VERSION" ]] || die "Node $NODE_VERSION is pinned; found $(node -p 'process.versions.node'). mise.toml pins it: run mise install."
+[[ "$(pnpm --version)" == "$PNPM_VERSION" ]] || die "pnpm $PNPM_VERSION is pinned; found $(pnpm --version). mise.toml pins it: run mise install."
 
 mkdir -p "$BIN" "$DL" "$TESTS/data/nvim/lazy" "$TESTS/data/nvim/site/parser" "$TESTS/data/nvim/site/queries"
 
@@ -109,14 +111,20 @@ link "$LUA_ENV/bin/luacheck" "$BIN/luacheck"
 link "$LUA_ENV/bin/lua" "$BIN/lua"
 link "$LUA_ENV/bin/luarocks" "$BIN/luarocks"
 
-# 4. Node tools: prettier from the tracked tests/tools lock file.
-cmp -s "$ROOT/tests/tools/package.json" "$TOOLS/package.json" 2> /dev/null || cp "$ROOT/tests/tools/package.json" "$TOOLS/package.json"
-cmp -s "$ROOT/tests/tools/package-lock.json" "$TOOLS/package-lock.json" 2> /dev/null || cp "$ROOT/tests/tools/package-lock.json" "$TOOLS/package-lock.json"
+# 4. Node tools. The lint, format, and type-check tools come from the root package.json, installed with a frozen pnpm
+# lock into the root node_modules and linked into .tests/tools/bin. The runtime-facing npm and prettier come from
+# tests/tools, a second frozen pnpm project, because the plugin runtime still runs them.
+log "installing the root lint, format, and type tools with pnpm"
+(cd "$ROOT" && pnpm install --frozen-lockfile --reporter silent > /dev/null) || die "pnpm install failed for the root tools"
+for tool in oxlint oxfmt tsgolint; do
+  link "$ROOT/node_modules/.bin/$tool" "$BIN/$tool"
+done
+cp "$ROOT/tests/tools/package.json" "$ROOT/tests/tools/pnpm-lock.yaml" "$ROOT/tests/tools/pnpm-workspace.yaml" "$TOOLS/"
 installed_prettier="$(node -p "require('$TOOLS/node_modules/prettier/package.json').version" 2> /dev/null || true)"
 installed_npm="$(node -p "require('$TOOLS/node_modules/npm/package.json').version" 2> /dev/null || true)"
 if [[ "$installed_prettier" != "$PRETTIER_VERSION" || "$installed_npm" != "$NPM_VERSION" ]]; then
-  log "installing prettier $PRETTIER_VERSION and npm $NPM_VERSION"
-  npm ci --prefix "$TOOLS" --ignore-scripts --no-audit --no-fund > /dev/null || die "npm ci failed"
+  log "installing prettier $PRETTIER_VERSION and npm $NPM_VERSION with pnpm"
+  (cd "$TOOLS" && pnpm install --frozen-lockfile --reporter silent > /dev/null) || die "pnpm install failed for the test tools"
 fi
 write_if_changed "$BIN/prettier" <<EOF
 #!/usr/bin/env bash

@@ -14,6 +14,8 @@ pre-push	leak-scan-range	leak-scan	bash scripts/leak-scan.sh pre-push
 pull-request	format-verify	check	bash scripts/format-verify.sh
 pull-request	lint-luacheck	check	luacheck lua tests
 pull-request	lint-yamllint	check	bash scripts/lint-yaml.sh
+pull-request	js-format	check	bash scripts/js-format-verify.sh
+pull-request	js-lint	check	bash scripts/js-lint.sh
 pull-request	docs-vale	check	bash scripts/lint.sh check-docs
 pull-request	docs-generated	check	bash scripts/docs-generated.sh
 pull-request	commit-messages	check	bash scripts/check-commit-range.sh

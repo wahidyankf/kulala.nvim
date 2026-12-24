@@ -1,5 +1,5 @@
 -- Support for the HTTP end-to-end specs. Certificates are made with the real openssl binary, HTTPS reaches the plugin
--- through a real node process (http_tls_proxy.js) that hands the decrypted bytes to the recording server of helper.lua,
+-- through a real node process (http-tls-proxy.mjs) that hands the decrypted bytes to the recording server of helper.lua,
 -- and every file is real. Nothing here stands in for curl, the file system or the plugin.
 local DB = require("kulala.db")
 local GLOBALS = require("kulala.globals")
@@ -169,7 +169,7 @@ end
 ---@return { port: integer, connections: table, versions: string[], stop: fun() }
 function M.start_tls(backend_port, pki, client_ca, protocol)
   assert(protocol == nil or protocol == "h2", "unknown TLS terminator protocol: " .. tostring(protocol))
-  local script = debug.getinfo(1, "S").source:sub(2):gsub("[^/]*$", "") .. "http_tls_proxy.js"
+  local script = debug.getinfo(1, "S").source:sub(2):gsub("[^/]*$", "") .. "http-tls-proxy.mjs"
   local args = { helper.node_binary(), script, pki.cert, pki.key, tostring(backend_port) }
   if client_ca or protocol then table.insert(args, client_ca or "-") end
   if protocol then table.insert(args, protocol) end
