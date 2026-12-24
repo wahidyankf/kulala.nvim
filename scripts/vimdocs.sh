@@ -50,7 +50,10 @@ process_files() {
 if [ -n "$1" ]; then
   process_files . 10 "$1" "$2"
 else
-  eval "$PRE_BUILD_TOC"
+  eval "$PRE_BUILD_TOC" || {
+    echo "vimdocs.sh: the table of contents could not be built" >&2
+    exit 1
+  }
   process_files . 1 "NEWS.md"
   process_files . 1 "README.md"
   process_files ./docs/docs 10 "*.md"

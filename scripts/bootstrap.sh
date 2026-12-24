@@ -126,6 +126,11 @@ if [[ "$installed_prettier" != "$PRETTIER_VERSION" || "$installed_npm" != "$NPM_
   log "installing prettier $PRETTIER_VERSION and npm $NPM_VERSION with pnpm"
   (cd "$TOOLS" && pnpm install --frozen-lockfile --reporter silent > /dev/null) || die "pnpm install failed for the test tools"
 fi
+# The typed lint reads the types of the docs site and of the tree-sitter package from their own frozen installs. The
+# scripts stay off: the lint needs the types, and the native tree-sitter build is not a gate.
+log "installing the docs and tree-sitter workspaces with pnpm for the typed lint"
+(cd "$ROOT/docs" && pnpm install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null) || die "pnpm install failed for the docs workspace"
+(cd "$ROOT/lua/tree-sitter" && pnpm install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null) || die "pnpm install failed for the tree-sitter workspace"
 write_if_changed "$BIN/prettier" <<EOF
 #!/usr/bin/env bash
 exec node "$TOOLS/node_modules/prettier/bin/prettier.cjs" "\$@"
