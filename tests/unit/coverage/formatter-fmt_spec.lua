@@ -11,7 +11,8 @@ local Shell = require("kulala.cmd.shell_utils")
 
 local FMT_DIR = Fs.get_plugin_root_dir() .. "/../../fmt"
 local OVERLAY_DIR = Fs.join_paths(Fs.get_plugin_root_dir(), "formatter", "fmt-overlay")
-local FMT_CLI = Fs.join_paths(Fs.join_paths(Fs.get_plugin_tmp_dir(), "fmt"), "dist", "cli.cjs")
+local FMT_BUILD_DIR = Fs.join_paths(Fs.get_plugin_tmp_dir(), "fmt")
+local FMT_CLI = Fs.join_paths(FMT_BUILD_DIR, "dist", "cli.cjs")
 
 -- The submodule package at version 2.0.0, and an overlay whose one file matches its manifest.
 local function sources_in_place()
@@ -137,6 +138,42 @@ describe("kulala.formatter.fmt one-off formatting", function()
     assert.equal(identity, Db.settings.fmt_build_ver_local)
     assert.equal(1, callbacks)
     assert.equal(1, hidden)
+  end)
+
+  it("clears the formatter build copy before the submodule is copied over it", function()
+    sources_in_place()
+    Db.settings.fmt_build_ver_local = "1.0.0"
+    local stale = FMT_BUILD_DIR .. "/src/stale.ts"
+    D.files[stale] = "left by an older build"
+    local seen = {}
+
+    stub(Logger, "warn", function() end)
+    stub(Float, "create_progress_float", function()
+      return {
+        hide = function() end,
+      }
+    end)
+    stub(Fs, "write_json", function()
+      return true
+    end)
+    stub(Fs, "copy_dir", function()
+      table.insert(seen, D.files[stale] == nil and "copied over a clean build" or "copied over a stale file")
+    end)
+    stub(Shell, "run", function(_, _, on_exit)
+      vim.schedule(on_exit)
+      return {
+        wait = function()
+          return {}
+        end,
+      }
+    end)
+
+    Fmt.check_formatter()
+    vim.wait(1000, function()
+      return vim.g.kulala_fmt_installing == false
+    end, 5)
+
+    assert.same({ "copied over a clean build" }, seen)
   end)
 
   it("converts a .bru file as a Bruno request, from the folder that holds it", function()

@@ -99,6 +99,7 @@ M.check_formatter = function(callback, wait)
   co = coroutine.create(function()
     vim.g.kulala_fmt_installing = true
 
+    Fs.delete_dir(FMT_BUILD_DIR) -- a copy over an older build would keep the files that the new submodule removed
     Fs.copy_dir(FMT_DIR, FMT_BUILD_DIR)
     local staged, stage_reason = M.stage_overlay()
     if not staged then
