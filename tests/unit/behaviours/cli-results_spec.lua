@@ -6,7 +6,6 @@
 local D = require("unit.behaviours.doubles")
 local Db = require("kulala.db")
 local Fmt = require("kulala.formatter.fmt")
-local Fs = require("kulala.utils.fs")
 local X = require("unit.behaviours.cli_doubles")
 
 local function http(...)
