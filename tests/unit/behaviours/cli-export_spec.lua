@@ -6,12 +6,12 @@
 
 local D = require("unit.behaviours.doubles")
 local Db = require("kulala.db")
+local Fmt = require("kulala.formatter.fmt")
 local Fs = require("kulala.utils.fs")
 local X = require("unit.behaviours.cli_doubles")
 
 -- Captured before any test replaces it: the export writes its collection through this real function.
 local real_write_json = Fs.write_json
-local FMT_PACKAGE = Fs.get_plugin_root_dir() .. "/../../fmt/package.json"
 
 local function http(...)
   return table.concat({ ... }, "\n")
@@ -98,9 +98,9 @@ describe("cli-export", function()
       return name, handle.types[name]
     end)
 
-    D.files[FMT_PACKAGE] = '{ "version": "1.0.0" }'
+    D.formatter_build_current('{ "version": "1.0.0" }')
     saved_version = Db.settings.fmt_build_ver_local
-    Db.settings.fmt_build_ver_local = "1.0.0"
+    Db.settings.fmt_build_ver_local = Fmt.build_identity()
     fmt_calls = {}
   end)
 

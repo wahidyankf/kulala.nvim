@@ -100,6 +100,9 @@ describe("kulala.formatter.fmt one-off formatting", function()
     stub(Fs, "copy_dir", function()
       copies = copies + 1
     end)
+    stub(Fs, "write_json", function()
+      return true
+    end)
     stub(Float, "create_progress_float", function()
       return {
         hide = function()
@@ -229,6 +232,9 @@ describe("kulala.formatter.fmt one-off formatting", function()
     end)
     stub(vim.fn, "exepath", function()
       return ""
+    end)
+    stub(vim.fn, "stdpath", function()
+      return "/unit/cache"
     end)
 
     -- the module reads node and pnpm when it loads, so it is loaded again with neither on the PATH

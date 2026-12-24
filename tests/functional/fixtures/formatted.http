@@ -49,7 +49,7 @@ Accept: application/json
 }
 
 > {%
-  client.log("post request executed");
+  client.log('post request executed');
 %}
 
 
@@ -72,7 +72,7 @@ run ./export/simple.http
 < ../scripts/post.js
 
 < {%
-  client.log("post request executed");
+  client.log('post request executed');
 %}
 
 GET http://httpbin.org/post HTTP/1.1
@@ -95,7 +95,7 @@ Accept: application/json
 > ../scripts/post.js
 
 > {%
-  client.log("post request executed");
+  client.log('post request executed');
 %}
 
 
