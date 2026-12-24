@@ -225,6 +225,15 @@ M.copy_dir = function(source, destination)
   end
 end
 
+---Deletes a directory with everything in it. A build deletes its directory before it copies over it, so no file of an
+---older copy survives the copy.
+---@param dir string
+---@return boolean deleted false when the directory is absent or cannot be deleted
+M.delete_dir = function(dir)
+  if vim.fn.isdirectory(dir) == 0 then return false end
+  return vim.fn.delete(dir, "rf") == 0
+end
+
 M.ensure_dir_exists = function(dir)
   if vim.fn.isdirectory(dir) == 0 then vim.fn.mkdir(dir, "p") end
 end

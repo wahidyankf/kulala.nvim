@@ -62,6 +62,8 @@ M.install_dependencies = function(wait)
 
   local co, cmd_install, cmd_build
   co = coroutine.create(function()
+    -- The build directory only: global_variables.json sits one level above it and must survive the rebuild.
+    FS.delete_dir(SCRIPTS_BUILD_DIR)
     FS.copy_dir(BASE_DIR, SCRIPTS_BUILD_DIR)
 
     cmd_install = Shell.run(

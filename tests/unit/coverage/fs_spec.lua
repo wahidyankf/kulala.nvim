@@ -495,4 +495,26 @@ describe("kulala.utils.fs wrappers", function()
       assert.same({ "/unit/p/a.http" }, Fs.find_all_http_files("/unit/p"))
     end)
   end)
+
+  describe("delete_dir", function()
+    it("deletes the directory and everything in it, and reports that it did", function()
+      local deleted = {}
+      stub(vim.fn, "isdirectory", 1)
+      stub(vim.fn, "delete", function(path, flags)
+        table.insert(deleted, { path, flags })
+        return 0
+      end)
+
+      assert.is_true(Fs.delete_dir("/unit/cache/build"))
+      assert.same({ { "/unit/cache/build", "rf" } }, deleted)
+    end)
+
+    it("does nothing when the directory is absent", function()
+      stub(vim.fn, "isdirectory", 0)
+      local delete = stub(vim.fn, "delete")
+
+      assert.is_false(Fs.delete_dir("/unit/cache/build"))
+      assert.stub(delete).was_not_called()
+    end)
+  end)
 end)

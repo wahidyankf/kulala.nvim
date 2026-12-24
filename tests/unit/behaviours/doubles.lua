@@ -115,6 +115,12 @@ function M.install()
     M.files[path] = nil
     return true
   end)
+  hook(Fs, "delete_dir", function(path)
+    for file in pairs(M.files) do
+      if file:sub(1, #path + 1) == path .. "/" then M.files[file] = nil end
+    end
+    return true
+  end)
   hook(Fs, "find_file_in_parent_dirs", function(name)
     return M.find_upward(name)[1]
   end)
