@@ -1,11 +1,12 @@
 {
   "vendor_commit": "304929661c3aa218f1903376c6db5153b4ee443f",
   "vendor_license_sha256": "9be55955a1292e7e0b31943c86edf8d173dce122219da900a48ee6cb9bc71491",
-  "revision": 2,
+  "revision": 3,
   "proof": {
-    "corpus": "format and convert cases over .http, Postman, OpenAPI and Bruno inputs (30 cases)",
-    "result": "identical output and exit status to revision 1 on every case",
-    "previous_successful_proof_sha256": "de04c9b2106980063718a00112db5de31855f5be5fbc4d37a17c1c4c963c2b55"
+    "corpus": "format and convert cases over .http, Postman, OpenAPI and Bruno inputs (30 cases). The inputs and the runner are not committed to this repository, so this record cannot be re-run from it.",
+    "corpus_output_sha256": "01f0bb25356bf298d3e34182a218a3a9fa416c976a7ff14e450308c528cd13f1",
+    "result": "identical output and exit status to revision 2 on every case; a revision 2 build and this build were both run on the corpus (5 cases exit non-zero in both)",
+    "previous_successful_proof_sha256": "70bb42e843943b39cf5891ccf061b02df3a93b2c47fa7da3c90b3f11a228cdbc"
   },
   "files": {
     "package.json": "7f76d925b690f7cc686a7c6d5187089c30a5bbc67369077bb7fae3aa52eaa5ff",
