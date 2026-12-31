@@ -27,7 +27,7 @@ an upstream merge, and no pull request goes upstream.
   `test:integration` runs the integration suites. `test:e2e` runs the end-to-end suite, never on a pull request.
   `test:behaviour:coverage` checks the corpus statically.
 - `bash scripts/tests.sh paths <path>` runs one spec file or directory. `KULALA_TEST_TIMEOUT` sets the per-process
-  limit in seconds (default 1200); a run that reaches it exits 124.
+  limit in seconds (default 1200); a run reaching it exits 124.
 
 ## Hooks
 
@@ -56,18 +56,18 @@ Do not skip a hook with `--no-verify`.
 
 - Secrets are never committed. Never open an environment file, a `secrets/` or `credentials/` folder, or a
   `*.local.yml` file, and never print environment variables.
-- Each of these needs the owner's authorization for that one operation: skipping a hook or gate; a force or
+- Each of these needs the owner's authorization for one operation: skipping a hook or gate; a force or
   history-rewriting Git operation; deleting anything the task did not create; a push, merge, release, tag, or deploy;
   and writing in another repository.
-- Pushing a `v*` tag, which `make release` and `make tag` do, creates a GitHub release and deploys the documentation
-  site.
+- `make release` and `make tag` push a `v*` tag, which creates a GitHub release and deploys the documentation
+  site. Nothing is sent to upstream.
 
 ### Production Data
 
-An agent never connects to, queries, inspects, or changes a production database or other production data store
-directly. This covers a direct connection, a client CLI, an ORM, a script, and an MCP or database tool. It holds for a
-read-only query too. For production, give only the query or command text, one line on what it does, and what result to
-paste back. A human reviews and runs it by hand.
+An agent never connects to, queries, inspects, or changes a production database or other production data store directly.
+This covers a direct connection, a client CLI, an ORM, a script, and an MCP or database tool. It holds for read-only
+queries too. For production, give only the query or command text, one line on what it does, and what result to paste
+back. A human reviews and runs it by hand.
 
 It covers only direct access, not authorized release or deploy tooling, health probes, or local, test, or
 agent-created ephemeral data.
@@ -77,7 +77,7 @@ agent-created ephemeral data.
 - Edit the Markdown sources. `scripts/vimdocs.sh` generates the `doc/*.txt` help files from them. A Markdown change
   includes the regenerated `doc/*.txt` in the same pull request. The `docs-generated` gate fails on any difference.
 - Nothing agent-facing goes under `lua/`, `doc/`, `docs/`, `README.md`, or `NEWS.md`. Keep no decision records under
-  `docs/`; the maintainer's command-center repository records boundary decisions.
+  `docs/`; the command-center repository records boundary decisions.
   Put scratch files in `local-tmp/`.
 
 ## Local context
