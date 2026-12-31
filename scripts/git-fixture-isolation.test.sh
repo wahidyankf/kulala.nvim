@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Regression test for the Git Fixture Isolation standard. scripts/health.test.sh and
 # scripts/protected-paths-ignore.test.sh build git fixtures. With git init refused, each must exit non-zero and must
-# leave the repository that encloses its fixtures unchanged: its .git/config and its file list. This test makes that
+# leave the repository that encloses its fixtures unchanged: its .git/config, index, file list, and tracked file
+# contents. This test makes that
 # enclosing repository itself, with TMPDIR inside it, and applies the six isolation layers to it. Everything is written
 # under a throwaway root; the checkout is not.
 set -euo pipefail
@@ -71,30 +72,53 @@ exec "$REAL_GIT" "$@"
 SHIM
 chmod 755 "$base/shim/git"
 
-# snapshot PREFIX: keeps the enclosing config bytes and every path under the enclosing root.
+# snapshot PREFIX: keeps the enclosing config and index bytes, every path under the enclosing root, and the bytes of
+# each tracked file, so a write to any of them shows as a change.
 snapshot() {
   cp -- "$enc/.git/config" "$1.config"
+  cp -- "$enc/.git/index" "$1.index"
   find "$enc" | LC_ALL=C sort > "$1.files"
+  rm -rf -- "$1.content"
+  mkdir -p -- "$1.content"
+  while IFS= read -r -d '' path; do
+    if [[ -f $enc/$path ]]; then
+      mkdir -p -- "$1.content/$(dirname -- "$path")"
+      cp -- "$enc/$path" "$1.content/$path"
+    fi
+  done < <(enc_git ls-files -z)
+}
+
+# compare NAME: appends to problems what changed in the enclosing repository since NAME.before was taken.
+compare() {
+  local name=$1 delta="" after="$base/$1.after"
+  snapshot "$after"
+  if ! cmp -s -- "$base/$name.before.config" "$after.config"; then
+    delta=$(diff -- "$base/$name.before.config" "$after.config" || true)
+    problems+=" the enclosing .git/config changed:${delta//$'\n'/ };"
+  fi
+  if ! cmp -s -- "$base/$name.before.index" "$after.index"; then
+    problems+=" the enclosing .git/index changed;"
+  fi
+  if ! cmp -s -- "$base/$name.before.files" "$after.files"; then
+    delta=$(diff -- "$base/$name.before.files" "$after.files" || true)
+    problems+=" the enclosing file list changed:${delta//$'\n'/ };"
+  fi
+  if ! diff -r -- "$base/$name.before.content" "$after.content" > /dev/null; then
+    delta=$(diff -r -- "$base/$name.before.content" "$after.content" || true)
+    problems+=" tracked file contents changed:${delta//$'\n'/ };"
+  fi
 }
 
 # run_case NAME SCRIPT: runs SCRIPT with git init refused and TMPDIR inside the enclosing repository.
 run_case() {
-  local name=$1 script=$2 rc=0 problems="" delta=""
+  local name=$1 script=$2 rc=0 problems=""
   snapshot "$base/$name.before"
   env REAL_GIT="$real_git" PATH="$base/shim:$PATH" TMPDIR="$enc/tmp" \
     bash "$script" > "$base/$name.log" 2>&1 || rc=$?
   if ((rc == 0)); then
     problems+=" exit 0 with git init refused, want non-zero;"
   fi
-  if ! cmp -s -- "$base/$name.before.config" "$enc/.git/config"; then
-    delta=$(diff -- "$base/$name.before.config" "$enc/.git/config" || true)
-    problems+=" the enclosing .git/config changed:${delta//$'\n'/ };"
-  fi
-  find "$enc" | LC_ALL=C sort > "$base/$name.after.files"
-  if ! cmp -s -- "$base/$name.before.files" "$base/$name.after.files"; then
-    delta=$(diff -- "$base/$name.before.files" "$base/$name.after.files" || true)
-    problems+=" the enclosing file list changed:${delta//$'\n'/ };"
-  fi
+  compare "$name"
   if [[ -z $problems ]]; then
     printf 'ok   %s\n' "$name"
   else
@@ -103,8 +127,38 @@ run_case() {
   fi
 }
 
+# escape_case NAME SCRIPT: runs SCRIPT, which writes to the enclosing repository on purpose. The case passes only when
+# the comparison reports that write.
+escape_case() {
+  local name=$1 script=$2 problems=""
+  snapshot "$base/$name.before"
+  env REAL_GIT="$real_git" bash "$script" > "$base/$name.log" 2>&1 || true
+  compare "$name"
+  if [[ -n $problems ]]; then
+    printf 'ok   %s: the write was reported\n' "$name"
+  else
+    printf 'FAIL %s: the write to the enclosing repository went unreported\n' "$name"
+    failures=$((failures + 1))
+  fi
+}
+
 run_case health.test "$root/scripts/health.test.sh"
 run_case protected-paths-ignore.test "$root/scripts/protected-paths-ignore.test.sh"
+
+# The escapes: writes that leave the enclosing config and file list alone. The index escape runs first, while the
+# tracked content is unchanged, so it writes no object and changes only the index. Each script lies outside the
+# enclosing repository.
+mkdir -p "$base/escape"
+cat > "$base/escape/content.sh" <<ESCAPE
+#!/usr/bin/env bash
+printf 'changed\n' >> "$enc/tracked.txt"
+ESCAPE
+cat > "$base/escape/index.sh" <<ESCAPE
+#!/usr/bin/env bash
+"$real_git" -C "$enc" update-index --chmod=+x -- tracked.txt
+ESCAPE
+escape_case escape-index "$base/escape/index.sh"
+escape_case escape-content "$base/escape/content.sh"
 
 if ((failures > 0)); then
   printf 'git-fixture-isolation test: %s failure(s)\n' "$failures" >&2
