@@ -74,6 +74,8 @@ write_if_changed() {
 export SETTINGS="$TESTS/state/nvim/kulala/settings.json"
 # shellcheck source=bootstrap-settings.sh
 . "$ROOT/scripts/bootstrap-settings.sh"
+# shellcheck source=bootstrap-pnpm.sh
+. "$ROOT/scripts/bootstrap-pnpm.sh"
 
 # 1. lazy.nvim and nvim-treesitter: pinned git checkouts under .tests/data/nvim/lazy.
 git_pin "$LAZY_NVIM_REPO" "$LAZY_NVIM_SHA" "$TESTS/data/nvim/lazy/lazy.nvim"
@@ -115,8 +117,7 @@ link "$LUA_ENV/bin/luarocks" "$BIN/luarocks"
 # pnpm itself is linked too, so health finds it in .tests/tools/bin. The link takes the pnpm on PATH, which may be a mise
 # shim; the shim finds its tool from the name it is run as, so the link keeps that name. A pnpm already on the bin path
 # is this link, so it is left alone.
-pnpm_path="$(command -v pnpm)"
-if [[ $pnpm_path != "$BIN/pnpm" ]]; then link "$pnpm_path" "$BIN/pnpm"; fi
+ensure_pnpm_link
 log "installing the root lint, format, and type tools with pnpm"
 (cd "$ROOT" && pnpm install --frozen-lockfile --reporter silent > /dev/null) || die "pnpm install failed for the root tools"
 for tool in oxlint oxfmt tsgolint; do
