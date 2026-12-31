@@ -3,7 +3,7 @@
 # The test sources that file and runs the function alone. Every path lies under a scratch directory under TMPDIR
 # (default /var/tmp). The bin directory is reached through a symlinked alias, and PATH holds its canonical spelling,
 # as a checkout under a symlinked path does.
-set -uo pipefail
+set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=bootstrap-pnpm.sh
@@ -56,6 +56,16 @@ version_ok "first run links the pnpm found on PATH"
   ensure_pnpm_link
 )
 version_ok "second run with the canonical bin on PATH keeps pnpm working"
+
+# The call: bootstrap.sh sources the link and calls ensure_pnpm_link on its own line. Without the call, step 4 never links
+# pnpm, and the cases above would still pass, so this check is what fails.
+bootstrap="$here/bootstrap.sh"
+if grep -Fq '. "$ROOT/scripts/bootstrap-pnpm.sh"' "$bootstrap" && grep -Eq '^ensure_pnpm_link$' "$bootstrap"; then
+  printf 'ok   bootstrap.sh sources the pnpm link and calls ensure_pnpm_link\n'
+else
+  printf 'FAIL bootstrap.sh does not call ensure_pnpm_link on its own line\n'
+  failures=$((failures + 1))
+fi
 
 if ((failures > 0)); then
   printf 'bootstrap-pnpm test: %s failure(s)\n' "$failures" >&2
