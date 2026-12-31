@@ -4,6 +4,7 @@ Thanks for checking out this fork of Kulala!
 We are glad to hear from you.
 
 Read the [Fork Policy](#fork-policy) first. This fork does not send pull requests upstream.
+[AGENTS.md](AGENTS.md) is the instruction file for coding agents and maintainers.
 
 ## Table of Contents
 
@@ -13,7 +14,6 @@ Read the [Fork Policy](#fork-policy) first. This fork does not send pull request
 0. [Style guide](#style-guide)
 0. [Setting up your environment](#setting-up-your-environment)
 0. [Development and pull requests](#development-and-pull-requests)
-0. [Coding agents](#coding-agents)
 0. [Fork Policy](#fork-policy)
 0. [Community](#community)
 
@@ -85,15 +85,17 @@ You need Linux on x86_64, `git`, `curl`, `gcc`, `python3`, `tar`, `sha256sum`, a
 Run `mise install` in the checkout. `mise.toml` pins Node 24.24.0 and pnpm 12.29.0, and `bootstrap.sh` refuses any other version.
 Windows is not a test platform: the runner is bash-only, and the pinned tools are for x86_64 Linux.
 
-1. Run `bash scripts/bootstrap.sh`. It fills `.tests/` with the pinned tools and sets `core.hooksPath` to `.githooks`.
+1. Run `bash scripts/bootstrap.sh`. It fills `.tests/` with the pinned tools, including ripgrep (`rg`) for the search
+   checks, and sets `core.hooksPath` to `.githooks`.
    This is the only step that uses the network, apart from the pinned `./rhino`, which downloads itself on first use.
    Running it again changes nothing once the tools are present.
-   Its last step generates the [coding agent](#coding-agents) adapters for this machine.
 2. Run `bash scripts/run.sh health`. It checks the hooks path, the hook files, and the pinned tools.
    It exits non-zero and names each finding. Run the bootstrap again to repair them.
 3. Optional: run `bash scripts/install-neovim.sh` to install the pinned Neovim 0.11.7 into `.tests/tools`.
    The pull-request workflow uses it. Local developers use their own Neovim, and the runner uses `.tests/tools/bin`
    first when that directory holds one.
+4. Optional: copy [agent-context.local.example.yml](agent-context.local.example.yml) to `agent-context.local.yml`. It
+   names places and machines an agent may use, read with `./rhino context list`. Git ignores it, so never commit it.
 
 ## Development and pull requests
 
@@ -140,9 +142,7 @@ Run `bash scripts/run.sh list` to print it.
 | `pull-request` | `mermaid` | check | `./rhino md mermaid validate` | `mermaid` |
 | `pull-request` | `tracked-paths` | check | `bash scripts/check-tracked-paths.sh` | `tracked-paths` |
 | `pull-request` | `repo-config` | check | `./rhino repo-config validate` | `repo-config` |
-| `pull-request` | `harness-adapters` | check | `./rhino harness adapters validate` | `harness-adapters` |
 | `pull-request` | `word-budget` | check | `./rhino governance word-budget validate` | `word-budget` |
-| `pull-request` | `remote-dispatch-refusal` | check | `bash scripts/check-remote-dispatch-refusal.sh` | `remote-dispatch-refusal` |
 | weekly schedule and `main` | none (target `test:e2e`) | test | `bash scripts/run.sh test:e2e` | `test-e2e` (e2e.yml) |
 
 The `test:e2e` row is not a registry entry. Its workflow runs it on a weekly schedule and on pushes to `main`,
@@ -159,8 +159,6 @@ help is a checked artifact, and a fix is a commit made by the author.
 The local hooks in `.githooks` run the entries of their own surface only:
 `pre-commit` formats staged Lua files and restages them, then refuses a forbidden path in the Git index;
 `commit-msg` checks the message; and `pre-push` scans the pushed commits for leaks.
-The `post-merge` and `post-checkout` hooks run no entry. They regenerate the
-[coding agent](#coding-agents) adapters and never fail the Git operation.
 
 `scripts/check-tracked-paths.sh` refuses the paths that `environment.staged` in `repo-config.yml` forbids: secret and
 environment files, `*.local.yml` files, generated agent adapters, and machine-local tool files. It judges names only.
@@ -220,30 +218,6 @@ Never commit credentials, private keys, or tokens.
 ### Containers
 
 CI runs on GitHub-hosted Ubuntu runners with no container. Nothing in this repository builds or pulls an image.
-
-## Coding agents
-
-Canonical agent definitions are in [agents/](agents/README.md), their skills in
-[.agents/skills/](.agents/skills/README.md), and the rules they cite in
-[repo-governance/](repo-governance/README.md). [AGENTS.md](AGENTS.md) is the instruction file, and `CLAUDE.md` imports
-it. Profiles for Claude Code, Codex, OpenCode, Command Code, Muse, and Pi are in `repo-config.yml`.
-
-Skill routes and `CLAUDE.md` are committed. Agent adapters are generated on each machine and ignored by Git.
-The [adapter generation hooks](repo-governance/development/agents/harness-adapters/004-adapter-generation-hooks.md)
-do it, or run `./rhino harness adapters generate`. After a change to a canonical agent, skill, or profile, run that
-command and commit any changed skill route.
-
-Two optional files customize one machine. Git ignores both, and no tracked file holds their values.
-
-- `repo-config.local.yml` binds other models and efforts. Copy
-  [repo-config.local.example.yml](repo-config.local.example.yml).
-- `agent-context.local.yml` names places and machines an agent may use, read with `./rhino context list`. Copy
-  [agent-context.local.example.yml](agent-context.local.example.yml).
-
-A linked worktree reads the primary checkout's local files.
-
-Agent files stay out of the plugin runtime, the Vimdoc help, the documentation site, and the release source archives
-(`.gitattributes`).
 
 ## Fork Policy
 

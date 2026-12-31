@@ -29,6 +29,4 @@ pull-request	behaviour-coverage	check	bash scripts/run.sh test:behaviour:coverag
 pull-request	mermaid	check	./rhino md mermaid validate
 pull-request	tracked-paths	check	bash scripts/check-tracked-paths.sh
 pull-request	repo-config	check	./rhino repo-config validate
-pull-request	harness-adapters	check	./rhino harness adapters validate
 pull-request	word-budget	check	./rhino governance word-budget validate
-pull-request	remote-dispatch-refusal	check	bash scripts/check-remote-dispatch-refusal.sh

@@ -109,7 +109,7 @@
     },
     {
       // (c) it bans the platform the code runs on, scoped here to the Node tooling paths.
-      "files": ["scripts/**", ".opencode/plugins/**", ".pi/extensions/**"],
+      "files": ["scripts/**"],
       "rules": {
         // These paths are Node tooling, and Node tooling imports the Node standard library.
         "import/no-nodejs-modules": "off",
@@ -124,14 +124,6 @@
       "files": ["commitlint.config.mjs"],
       "rules": {
         // commitlint reads its configuration through the default export, the shape its loader requires.
-        "import/no-default-export": "off"
-      }
-    },
-    {
-      // (c) it bans the platform the code runs on; OpenCode and Pi load these plugins by their default export.
-      "files": [".opencode/plugins/**", ".pi/extensions/**"],
-      "rules": {
-        // The host loader reads each plugin through its default export.
         "import/no-default-export": "off"
       }
     },
@@ -169,16 +161,6 @@
         "eslint/prefer-named-capture-group": "off",
         // (a) Tree-sitter's regex parser reads an unescaped [ inside a class as a nested class, and generation fails.
         "eslint/no-useless-escape": "off"
-      }
-    },
-    {
-      // (c) The hook runs synchronously and resolves real paths on the host's Node platform before it returns a decision.
-      "files": [".pi/lib/**"],
-      "rules": {
-        // The guard imports the Node standard library for path and filesystem checks.
-        "import/no-nodejs-modules": "off",
-        // The hook decides synchronously, so the filesystem checks it makes are synchronous too.
-        "node/no-sync": "off"
       }
     },
     {
@@ -243,28 +225,6 @@
       "rules": {
         // The declaration names the node-gyp-build module, which ships no types.
         "import/unambiguous": "off"
-      }
-    },
-    {
-      // (c) Pi loads each extension from its own folder, and the extension imports the guard from the sibling lib folder.
-      "files": [".pi/extensions/agent-policy.js"],
-      "rules": {
-        // The guard is a sibling module loaded by a fixed relative path from the extension that Pi starts.
-        "import/no-relative-parent-imports": "off"
-      }
-    },
-    {
-      // (c) The OpenCode host shows a plugin's warnings only through the console, its logging channel.
-      // (a) typescript/no-floating-promises needs an explicit void for a deliberate fire-and-forget start, and eslint no-void forbids it.
-      // (a) promisify types its callback as void-returning, and execFile returns a ChildProcess, so the typed rule cannot agree.
-      "files": [".opencode/plugins/generate-adapters.ts"],
-      "rules": {
-        // The host's logging channel is the console.
-        "eslint/no-console": "off",
-        // The explicit void marks the one fire-and-forget start that no-floating-promises requires to be explicit.
-        "eslint/no-void": "off",
-        // promisify(execFile) is a value-returning function that the void-typed callback slot accepts at runtime.
-        "typescript/strict-void-return": "off"
       }
     },
     {
