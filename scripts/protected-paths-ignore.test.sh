@@ -2,7 +2,8 @@
 # Verify a precondition of the repository itself: Git ignores every path that scripts/protected-paths.json protects, in
 # any letter case, under the real .gitignore. A ripgrep probe checks that a search with no glob, or with only negated
 # globs, lists no protected stand-in. Each case runs in a disposable fixture of synthetic files; the checkout under test
-# is never written. ripgrep is required: when rg cannot run, the test fails rather than skips.
+# is never written. ripgrep is required: the pinned rg in .tests/tools/bin runs the search checks. When rg cannot run,
+# the test fails rather than skips.
 set -euo pipefail
 
 while IFS= read -r name; do
@@ -27,11 +28,11 @@ done
 # A version manager may resolve `node` only inside the checkout, so name the real binary before leaving it.
 node_binary=$(cd "$repo" && node -p 'process.execPath')
 
-"$node_binary" --input-type=module - "$repo" "$work" <<'JS'
+"$node_binary" --input-type=module - "$repo" "$work" "$repo/.tests/tools/bin/rg" <<'JS'
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-const [root, work] = process.argv.slice(2);
+const [root, work, rgBinary] = process.argv.slice(2);
 let failures = 0;
 const fail = (message) => {
   console.error(`FAIL: ${message}`);
@@ -117,11 +118,16 @@ for (const path of [...templates, "docs/note.md"])
 function searchProbe() {
   const files = ["secrets/token", "apps/web/credentials/key", ".env", "apps/web/.env.production", "apps/api/Secrets/key"];
   const top = tree("search", files);
-  for (const glob of ["", "!x", "!secrets/**", "!.env*", "!*", "!!*", "!* ", "!**/[]l]", "!{[}],*}", "!\\"]) {
+  for (const glob of ["", "!x", "!secrets/**", "!.env*", "!*", "!!*", "!* ", "!**/[]l]", "!{[}],*}", "!\\.env*"]) {
     const args = ["--no-config", "--no-ignore-global", "--files", "--null", "--hidden"];
     if (glob) args.push("--glob", glob);
-    const probe = spawnSync("rg", args, { cwd: top, encoding: "utf8" });
-    if (probe.error) fail(`ripgrep cannot run: ${probe.error.message}`);
+    const probe = spawnSync(rgBinary, args, { cwd: top, encoding: "utf8" });
+    // Status 1 is a search with no match. Any other status, or none, is a ripgrep error, and it fails the test.
+    if (probe.error || probe.status === null || probe.status > 1) {
+      const why = probe.error ? probe.error.message : "exit " + probe.status;
+      fail("ripgrep cannot search with the glob " + JSON.stringify(glob) + ": " + why);
+      continue;
+    }
     const listed = (probe.stdout ?? "").split("\0");
     const found = files.filter((path) => listed.includes(path));
     if (found.length || (!glob && !listed.includes("docs/note.md")))
