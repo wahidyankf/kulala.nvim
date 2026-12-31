@@ -112,6 +112,11 @@ link "$LUA_ENV/bin/luarocks" "$BIN/luarocks"
 
 # 4. Node tools. The lint, format, and type-check tools come from the root package.json, installed with a frozen pnpm
 # lock into the root node_modules and linked into .tests/tools/bin. The runtime no longer runs npm or prettier.
+# pnpm itself is linked too, so health finds it in .tests/tools/bin. The link takes the pnpm on PATH, which may be a mise
+# shim; the shim finds its tool from the name it is run as, so the link keeps that name. A pnpm already on the bin path
+# is this link, so it is left alone.
+pnpm_path="$(command -v pnpm)"
+if [[ $pnpm_path != "$BIN/pnpm" ]]; then link "$pnpm_path" "$BIN/pnpm"; fi
 log "installing the root lint, format, and type tools with pnpm"
 (cd "$ROOT" && pnpm install --frozen-lockfile --reporter silent > /dev/null) || die "pnpm install failed for the root tools"
 for tool in oxlint oxfmt tsgolint; do
