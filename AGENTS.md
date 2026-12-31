@@ -5,7 +5,7 @@ kulala.nvim is a Neovim plugin that sends HTTP requests from `*.http` files. It 
 ## Fork policy
 
 This fork does not track upstream compatibility, since upstream moved to a closed-source backend. Changes never ease
-an upstream merge, and no pull request goes to upstream.
+an upstream merge, and no pull request goes upstream.
 
 ## Bootstrap
 
@@ -50,8 +50,7 @@ Do not skip a hook with `--no-verify`.
 
 - Lua: LuaJIT inside Neovim. Checks use `.luacheckrc` (luacheck), `stylua.toml` (StyLua), and busted for the tests.
 - Bash: `scripts/` holds the gate scripts. Their `*.test.sh` files run in the `script-tests` gate.
-- React appears only under `docs/`. TypeScript also appears under `lua/kulala/`, in the JavaScript engine and the
-  formatter overlay.
+- React appears only under `docs/`. TypeScript also appears under `lua/kulala/`.
 
 ## Safety
 
@@ -61,7 +60,7 @@ Do not skip a hook with `--no-verify`.
   history-rewriting Git operation; deleting anything the task did not create; a push, merge, release, tag, or deploy;
   and writing in another repository.
 - Pushing a `v*` tag, which `make release` and `make tag` do, creates a GitHub release and deploys the documentation
-  site. Nothing is sent to upstream.
+  site.
 
 ### Production Data
 
@@ -78,7 +77,8 @@ agent-created ephemeral data.
 - Edit the Markdown sources. `scripts/vimdocs.sh` generates the `doc/*.txt` help files from them. A Markdown change
   includes the regenerated `doc/*.txt` in the same pull request. The `docs-generated` gate fails on any difference.
 - Nothing agent-facing goes under `lua/`, `doc/`, `docs/`, `README.md`, or `NEWS.md`. Keep no decision records under
-  `docs/`. Put scratch files in `local-tmp/`.
+  `docs/`; the maintainer's command-center repository records boundary decisions.
+  Put scratch files in `local-tmp/`.
 
 ## Local context
 
@@ -99,8 +99,8 @@ local files.
 - Never commit credentials, private keys, or tokens. Workflow actions are pinned by full commit SHA.
 - Before every push and merge, a leak review of the head, run from the maintainer's command-center repository, must
   pass.
-- Agent definitions, skills, and rules live in the maintainer's command-center repository, and this repository keeps
-  none.
+- Agent definitions, skills, rules, and remote-dispatch rules live in the maintainer's command-center repository, and
+  this repository keeps none. Never dispatch its work to another machine from here.
 
 ### Merge
 
