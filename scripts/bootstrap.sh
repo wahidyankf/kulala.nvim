@@ -74,6 +74,8 @@ write_if_changed() {
 export SETTINGS="$TESTS/state/nvim/kulala/settings.json"
 # shellcheck source=bootstrap-settings.sh
 . "$ROOT/scripts/bootstrap-settings.sh"
+# shellcheck source=bootstrap-pnpm.sh
+. "$ROOT/scripts/bootstrap-pnpm.sh"
 
 # 1. lazy.nvim and nvim-treesitter: pinned git checkouts under .tests/data/nvim/lazy.
 git_pin "$LAZY_NVIM_REPO" "$LAZY_NVIM_SHA" "$TESTS/data/nvim/lazy/lazy.nvim"
@@ -112,6 +114,10 @@ link "$LUA_ENV/bin/luarocks" "$BIN/luarocks"
 
 # 4. Node tools. The lint, format, and type-check tools come from the root package.json, installed with a frozen pnpm
 # lock into the root node_modules and linked into .tests/tools/bin. The runtime no longer runs npm or prettier.
+# pnpm itself is linked too, so health finds it in .tests/tools/bin. The link takes the pnpm on PATH, which may be a mise
+# shim; the shim finds its tool from the name it is run as, so the link keeps that name. A pnpm already on the bin path
+# is this link, so it is left alone.
+ensure_pnpm_link
 log "installing the root lint, format, and type tools with pnpm"
 (cd "$ROOT" && pnpm install --frozen-lockfile --reporter silent > /dev/null) || die "pnpm install failed for the root tools"
 for tool in oxlint oxfmt tsgolint; do
@@ -236,7 +242,19 @@ if [[ ! -x $VALE_DIR/vale ]]; then
 fi
 link "$VALE_DIR/vale" "$BIN/vale"
 
-# 13. Git hooks: a relative path, so each linked worktree runs its own .githooks. Git resolves it from the top of the
+# 13. ripgrep: the search tool the search checks use, checksum-verified tarball, linked as rg.
+RG_DIR="$TOOLS/ripgrep-$RIPGREP_VERSION"
+if [[ ! -x $RG_DIR/rg ]]; then
+  fetch "https://github.com/BurntSushi/ripgrep/releases/download/$RIPGREP_VERSION/ripgrep-$RIPGREP_VERSION-x86_64-unknown-linux-musl.tar.gz" \
+    "$DL/ripgrep-$RIPGREP_VERSION.tar.gz" "$RIPGREP_SHA256"
+  mkdir -p "$RG_DIR"
+  tar -xzf "$DL/ripgrep-$RIPGREP_VERSION.tar.gz" -C "$RG_DIR" --strip-components=1 \
+    "ripgrep-$RIPGREP_VERSION-x86_64-unknown-linux-musl/rg" || die "ripgrep extraction failed"
+  chmod +x "$RG_DIR/rg"
+fi
+link "$RG_DIR/rg" "$BIN/rg"
+
+# 14. Git hooks: a relative path, so each linked worktree runs its own .githooks. Git resolves it from the top of the
 # worktree a hook runs in. The setting is written to the repository config that all worktrees share.
 if git -C "$ROOT" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
   hooks_path="$(git -C "$ROOT" config --get core.hooksPath || true)"
@@ -248,11 +266,6 @@ if git -C "$ROOT" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
   fi
 else
   log "not a Git checkout: core.hooksPath not set"
-fi
-
-# 14. Coding-agent adapters are generated on each machine and ignored. The script never fails and does nothing in CI.
-if [[ -f $ROOT/scripts/generate-local-adapters.sh ]]; then
-  bash "$ROOT/scripts/generate-local-adapters.sh"
 fi
 
 log "done: .tests is ready for scripts/tests.sh"

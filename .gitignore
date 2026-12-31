@@ -30,16 +30,15 @@ neovim.yml
 /worktrees/
 /local-tmp/
 
-# Every path .agents/agent-policy.json protects, in any letter case, so that a search which follows ignore rules returns
-# none of them. This repository tracks no environment template. Never re-include a protected path in a nested ignore
-# file.
+# Every path scripts/protected-paths.json protects, in any letter case, so that a search which follows ignore rules
+# returns none of them. This repository tracks no environment template. Never re-include a protected path in a nested
+# ignore file.
 .[Ee][Nn][Vv]*
 [Ss][Ee][Cc][Rr][Ee][Tt][Ss]
 [Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll][Ss]
 
-# Machine-local customization. A *.local.yml file holds one person's models or agent context; only its example is
-# tracked. Agent adapters are generated on each machine with `./rhino harness adapters generate`; skill adapters and
-# CLAUDE.md stay tracked. .agents/agents/ holds only generated adapters, because the canonical agents are in agents/.
+# Machine-local customization. A *.local.yml file holds one person's settings and is never committed; only its example
+# is tracked. The agent folders below hold only files that an older generator wrote on a developer machine.
 *.local.yml
 .claude/agents/
 .codex/agents/

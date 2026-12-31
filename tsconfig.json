@@ -16,7 +16,7 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["**/*.ts", "**/*.js", "**/*.mjs", "**/*.cjs", ".pi/**/*.js", ".pi/**/*.mjs", ".opencode/**/*.ts"],
+  "include": ["**/*.ts", "**/*.js", "**/*.mjs", "**/*.cjs"],
   "exclude": [
     "tests/functional/scripts",
     "node_modules",
