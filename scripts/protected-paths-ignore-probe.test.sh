@@ -3,7 +3,7 @@
 # .tests/tools/bin, whatever PATH holds, and must fail when rg errors on a glob. This test copies that test, its policy,
 # and the .gitignore into a scratch repository whose .tests/tools/bin/rg is a stub. The stub runs the pinned rg, except
 # that the glob named in FAIL_GLOB makes it exit 2 with no output, as a ripgrep error does.
-set -uo pipefail
+set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 pinned_rg="$root/.tests/tools/bin/rg"
@@ -37,8 +37,8 @@ ln -s "$(node -p process.execPath)" "$bare/node"
 ln -s "$pinned_rg" "$rgonly/rg"
 
 # Case A: PATH holds no rg, so the probe must use the pinned rg in .tests/tools/bin.
-(PATH="$bare" REAL_RG="$pinned_rg" bash "$repo/scripts/protected-paths-ignore.test.sh" > "$work/a.log" 2>&1)
-rc_a=$?
+rc_a=0
+(PATH="$bare" REAL_RG="$pinned_rg" bash "$repo/scripts/protected-paths-ignore.test.sh" > "$work/a.log" 2>&1) || rc_a=$?
 if ((rc_a == 0)) && grep -q 'all cases pass' "$work/a.log"; then
   printf 'ok   the probe runs the pinned rg with no rg on PATH\n'
 else
@@ -48,9 +48,9 @@ else
 fi
 
 # Case B: PATH holds the pinned rg, so only a probe that reads the status of its search sees the error on !x.
+rc_b=0
 (PATH="$bare:$rgonly" REAL_RG="$pinned_rg" FAIL_GLOB='!x' \
-  bash "$repo/scripts/protected-paths-ignore.test.sh" > "$work/b.log" 2>&1)
-rc_b=$?
+  bash "$repo/scripts/protected-paths-ignore.test.sh" > "$work/b.log" 2>&1) || rc_b=$?
 if ((rc_b != 0)); then
   printf 'ok   a ripgrep error on a glob fails the probe\n'
 else

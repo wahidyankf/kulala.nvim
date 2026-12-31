@@ -127,12 +127,12 @@ run_case() {
   fi
 }
 
-# escape_case NAME SCRIPT: runs SCRIPT, which writes to the enclosing repository on purpose. The case passes only when
-# the comparison reports that write.
+# escape_case NAME FUNCTION: runs FUNCTION in a subshell, which writes to the enclosing repository on purpose. The case
+# passes only when the comparison reports that write.
 escape_case() {
-  local name=$1 script=$2 problems=""
+  local name=$1 fn=$2 problems=""
   snapshot "$base/$name.before"
-  env REAL_GIT="$real_git" bash "$script" > "$base/$name.log" 2>&1 || true
+  ( "$fn" ) > "$base/$name.log" 2>&1 || true
   compare "$name"
   if [[ -n $problems ]]; then
     printf 'ok   %s: the write was reported\n' "$name"
@@ -145,20 +145,19 @@ escape_case() {
 run_case health.test "$root/scripts/health.test.sh"
 run_case protected-paths-ignore.test "$root/scripts/protected-paths-ignore.test.sh"
 
-# The escapes: writes that leave the enclosing config and file list alone. The index escape runs first, while the
-# tracked content is unchanged, so it writes no object and changes only the index. Each script lies outside the
-# enclosing repository.
-mkdir -p "$base/escape"
-cat > "$base/escape/content.sh" <<ESCAPE
-#!/usr/bin/env bash
-printf 'changed\n' >> "$enc/tracked.txt"
-ESCAPE
-cat > "$base/escape/index.sh" <<ESCAPE
-#!/usr/bin/env bash
-"$real_git" -C "$enc" update-index --chmod=+x -- tracked.txt
-ESCAPE
-escape_case escape-index "$base/escape/index.sh"
-escape_case escape-content "$base/escape/content.sh"
+# The escapes write to the enclosing repository on purpose, through the fixture's layers: enc_git names its .git, and guard
+# checks its top level before each write. The index escape runs first, while the tracked content is unchanged, so it
+# writes no object and changes only the index.
+escape_index() {
+  guard
+  enc_git update-index --chmod=+x -- tracked.txt
+}
+escape_content() {
+  guard
+  printf 'changed\n' >> "$enc/tracked.txt"
+}
+escape_case escape-index escape_index
+escape_case escape-content escape_content
 
 if ((failures > 0)); then
   printf 'git-fixture-isolation test: %s failure(s)\n' "$failures" >&2
