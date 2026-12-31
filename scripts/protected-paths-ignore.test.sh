@@ -14,6 +14,8 @@ repo=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 work=$(mktemp -d "${TMPDIR:-/var/tmp}/protected-paths-ignore.XXXXXX")
 work=$(CDPATH='' cd -- "$work" && pwd -P)
 trap 'rm -rf -- "$work"' EXIT HUP INT TERM
+# Layer 1: git discovery stops at the fixture root, so no fixture can reach a repository that encloses it.
+export GIT_CEILING_DIRECTORIES="$work"
 
 for required in scripts/protected-paths.json .gitignore; do
   [[ -f "$repo/$required" ]] || {
@@ -34,6 +36,20 @@ let failures = 0;
 const fail = (message) => {
   console.error(`FAIL: ${message}`);
   failures += 1;
+};
+// gitEnv TOP: the environment of each git call on a fixture. GIT_DIR names the fixture's own repository, and no work
+// tree variable may point git elsewhere.
+const gitEnv = (top) => {
+  const env = { ...process.env, GIT_DIR: join(top, ".git"), GIT_CEILING_DIRECTORIES: work };
+  delete env.GIT_WORK_TREE;
+  return env;
+};
+// mustSucceed RESULT WHAT: stops the test at once when a git call did not exit zero.
+const mustSucceed = (result, what) => {
+  if (result.error || result.status !== 0) {
+    console.error(`FAIL: ${what} exited ${result.status ?? result.error?.message}: ${(result.stderr ?? "").trim()}`);
+    process.exit(1);
+  }
 };
 
 const policy = JSON.parse(readFileSync(join(root, "scripts/protected-paths.json"), "utf8"));
@@ -66,13 +82,28 @@ function tree(name, paths) {
     writeFileSync(join(top, path), "synthetic\n");
   }
   copyFileSync(join(root, ".gitignore"), join(top, ".gitignore"));
-  spawnSync("git", ["init", "-q", top]);
+  mustSucceed(spawnSync("git", ["-C", top, "init", "-q"], { env: gitEnv(top), encoding: "utf8" }), `git init ${top}`);
+  // Layer 4: before the fixture is used, git must find it as its own top level.
+  const toplevel = spawnSync("git", ["-C", top, "rev-parse", "--show-toplevel"], {
+    env: gitEnv(top),
+    encoding: "utf8",
+  });
+  mustSucceed(toplevel, `git rev-parse in ${top}`);
+  if (toplevel.stdout.trim() !== top) {
+    console.error(`FAIL: git finds ${toplevel.stdout.trim()}, not the fixture ${top}`);
+    process.exit(1);
+  }
   return top;
 }
-// ignored returns git check-ignore's status: 0 when Git ignores the path, 1 when it does not.
+// ignored returns git check-ignore's status: 0 when Git ignores the path, 1 when it does not. Any other status is a
+// failed git call, and it stops the test.
 function ignored(top, path) {
   const args = ["-c", "core.excludesFile=/dev/null", "-c", "core.ignoreCase=false", "check-ignore", "--no-index", "-q"];
-  return spawnSync("git", [...args, "--", path], { cwd: top }).status;
+  const result = spawnSync("git", [...args, "--", path], { cwd: top, env: gitEnv(top), encoding: "utf8" });
+  if (result.error || (result.status !== 0 && result.status !== 1)) {
+    mustSucceed(result, `git check-ignore ${path}`);
+  }
+  return result.status;
 }
 
 // Every protected stand-in is ignored in every letter case; every template the policy allows stays tracked.

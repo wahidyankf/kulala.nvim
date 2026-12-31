@@ -3,15 +3,21 @@
 # by scripts/bootstrap.sh or by a scripts/bootstrap-*.sh that bootstrap.sh sources. And health.sh exits non-zero, naming
 # the tool, when one is missing, and zero when all are present. The runtime cases run a disposable copy of health.sh in
 # a scratch directory under TMPDIR (default /var/tmp), with stub tools, so .tests/ is never touched.
-set -uo pipefail
+set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 health="$here/health.sh"
 bootstrap="$here/bootstrap.sh"
 scratch="$(mktemp -d "${TMPDIR:-/var/tmp}/health-test.XXXXXX")"
+scratch="$(CDPATH='' cd -- "$scratch" && pwd -P)"
 trap 'rm -rf "$scratch"' EXIT
-# A hook may export these, and they would point git at another repository.
-unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
+# Layer 1: git discovery stops at the fixture root, so no fixture can reach a repository that encloses it.
+export GIT_CEILING_DIRECTORIES="$scratch"
+# Layer 3 and the local variables: a hook or the caller may export these, and they would point git elsewhere.
+while IFS= read -r name; do
+  unset "$name"
+done < <(git rev-parse --local-env-vars)
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 failures=0
 cases=0
@@ -25,6 +31,21 @@ finish() {
     failures=$((failures + 1))
     echo "FAIL $1:$2"
   fi
+}
+
+# fail_fixture MESSAGE: stops the test, at once, when a fixture cannot be built as the test needs it.
+fail_fixture() {
+  printf 'FAIL fixture: %s\n' "$*"
+  exit 1
+}
+
+# fixture_guard DIR: stops unless git finds DIR as its own top level. It runs before each write to a fixture.
+fixture_guard() {
+  local dir=$1 top want
+  top=$(GIT_DIR="$dir/.git" git -C "$dir" rev-parse --show-toplevel) || fail_fixture "$dir is not a repository"
+  top=$(CDPATH='' cd -- "$top" && pwd -P)
+  want=$(CDPATH='' cd -- "$dir" && pwd -P)
+  [[ $top == "$want" ]] || fail_fixture "git finds $top, not the fixture $want"
 }
 
 # The tools health.sh requires: the words of its one tool loop.
@@ -83,14 +104,16 @@ make_fixture() {
     chmod 755 "$dir/.githooks/$hook"
   done
   for tool in "${tools[@]}"; do stub_tool "$dir" "$tool"; done
-  git init --quiet "$dir"
-  git -C "$dir" config core.hooksPath .githooks
+  # Layer 2 and 5: each git call names the fixture's own repository, and a failed setup stops the test.
+  GIT_DIR="$dir/.git" git -C "$dir" init --quiet || fail_fixture "git init failed in $dir"
+  fixture_guard "$dir"
+  GIT_DIR="$dir/.git" git -C "$dir" config core.hooksPath .githooks || fail_fixture "git config failed in $dir"
 }
 
 # run_health DIR: runs the fixture's health.sh. Sets RC to its exit status and OUT to its output.
 run_health() {
   RC=0
-  OUT="$(bash "$1/scripts/health.sh" 2>&1)" || RC=$?
+  OUT="$(GIT_DIR="$1/.git" bash "$1/scripts/health.sh" 2>&1)" || RC=$?
 }
 
 fixture="$scratch/full"
