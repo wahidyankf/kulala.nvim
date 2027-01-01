@@ -33,7 +33,7 @@ describe("end-to-end: HTTP redirect of responses", function()
         local saved = support.read(folder .. "/out.json")
         return saved ~= nil and pcall(vim.json.decode, saved)
       end)
-      local saved = vim.json.decode(support.read(folder .. "/out.json"))
+      local saved = vim.json.decode((assert(support.read(folder .. "/out.json"))))
       assert.are.equal("up", saved.status)
     end)
   end
@@ -46,11 +46,33 @@ describe("end-to-end: HTTP redirect of responses", function()
     local result = support.run_file({ "GET https://api.example.com/status", ">> ./out.json" }, fixture.opts, folder)
     scratch = result.dir
 
-    assert.are.equal("old", vim.trim(support.read(folder .. "/out.json")))
+    assert.are.equal("old", vim.trim((assert(support.read(folder .. "/out.json")))))
     local warnings = vim.tbl_filter(function(notice)
       return notice.message:find("File already exists", 1, true) ~= nil
     end, result.notices)
     assert.are.equal(1, #warnings)
     assert.are.equal(vim.log.levels.WARN, warnings[1].level)
+  end)
+
+  -- @scenario specs/behaviours/http-redirect-response.feature: A function formatter for JSON leaves the redirected response body unformatted
+  it("saves the body to out.json unformatted when the JSON formatter is a function", function()
+    fixture = support.https_fixture({ ["GET /status"] = { status = 200, body = STATUS_BODY } }, { "api.example.com" })
+    fixture.opts.contenttypes = {
+      ["application/json"] = {
+        formatter = function(body)
+          return body:upper()
+        end,
+      },
+    }
+    local result = support.run_file({ "GET https://api.example.com/status", ">> ./out.json" }, fixture.opts)
+    scratch = result.dir
+
+    assert.is_true(result.settled, "the run did not deliver a response")
+    assert.are.equal(STATUS_BODY, support.read(scratch .. "/out.json"))
+    -- The file is copied before it is formatted, so only the error report shows that the formatting step failed.
+    local errors = vim.tbl_filter(function(notice)
+      return notice.level == vim.log.levels.ERROR
+    end, result.notices)
+    assert.are.same({}, support.messages(errors))
   end)
 end)

@@ -163,7 +163,8 @@ end
 
 local function format_json_response(fp)
   local formatter = CONFIG.get().contenttypes["application/json"].formatter
-  if not formatter then return end
+  -- only a command can read the body file through the shell; a function formatter leaves the copied body as it is
+  if type(formatter) ~= "table" then return end
 
   local cmd = { "sh", "-c", table.concat(formatter, " ") .. " '" .. GLOBALS.BODY_FILE .. "' " .. " > '" .. fp .. "'" }
 

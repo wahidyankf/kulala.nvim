@@ -52,6 +52,23 @@ describe("redirect of a JSON response body", function()
     assert.stub(info).was_called_with("Formatted JSON response in: /unit/p/out.json")
   end)
 
+  -- @scenario specs/behaviours/http-redirect-response.feature: A function formatter for JSON leaves the redirected response body unformatted
+  it("leaves the copied body as it is when the JSON formatter is a function, not a command", function()
+    Config.options.contenttypes["application/json"].formatter = function(body)
+      return body:upper()
+    end
+    Std.replace(Fs, "copy_file", function(source, destination)
+      D.files[destination] = D.files[source]
+      return true
+    end)
+    local run = Std.replace(Shell, "run", spy.new(function() end))
+
+    Processing.redirect_response_body_to_file { { file = "/unit/p/out.json", overwrite = true } }
+
+    assert.is_same('{"a":1}', D.files["/unit/p/out.json"])
+    assert.spy(run).was_not_called()
+  end)
+
   it("uses the content type that a header names exactly, before a pattern that also matches it", function()
     local config = Processing.get_config_contenttype { ["Content-Type"] = "application/graphql-response+json" }
 

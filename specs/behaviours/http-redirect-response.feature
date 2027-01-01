@@ -20,3 +20,10 @@ Feature: HTTP redirect of responses
     When the request is sent
     Then out.json still holds the text old
     And a warning is shown
+
+  # Behaviour: HTTP-100
+  Scenario: A function formatter for JSON leaves the redirected response body unformatted
+    Given the formatter for application/json is a Lua function
+    And a GET request to https://api.example.com/status with the redirect line ">> ./out.json"
+    When the request is sent
+    Then out.json holds the response body as the server sent it
