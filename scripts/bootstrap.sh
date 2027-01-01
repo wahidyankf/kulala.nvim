@@ -112,24 +112,22 @@ link "$LUA_ENV/bin/luacheck" "$BIN/luacheck"
 link "$LUA_ENV/bin/lua" "$BIN/lua"
 link "$LUA_ENV/bin/luarocks" "$BIN/luarocks"
 
-# 4. Node tools. The lint, format, and type-check tools come from the root package.json, installed with a frozen pnpm
-# lock into the root node_modules and linked into .tests/tools/bin. The runtime no longer runs npm or prettier.
+# 4. Node tools. The lint, format, and type-check tools come from the root package.json, installed by one frozen pnpm
+# install from the repository root (the pnpm workspace in pnpm-workspace.yaml), then linked into .tests/tools/bin. The
+# runtime no longer runs npm or prettier.
 # pnpm itself is linked too, so health finds it in .tests/tools/bin. The link takes the pnpm on PATH, which may be a mise
 # shim; the shim finds its tool from the name it is run as, so the link keeps that name. A pnpm already on the bin path
 # is this link, so it is left alone.
 ensure_pnpm_link
-log "installing the root lint, format, and type tools with pnpm"
-(cd "$ROOT" && pnpm install --frozen-lockfile --reporter silent > /dev/null) || die "pnpm install failed for the root tools"
+log "installing the JavaScript workspace with one frozen pnpm install from the root"
+(cd "$ROOT" && pnpm install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null) || die "pnpm install failed for the JavaScript workspace"
 for tool in oxlint oxfmt tsgolint; do
   link "$ROOT/node_modules/.bin/$tool" "$BIN/$tool"
 done
-# The typed lint reads the types of the docs site and of the tree-sitter package from their own frozen installs. The
-# scripts stay off: the lint needs the types, and the native tree-sitter build is not a gate.
-log "installing the docs and tree-sitter workspaces with pnpm for the typed lint"
-(cd "$ROOT/docs" && pnpm install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null) || die "pnpm install failed for the docs workspace"
-(cd "$ROOT/lua/tree-sitter" && pnpm install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null) || die "pnpm install failed for the tree-sitter workspace"
-# The engine library is checked with its own lock installed, so the typed lint resolves the same types as a local checkout.
-(cd "$ROOT/lua/kulala/parser/scripts/engines/javascript/lib" && pnpm install --frozen-lockfile --ignore-scripts --reporter silent > /dev/null) || die "pnpm install failed for the engine library"
+# The root pnpm-workspace.yaml lists every JavaScript package, so this one install fills each package's node_modules: the
+# docs site, the tree-sitter package, the engine library, and the converter overlay. The scripts stay off: the typed lint
+# needs the types, and the native tree-sitter build is not a gate. Each package keeps its own lock; steps 10 and 11 copy
+# a package and install it alone from that lock.
 # 5. yamllint at an exact version, installed with pip --target into .tests/tools/pylib.
 PYLIB="$TOOLS/pylib"
 if [[ ! -d "$PYLIB/yamllint-$YAMLLINT_VERSION.dist-info" ]]; then

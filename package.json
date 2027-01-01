@@ -3,8 +3,8 @@
   "private": true,
   "description": "Repository-wide lint, format, and type-check tooling for the JavaScript and TypeScript this repository owns. Runtime packages keep their own locks.",
   "devDependencies": {
-    "@types/node": "^24.19.5",
-    "electron": "^45.8.1",
+    "@types/node": "24.19.5",
+    "electron": "45.8.1",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",
