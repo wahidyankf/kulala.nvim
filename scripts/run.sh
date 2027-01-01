@@ -109,7 +109,9 @@ gate() {
     ids+=("$R_ID")
     cmds+=("$R_CMD")
   done < <(registry_rows)
-  ((${#ids[@]} > 0)) || die "no registry entry for surface '$surface'${only:+ with id '$only'}"
+  local suffix=""
+  if [[ -n $only ]]; then suffix=" with id '$only'"; fi
+  ((${#ids[@]} > 0)) || die "no registry entry for surface '$surface'$suffix"
 
   if [[ $surface == pre-push ]]; then
     RUN_PRE_PUSH_INPUT="$(mktemp "$TMPDIR/run-pre-push.XXXXXX")"
@@ -158,13 +160,15 @@ test_behaviour_coverage() {
 }
 
 # test:quick: the fast local set, in the contract's order (C14). The lint entries run from the registry, so their commands
-# are declared once. The unit run is instrumented (C15); the floor reads its report alone. The typecheck gate is a registry entry, not a test target.
+# are declared once. The unit run is instrumented (C15); the floor reads its report alone. The html-minifier-swc test is a
+# plain node script, so node runs it directly. The typecheck gate is a registry entry, not a test target.
 test_quick() {
   run_entry lint-luacheck
   run_entry lint-yamllint
   bash scripts/unit.sh
   bash scripts/js-engine-test.sh
   bash scripts/fmt-overlay-test.sh
+  node docs/packages/html-minifier-swc/index.test.js
   bash scripts/check-case-names.sh
   bash scripts/coverage-floor.sh "$ROOT/.tests/coverage/luacov.report.out"
   test_behaviour_coverage

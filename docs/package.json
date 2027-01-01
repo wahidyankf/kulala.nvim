@@ -29,9 +29,11 @@
     "@docusaurus/module-type-aliases": "3.10.1",
     "@docusaurus/tsconfig": "3.10.1",
     "@docusaurus/types": "3.10.1",
+    "@swc/html": "1.16.32",
     "@types/node": "24.19.5",
     "@types/react": "18.3.33",
     "docusaurus-lunr-search": "3.6.0",
+    "html-minifier-terser": "link:./packages/html-minifier-swc",
     "typescript": "7.0.2"
   },
   "browserslist": {

@@ -16,19 +16,9 @@ overrides:
   "ws@>=8.0.0 <8.23.4": "8.23.4"
   "ws@>=7.0.0 <7.5.16": "7.5.16"
   "tar@>=8.0.0 <8.2.1": "8.2.1"
+  # Every release of html-minifier-terser has open advisories. The docs site
+  # links docs/packages/html-minifier-swc under that name instead.
+  "@docusaurus/bundler>html-minifier-terser": "-"
+  "html-webpack-plugin>html-minifier-terser": "-"
 allowBuilds:
   core-js: false
-# html-minifier-terser comes from Docusaurus at 6.1.0 and 7.2.0. No release
-# fixes these advisories, and 8.0.0 is affected too, so Docusaurus 3.10 cannot
-# drop it. The minifier runs only when the docs site is built, and its input is
-# this repository's own documentation. Revisit this waiver on 2027-02-01.
-audit:
-  ignore:
-    - GHSA-rhj3-8v7v-9x9v
-    - GHSA-8hjf-fpv2-qp3w
-    - GHSA-64vc-xmc6-68xc
-    - GHSA-w94h-pxwq-2r67
-    - GHSA-8qm5-hj8f-2jcg
-    - GHSA-fqqw-8w82-9whr
-    - GHSA-xj2w-hgmw-33h3
-    - GHSA-xwg2-h89f-j6f4
