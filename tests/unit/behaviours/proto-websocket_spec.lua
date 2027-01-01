@@ -181,11 +181,13 @@ describe("WebSocket connections", function()
 
     connections[1].opts.stderr(nil, "Failed to resolve host\n")
     vim.wait(1000, function()
+      ---@param m string
       return vim.iter(D.messages):any(function(m)
         return m:find("Error connecting to WS", 1, true) ~= nil
       end)
     end, 5)
 
+    ---@param m string
     assert.is_true(vim.iter(D.messages):any(function(m)
       return m:find("Error connecting to WS", 1, true) ~= nil
     end))
@@ -200,6 +202,7 @@ describe("WebSocket connections", function()
     D.run { "WS wss://echo.example.com" }
 
     assert.are.equal(0, #connections)
+    ---@param m string
     assert.is_true(vim.iter(D.messages):any(function(m)
       return m:find("Websocat command not found", 1, true) ~= nil
     end))

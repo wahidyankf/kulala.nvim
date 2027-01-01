@@ -109,13 +109,15 @@ M.find_files_in_parent_dirs = function(filename, root)
   root = root or vim.fs.root(cwd, { ".git", ".gitignore" })
   root = root and (root .. "/..") or "/"
 
-  return vim.fs.find(filename, {
-    path = cwd,
-    upward = true,
-    type = "file",
-    limit = math.huge,
-    stop = root,
-  })
+  return (
+    vim.fs.find(filename, {
+      path = cwd,
+      upward = true,
+      type = "file",
+      limit = math.huge,
+      stop = root,
+    })
+  )
 end
 
 M.copy_file = function(source, destination)
@@ -127,7 +129,9 @@ end
 M.get_current_buffer_dir = function()
   -- Get the full path of the current buffer
   local buf_path = M.get_current_buffer_path()
-  if vim.fn.filereadable(buf_path) == 0 then return vim.uv.cwd() end
+  if vim.fn.filereadable(buf_path) == 0 then
+    return vim.uv.cwd() --[[@as string]]
+  end
 
   -- Extract the directory part from the buffer path
   return vim.fn.fnamemodify(buf_path, ":p:h")
@@ -161,7 +165,7 @@ end
 ---Get all http and rest files in given path or current buffer directory
 --- @param path string|nil
 M.find_all_http_files = function(path)
-  path = vim.fn.isdirectory(path) == 1 and path or M.get_current_buffer_dir()
+  path = vim.fn.isdirectory(path --[[@as string]]) == 1 and path or M.get_current_buffer_dir()
 
   -- Only the folder itself: vim.fs.find would search its subfolders too.
   local files = {}
@@ -355,6 +359,7 @@ M.get_plugin_path = function(paths)
   local root = M.get_plugin_root_dir()
   root = paths and #paths > 0 and (root .. M.ps .. table.concat(paths, M.ps)) or root
 
+  ---@cast root string -- the plugin root is always found: debug info names this file
   return vim.fs.normalize(root)
 end
 
@@ -391,7 +396,7 @@ end
 
 ---Read JSON from file
 ---@param filename string path absolute or relative to buffer dir
----@param opts? table<{ verbose: boolean, luanil: table<{object: boolean, array: boolean }> }> -- verbose: log errors
+---@param opts? {verbose: boolean, luanil: {object: boolean, array: boolean}} -- verbose: log errors
 M.read_json = function(filename, opts)
   local content = M.read_file(filename)
   content = content == "" and "{}" or content
@@ -460,6 +465,7 @@ end
 M.include_file = function(file, path)
   path = M.get_file_path(path)
 
+  ---@type boolean|nil
   local status = true
   local BUFSIZE = 2 ^ 13 -- 8K
 
@@ -469,8 +475,7 @@ M.include_file = function(file, path)
   while true do
     local chunk = file_to_include:read(BUFSIZE)
     if not chunk then break end
-    ---@diagnostic disable-next-line: cast-local-type
-    status = status and file:write(chunk)
+    status = status and file:write(chunk) and true or nil
   end
 
   return status and file_to_include:close()

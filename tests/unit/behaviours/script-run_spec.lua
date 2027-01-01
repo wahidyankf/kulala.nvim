@@ -210,7 +210,7 @@ local function run(requests, expected)
 end
 
 local function parse(lines)
-  return DOCUMENT.get_document(lines, "api.http")
+  return (assert(DOCUMENT.get_document(lines, "api.http")))
 end
 
 local function last_response()
@@ -219,6 +219,7 @@ local function last_response()
 end
 
 local function logged(fragment, level)
+  ---@param entry kulala.test.Notice
   return vim.iter(world.logs):any(function(entry)
     return (level == nil or entry.level == level) and tostring(entry.message):find(fragment, 1, true) ~= nil
   end)
@@ -311,6 +312,7 @@ describe("Run status, replay, halting and request failures", function()
     assert.is_true(results[1].success)
     assert.is_false(results[2].success)
     assert.equal(2, #world.curl)
+    ---@param c kulala.test.CurlRun
     assert.is_false(vim.iter(world.curl):any(function(c)
       return c.url == "https://api.example.com/three"
     end))

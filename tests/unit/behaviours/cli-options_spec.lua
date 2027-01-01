@@ -46,13 +46,13 @@ describe("cli-options", function()
   -- @scenario specs/behaviours/cli-options.feature: The view option shows the chosen part of each response
   it("shows the response headers and not the body for the headers view", function()
     D.files["/unit/p/cli.http"] = http("### Create", "POST https://api.test/create")
-    D.replies["https://api.test/create"] = { headers = "HTTP/1.1 201 Created\nX-Trace: 42\n", body = "ok" }
+    D.replies["https://api.test/create"] = { headers = "HTTP/1.1 201 Created\nX-Trace: 42\n", body = "BODY-4f9c" }
 
     local run = X.run { "/unit/p/cli.http", "-v", "headers" }
     local text = plain(run.out)
 
     assert.has_string(text, "X-Trace: 42")
-    assert.is_falsy(text:find("ok", 1, true))
+    assert.is_falsy(text:find("BODY-4f9c", 1, true))
   end)
 
   -- @scenario specs/behaviours/cli-options.feature: The report view prints one request table and one summary after the last request
@@ -116,6 +116,7 @@ describe("cli-options", function()
 
     X.run { "/unit/p/cli.http", "-s", "token=s3cret" }
 
+    ---@param event string
     local asked = vim.iter(D.events):any(function(event)
       return event:match("^ask:") or event:match("^secret:")
     end)

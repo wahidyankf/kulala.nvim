@@ -3,6 +3,7 @@ local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 -- Real files and real buffers: the .http and http-client.env.json files are written to a temp folder and opened, so the
 -- requests, the environment and the cursor are the ones a user sees. curl is the stubbed one and never starts. The
@@ -58,9 +59,9 @@ describe("Authentication Manager keys (integration)", function()
       end,
     })
     package.loaded["telescope"] = nil
-    package.preload["telescope"] = function()
+    replace(package.preload, "telescope", function()
       error("module 'telescope' is not installed")
-    end
+    end)
   end
 
   -- Neither Telescope nor Snacks loads, as on a machine with neither plugin.
@@ -69,12 +70,9 @@ describe("Authentication Manager keys (integration)", function()
   end
 
   local function sent_urls()
-    return vim
-      .iter(sent)
-      :map(function(cmd)
-        return cmd[#cmd]
-      end)
-      :totable()
+    return vim.tbl_map(function(cmd)
+      return cmd[#cmd]
+    end, sent)
   end
 
   before_each(function()

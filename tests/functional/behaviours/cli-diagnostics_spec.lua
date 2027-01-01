@@ -10,6 +10,7 @@ local BROKEN = "@@@ ### %%%"
 local function parse_errors(buf)
   return vim
     .iter(vim.diagnostic.get(buf))
+    ---@param diag vim.Diagnostic
     :filter(function(diag)
       return diag.message:find("Parsing error", 1, true) ~= nil
     end)
@@ -59,6 +60,7 @@ describe("Syntax diagnostics and missing file warnings (integration)", function(
 
     local warnings = vim
       .iter(vim.diagnostic.get(buf))
+      ---@param diag vim.Diagnostic
       :filter(function(diag)
         return diag.message:find("was not found.", 1, true) ~= nil
       end)

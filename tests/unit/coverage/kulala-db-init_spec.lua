@@ -29,7 +29,7 @@ describe("db global data and settings", function()
     local ok, reloaded = pcall(require, "kulala.db")
     package.loaded["kulala.db"] = loaded
 
-    assert.is_true(ok, reloaded)
+    assert.is_true(ok, tostring(reloaded))
     assert.is_same(vim.json.encode {}, D.files[Globals.SETTINGS_FILE])
     assert.is_table(reloaded.settings)
   end)

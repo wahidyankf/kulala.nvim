@@ -11,7 +11,7 @@ local PARSER = require("kulala.parser.request")
 -- The request file and the environment file are doubles, so nothing reaches the file system.
 local function parse_lines(lines)
   local requests = DOCUMENT.get_document(lines, "api.http")
-  return PARSER.parse(requests, requests and requests[1])
+  return (assert(PARSER.parse(requests, requests and requests[1])))
 end
 
 local function arg_after(cmd, flag)
@@ -115,7 +115,7 @@ describe("HTTP request line", function()
 
   -- @scenario specs/behaviours/http-request-line.feature: A lowercase method word is read as part of the URL
   it("reads a lowercase method word as part of the URL", function()
-    local requests = DOCUMENT.get_document({ "get https://api.example.com/status" }, "api.http")
+    local requests = assert(DOCUMENT.get_document({ "get https://api.example.com/status" }, "api.http"))
 
     assert.is_table(requests)
     assert.equal("GET", requests[1].method)
@@ -138,7 +138,7 @@ describe("HTTP request line", function()
     }
 
     for _, row in ipairs(rows) do
-      local requests = DOCUMENT.get_document({ row[1], "GET https://api.example.com/status" }, "api.http")
+      local requests = assert(DOCUMENT.get_document({ row[1], "GET https://api.example.com/status" }, "api.http"))
       assert.is_table(requests)
       assert.equal(row[2], requests[1].name, row[1])
     end
@@ -146,7 +146,8 @@ describe("HTTP request line", function()
 
   -- @scenario specs/behaviours/http-request-line.feature: A name comment sets the name that run and references use
   it("names the request after its name comment", function()
-    local requests = DOCUMENT.get_document({ "# @name login", "POST https://api.example.com/login" }, "api.http")
+    local requests =
+      assert(DOCUMENT.get_document({ "# @name login", "POST https://api.example.com/login" }, "api.http"))
 
     assert.is_table(requests)
     assert.equal("login", requests[1].name)
@@ -177,7 +178,7 @@ describe("HTTP request line", function()
       vim.api.nvim_set_current_buf(buf)
       DB.set_current_buffer(buf)
 
-      local requests = DOCUMENT.get_document()
+      local requests = assert(DOCUMENT.get_document())
       vim.api.nvim_buf_delete(buf, { force = true })
 
       assert.is_table(requests, filetype)

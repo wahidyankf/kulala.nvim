@@ -132,6 +132,8 @@ local function get_kulala_buf()
   return vim.fn.bufnr(Globals.UI_ID)
 end
 
+---@param file string
+---@param requests DocumentRequest[]
 local function print_requests(file, requests)
   local tbl = UI_utils.Ptable:new {
     header = { "Line", "Name", "URL" },
@@ -142,6 +144,7 @@ local function print_requests(file, requests)
   Colors.print(tbl:get_headers(), Config.ui.report.headersHighlight)
 
   vim.iter(requests):each(function(request)
+    ---@cast request DocumentRequest
     Colors.print(tbl:get_row({
       request.show_icon_line_number,
       request.name,
@@ -171,12 +174,14 @@ end
 
 local get_requests = function()
   local requests = Parser.get_document()
+  ---@cast requests DocumentRequest[]
 
   -- Filter out requests without URL (variable-only blocks)
   requests = vim
     .iter(requests)
     :filter(function(request)
-      return request.url and #request.url > 0
+      ---@cast request DocumentRequest
+      return request.url ~= nil and #request.url > 0
     end)
     :totable()
 
@@ -185,6 +190,7 @@ local get_requests = function()
   requests = vim
     .iter(requests)
     :filter(function(request)
+      ---@cast request DocumentRequest
       return vim.tbl_contains(args.name, request.name) or vim.tbl_contains(args.line, request.show_icon_line_number)
     end)
     :totable()
@@ -192,6 +198,8 @@ local get_requests = function()
   return requests
 end
 
+---@param requests DocumentRequest[]
+---@param subs string[]
 local function substitute_variables(requests, subs)
   local vars = {}
 
@@ -201,6 +209,7 @@ local function substitute_variables(requests, subs)
   end
 
   vim.iter(requests):each(function(request)
+    ---@cast request DocumentRequest
     request.shared.variables = vim.tbl_extend("force", request.shared.variables, vars)
   end)
 

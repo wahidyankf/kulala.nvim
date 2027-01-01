@@ -167,6 +167,7 @@ local function sent_urls()
 end
 
 local function logged(text)
+  ---@param line string
   return vim.iter(D.logs):any(function(line)
     return line:find(text, 1, true) ~= nil
   end)

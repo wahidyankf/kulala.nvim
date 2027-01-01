@@ -2,6 +2,7 @@ local CMD = require("kulala.cmd")
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 -- Integration doubles: curl (the process boundary) is replaced; files, buffers and the Lua script engine are real.
 local sent = {}
@@ -11,7 +12,7 @@ local real_confirm = vim.fn.confirm
 local dir
 
 local function stub_curl()
-  vim.system = function(cmd, _, on_exit)
+  replace(vim, "system", function(cmd, _, on_exit)
     sent[#sent + 1] = { cmd = cmd, at = vim.uv.hrtime() }
     local result = { code = 0, signal = 0, stdout = '{"response_code": 200}', stderr = "" }
     if on_exit then on_exit(result) end
@@ -21,7 +22,7 @@ local function stub_curl()
       end,
       kill = function() end,
     }
-  end
+  end)
 end
 
 local function sent_urls()

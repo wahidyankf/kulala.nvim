@@ -1,19 +1,4 @@
-function dump(s)
-  io.stderr:write(require("scripts.inspect").inspect(s) .. "\n")
-  -- io.stderr:write(pandoc.utils.stringify(s) .. "\n")
-end
-
-local pandoc = _G.pandoc
-
-function P(s)
-  require("scripts.logging").temp(s)
-end
-
 local COMMENT = false
-local IGNORE_RAWBLOCKS = true
-
-local List = require("pandoc.List")
-
 function Blocks(blocks)
   for i = #blocks - 1, 1, -1 do
     if blocks[i].t == "Null" then blocks:remove(i) end
@@ -21,11 +6,17 @@ function Blocks(blocks)
   return blocks
 end
 
-function string.starts_with(str, starts)
+---@param str string
+---@param starts string
+---@return boolean
+local function starts_with(str, starts)
   return str:sub(1, #starts) == starts
 end
 
-function string.ends_with(str, ends)
+---@param str string
+---@param ends string
+---@return boolean
+local function ends_with(str, ends)
   return ends == "" or str:sub(-#ends) == ends
 end
 
@@ -39,15 +30,13 @@ function RawBlock(el)
     return pandoc.List()
   end
   if
-    (
-      string.starts_with(str, "<!-- panvimdoc-include-comment ")
-      or string.starts_with(str, "<!-- panvimdoc-include-comment\n")
-    ) and string.ends_with(str, "-->")
+    (starts_with(str, "<!-- panvimdoc-include-comment ") or starts_with(str, "<!-- panvimdoc-include-comment\n"))
+    and ends_with(str, "-->")
   then
     local content = string.match(str, "<!%-%- panvimdoc%-include%-comment%s+(.+)%-%->")
     return pandoc.read(content, "markdown").blocks
   end
-  if string.starts_with(str, "<!--") then
+  if starts_with(str, "<!--") then
     return pandoc.List()
   elseif COMMENT == true then
     return pandoc.List()

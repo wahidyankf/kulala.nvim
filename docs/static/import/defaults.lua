@@ -63,8 +63,10 @@ local M = {
   },
 
   scripts = {
-    -- Resolves "NODE_PATH" environment variable for node scripts. Defaults to the first "node_modules" directory found upwards from "script_file_dir".
-    node_path_resolver = nil, ---@type fun(http_file_dir: string, script_file_dir: string, script_data: ScriptData): string|nil
+    -- Resolves "NODE_PATH" environment variable for node scripts. Defaults to the first "node_modules"
+    -- directory found upwards from "script_file_dir".
+    ---@type fun(http_file_dir: string, script_file_dir: string, script_data: ScriptData): string|nil
+    node_path_resolver = nil,
   },
 
   ui = {
@@ -79,7 +81,8 @@ local M = {
     -- enable winbar
     winbar = true,
     -- Specify the panes to be displayed by default
-    -- Current available pane contains { "body", "headers", "headers_body", "script_output", "stats", "verbose", "report", "help" },
+    -- Current available pane contains
+    -- { "body", "headers", "headers_body", "script_output", "stats", "verbose", "report", "help" },
     default_winbar_panes = { "body", "headers", "headers_body", "verbose", "script_output", "report", "help" },
     -- enable/disable variable info text
     -- this will show the variable name and value as float
@@ -190,7 +193,8 @@ local M = {
   -- enable/disable bug reports on error
   generate_bug_report = false,
 
-  -- set to true to enable default keymaps (check docs or {plugins_path}/kulala.nvim/lua/kulala/config/keymaps.lua for details)
+  -- set to true to enable default keymaps
+  -- (check docs or {plugins_path}/kulala.nvim/lua/kulala/config/keymaps.lua for details)
   -- or override default keymaps as shown in the example below.
   ---@type boolean|table
   global_keymaps = false,
@@ -220,7 +224,8 @@ local M = {
   -- Prefix for global keymaps
   global_keymaps_prefix = "<leader>R",
 
-  -- Kulala UI keymaps, override with custom keymaps as required (check docs or {plugins_path}/kulala.nvim/lua/kulala/config/keymaps.lua for details)
+  -- Kulala UI keymaps, override with custom keymaps as required
+  -- (check docs or {plugins_path}/kulala.nvim/lua/kulala/config/keymaps.lua for details)
   ---@type boolean|table
   kulala_keymaps = true,
   --[[

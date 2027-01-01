@@ -22,6 +22,7 @@ end
 
 local function get_data(name, method)
   local response = vim.iter(DB.global_update().responses):rfind(function(response)
+    ---@cast response Response
     return response.name == name
   end)
 
@@ -41,8 +42,10 @@ local function get_body_value_from_path(name, method, subpath)
     return contenttype.pathresolver(base_table.json or base_table.body, subpath)
   elseif type(contenttype.pathresolver) == "table" then
     local cmd = {}
+    local resolver = contenttype.pathresolver
+    ---@cast resolver table
 
-    for k, v in pairs(contenttype.pathresolver) do
+    for k, v in pairs(resolver) do
       if type(v) == "string" then v = v:gsub("{{path}}", subpath) end
       cmd[k] = v
     end
@@ -60,6 +63,7 @@ local function get_header_value_from_path(name, method, subpath)
   if not base_table then return end
 
   local result = vim.iter(base_table.headers_tbl):fold({}, function(acc, k, v)
+    ---@cast k string
     acc[string.lower(k)] = v
     return acc
   end)

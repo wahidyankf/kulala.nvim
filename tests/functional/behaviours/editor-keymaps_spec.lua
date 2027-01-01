@@ -6,6 +6,7 @@ local DB = require("kulala.db")
 local GLOBALS = require("kulala.globals")
 local UI = require("kulala.ui")
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 vim.g.mapleader = vim.g.mapleader or "\\" -- the test helper expands <leader> in every map it reads
 
@@ -31,7 +32,7 @@ end
 
 -- Replaces the curl process: it writes the reply of the URL to the files that the command names, then reports success.
 local function stub_curl(replies)
-  vim.system = function(cmd, _, on_exit)
+  replace(vim, "system", function(cmd, _, on_exit)
     local reply = replies[cmd[#cmd]] or replies["*"] or {}
     local flags = flag_values(cmd)
     if flags["-D"] then write_real(flags["-D"], reply.headers or "") end
@@ -45,7 +46,7 @@ local function stub_curl(replies)
       end,
       kill = function() end,
     }
-  end
+  end)
 end
 
 -- Writes a file of the given name in a new temporary folder, and opens it, so its filetype is detected as on disk.
@@ -70,6 +71,7 @@ end
 local function floating_windows()
   return vim
     .iter(vim.api.nvim_list_wins())
+    ---@param win integer
     :filter(function(win)
       return vim.api.nvim_win_get_config(win).relative ~= ""
     end)
@@ -137,6 +139,7 @@ describe("keymaps and where they apply (integration)", function()
 
       local buf = open_file("status.http", { "GET http://localhost:3001/status" })
 
+      ---@param map vim.api.keyset.get_keymap
       local k = vim.iter(vim.api.nvim_buf_get_keymap(buf, "n")):find(function(map)
         return map.lhs == "K"
       end)
@@ -296,7 +299,7 @@ describe("keymaps and where they apply (integration)", function()
     CONFIG.setup { kulala_keymaps = false }
     local _, kulala_buf = run_with_result_window { "GET https://example.test/status" }
     local lines_before = lines_of(kulala_buf)
-    vim.api.nvim_set_current_win(vim.fn.win_findbuf(kulala_buf)[1])
+    vim.api.nvim_set_current_win(vim.fn.win_findbuf((assert(kulala_buf)) --[[@as integer]])[1])
 
     h.send_keys("H")
 
@@ -308,11 +311,12 @@ describe("keymaps and where they apply (integration)", function()
   it("shows the headers pane when kx and then H are pressed in the result window", function()
     CONFIG.setup { kulala_keymaps_prefix = "kx" }
     local _, kulala_buf = run_with_result_window { "GET https://example.test/status" }
-    vim.api.nvim_set_current_win(vim.fn.win_findbuf(kulala_buf)[1])
+    vim.api.nvim_set_current_win(vim.fn.win_findbuf((assert(kulala_buf)) --[[@as integer]])[1])
 
     h.send_keys("kxH")
 
     assert.are.equal("headers", CONFIG.get().default_view)
+    ---@param line string
     assert.is_true(vim.iter(lines_of(kulala_buf)):any(function(line)
       return line:find("X-Kx: yes", 1, true) ~= nil
     end))

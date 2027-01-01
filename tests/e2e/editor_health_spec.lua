@@ -137,6 +137,7 @@ describe("end-to-end: health check and setup messages", function()
     kulala.run()
     helper.wait_for_response(before)
 
+    ---@param notice kulala.test.Notice
     local found = vim.iter(notices):find(function(notice)
       return notice.message:find("Failed to set window option `kulala_probe_option`", 1, true) ~= nil
     end)

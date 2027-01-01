@@ -1,4 +1,5 @@
 local Config = require("kulala.config")
+local Uri = require("kulala.utils.uri")
 
 local M = {}
 
@@ -28,6 +29,9 @@ local function merge_strings(base, remove)
   return table.concat(result)
 end
 
+---@param str string|nil
+---@param skip? string
+---@return string|nil
 M.url_encode = function(str, skip)
   local cfg_skip = Config.get().urlencode_skip
   local cfg_force = Config.get().urlencode_force
@@ -37,20 +41,23 @@ M.url_encode = function(str, skip)
 
   if not str then return end
 
-  return str:gsub("\n", "\r\n"):gsub(pattern, function(c)
+  return (str:gsub("\n", "\r\n"):gsub(pattern, function(c)
     return string.format("%%%02X", string.byte(c))
-  end)
+  end))
 end
 
+---@param str string
+---@param skip? string
+---@return string
 M.url_encode_skipencoded = function(str, skip)
   local res = ""
   repeat
     local startpos, endpos = str:find("%%%x%x")
     if startpos and endpos then
-      res = res .. M.url_encode(str:sub(1, startpos - 1), skip) .. str:sub(startpos, endpos)
+      res = res .. M.url_encode(str:sub(1, startpos - 1), skip) --[[@as string]] .. str:sub(startpos, endpos)
       str = str:sub(endpos + 1)
     else
-      res = res .. M.url_encode(str, skip)
+      res = res .. M.url_encode(str, skip) --[[@as string]]
       str = ""
     end
   until str == ""
@@ -60,11 +67,7 @@ end
 M.url_decode = function(str)
   if not str then return str end
 
-  return str
-    :gsub("%%(%x%x)", function(h)
-      return string.char(tonumber(h, 16))
-    end)
-    :gsub("+", " ")
+  return Uri.decode(str):gsub("+", " ")
 end
 
 M.cut = function(str, delimiter)

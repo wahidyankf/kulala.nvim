@@ -102,14 +102,12 @@ local Ptable = {
 
   get_row = function(self, row, indent)
     indent = indent or 0
-    return vim
-      .iter(row)
-      :enumerate()
-      :map(function(i, col)
-        col = tostring(col):sub(1, self.widths[i] - 1) -- truncate if too long
-        return self.sep(indent) .. col .. self.sep(math.max(0, self.widths[i] - #tostring(col) - indent))
-      end)
-      :join("")
+    local cells = vim.iter(row):enumerate():fold({}, function(acc, i, col)
+      col = tostring(col):sub(1, self.widths[i] - 1) -- truncate if too long
+      table.insert(acc, self.sep(indent) .. col .. self.sep(math.max(0, self.widths[i] - #tostring(col) - indent)))
+      return acc
+    end)
+    return table.concat(cells)
   end,
 
   get_headers = function(self)

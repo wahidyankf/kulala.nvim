@@ -5,6 +5,7 @@ local FS = require("kulala.utils.fs")
 local GLOBALS = require("kulala.globals")
 local JS = require("kulala.parser.scripts.engines.javascript")
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 -- Integration doubles: only the curl process is replaced. It writes the reply the case chose to the headers and body files
 -- the plugin reads. Node runs for real against the built support package, and files, buffers and the Lua engine are real.
@@ -13,7 +14,7 @@ local real_print = vim.print
 local sent, replies, logs, dir
 
 local function stub_curl()
-  vim.system = function(cmd, opts, on_exit)
+  replace(vim, "system", function(cmd, opts, on_exit)
     if cmd[1] == JS.executables.node.path then return real_system(cmd, opts, on_exit) end
 
     local url = cmd[#cmd]
@@ -30,13 +31,13 @@ local function stub_curl()
       end,
       kill = function() end,
     }
-  end
+  end)
 end
 
 local function capture_logs()
-  vim.print = function(...)
+  replace(vim, "print", function(...)
     table.insert(logs, table.concat(vim.tbl_map(tostring, { ... }), " "))
-  end
+  end)
 end
 
 -- Runs the requests of the current buffer (line_nr 0 for all of them) and waits until the expected number have finished.

@@ -9,6 +9,7 @@ local Db = require("kulala.db")
 local Fmt = require("kulala.formatter.fmt")
 local Fs = require("kulala.utils.fs")
 local X = require("unit.behaviours.cli_doubles")
+local replace = require("test_helper.replace").replace
 
 -- Captured before any test replaces it: the export writes its collection through this real function.
 local real_write_json = Fs.write_json
@@ -101,9 +102,9 @@ describe("cli-export", function()
     D.formatter_build_current('{ "version": "1.0.0" }')
     saved_version = Db.settings.fmt_build_ver_local
     saved_node_abi = Fmt.node_abi
-    Fmt.node_abi = function()
+    replace(Fmt, "node_abi", function()
       return "131"
-    end
+    end)
     Db.settings.fmt_build_ver_local = Fmt.build_identity()
     fmt_calls = {}
   end)
@@ -141,12 +142,13 @@ describe("cli-export", function()
 
     X.run { "export", "/unit/api" }
 
-    local urls = vim
-      .iter(written("/unit/api/api.json").item)
-      :map(function(group)
+    local urls = vim.tbl_map(
+      ---@param group kulala.test.PostmanGroup
+      function(group)
         return group.item[1].request.url.raw
-      end)
-      :totable()
+      end,
+      written("/unit/api/api.json").item
+    )
     table.sort(urls)
 
     assert.is_same({ "https://api.test/a", "https://api.test/b" }, urls)
@@ -395,12 +397,13 @@ describe("cli-export", function()
     D.files["/unit/api/requests.http"] = http("### One", "GET https://api.test/one")
 
     X.run { "export", "/unit/api" }
-    local names = vim
-      .iter(written("/unit/api/api.json").item)
-      :map(function(group)
+    local names = vim.tbl_map(
+      ---@param group kulala.test.PostmanGroup
+      function(group)
         return group.name
-      end)
-      :totable()
+      end,
+      written("/unit/api/api.json").item
+    )
 
     assert.is_same({ "requests" }, names)
   end)

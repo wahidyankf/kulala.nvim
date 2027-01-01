@@ -66,8 +66,10 @@ end
 
 local function get_http_client_env(name)
   local envs = FS.find_files_in_parent_dirs(name) or {}
+  ---@cast envs string[]
 
-  vim.iter(envs):rev():each(function(file)
+  for i = #envs, 1, -1 do
+    local file = envs[i]
     local f = FS.read_json(file) or {}
 
     if f["$shared"] then
@@ -77,7 +79,7 @@ local function get_http_client_env(name)
 
     f["$shared"], f["$schema"] = nil, nil
     DB.update().http_client_env = vim.tbl_deep_extend("force", DB.find_unique("http_client_env"), f)
-  end)
+  end
 end
 
 local function create_private_env()

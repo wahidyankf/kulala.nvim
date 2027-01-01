@@ -28,7 +28,7 @@ local function run_cli(args)
   local saved_arg = _G.arg
   _G.arg = args
   local cli = loadfile("lua/cli/kulala_cli.lua")
-  local ok, err = pcall(cli)
+  local ok, err = pcall((assert(cli)))
   _G.arg = saved_arg
   if not ok and not (type(err) == "table" and err.cli_exit ~= nil) then error(err, 0) end
 end

@@ -10,7 +10,7 @@ local function run_cli(args)
   table.insert(args, "--mono")
   _G.arg = args
 
-  local cli = loadfile("lua/cli/kulala_cli.lua")
+  local cli = assert(loadfile("lua/cli/kulala_cli.lua"))
   return cli()
 end
 

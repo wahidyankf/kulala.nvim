@@ -7,12 +7,13 @@ local helper = require("e2e.helper")
 local kulala = require("kulala")
 
 local function sent(server)
-  return vim
-    .iter(server.requests)
-    :map(function(request)
+  return vim.tbl_map(
+    ---@param request kulala.test.ReceivedRequest
+    function(request)
       return request.method .. " " .. request.target
-    end)
-    :totable()
+    end,
+    server.requests
+  )
 end
 
 -- Waits until the server has received n requests, the plugin has stored n more responses and shown them.
@@ -150,6 +151,7 @@ describe("end-to-end: sending requests from an http buffer", function()
     kulala.replay()
 
     assert.are.same({}, sent(server))
+    ---@param notice kulala.test.Notice
     assert.is_truthy(vim.iter(notices):find(function(notice)
       return notice.message:find("No request to replay", 1, true)
     end))
@@ -162,7 +164,7 @@ describe("end-to-end: sending requests from an http buffer", function()
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
     local before = #DB.global_data.responses
 
-    press(vim.g.mapleader or "\\" .. "Rs")
+    press((vim.g.mapleader or "\\") .. "Rs")
     wait_for_responses(server, before, 1)
 
     assert.are.same({ "GET /ping" }, sent(server))

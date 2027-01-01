@@ -1,4 +1,3 @@
----@diagnostic disable: undefined-field, redefined-local
 local CONFIG = require("kulala.config")
 local CRYPTO = require("kulala.cmd.crypto")
 local DB = require("kulala.db")
@@ -222,6 +221,7 @@ describe("request sending options, integration", function()
     run_and_wait(1)
 
     local lines = vim.api.nvim_buf_get_lines(h.get_kulala_buf(), 0, -1, false)
+    ---@param line string
     assert.is_truthy(vim.iter(lines):any(function(line)
       return line:find('>> {"status": "ok"}', 1, true) ~= nil
     end))

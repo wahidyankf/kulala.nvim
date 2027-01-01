@@ -112,12 +112,14 @@ end
 
 local function set_buffer_options(buf, bo)
   vim.iter(bo):each(function(opt, value)
+    ---@cast opt string
     vim.api.nvim_set_option_value(opt, value, { buf = buf })
   end)
 end
 
 local function set_window_options(win, wo)
   vim.iter(wo):each(function(opt, value)
+    ---@cast opt string
     vim.api.nvim_set_option_value(opt, value, { win = win })
   end)
 end
@@ -184,12 +186,13 @@ M.create_progress_float = function(text, opts)
   opts.hl_group = opts.hl_group or "Special"
 
   local timer = vim.uv.new_timer()
+  ---@cast timer uv.uv_timer_t
   local icons, i = { "", "󰀚", "" }, 0
 
-  local icon = vim.iter(function()
+  local function next_icon()
     i = i + 1
     return icons[i % #icons + 1]
-  end)
+  end
 
   local float = M.create(text, {
     title = "Kulala",
@@ -207,7 +210,7 @@ M.create_progress_float = function(text, opts)
   vim.api.nvim_set_option_value("winhl", "FloatBorder:Special", { win = float.win })
 
   timer:start(0, 500, function()
-    local msg = " " .. icon:next() .. "  " .. text .. "  "
+    local msg = " " .. next_icon() .. "  " .. text .. "  "
     vim.schedule(function()
       if not vim.api.nvim_buf_is_valid(float.buf) then return timer:close() end
 

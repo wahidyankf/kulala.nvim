@@ -35,6 +35,7 @@ describe("jq filters and values captured from responses (integration)", function
 
   -- A failure from a process exit is logged from a fast event, where the logger writes with io.write, so both are read.
   local function logged(fragment)
+    ---@param message string
     return vim.iter(shown):any(function(message)
       return message:find(fragment, 1, true) ~= nil
     end) or table.concat(written, "\n"):find(fragment, 1, true) ~= nil

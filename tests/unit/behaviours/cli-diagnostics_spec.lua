@@ -62,15 +62,19 @@ local function new_buf(lines)
 end
 
 local function parser_messages(buf)
-  return vim
-    .iter(vim.diagnostic.get(buf))
-    :filter(function(diag)
-      return diag.message:find("Parsing error", 1, true) ~= nil
-    end)
-    :map(function(diag)
+  return vim.tbl_map(
+    ---@param diag vim.Diagnostic
+    function(diag)
       return diag.lnum
-    end)
-    :totable()
+    end,
+    vim
+      .iter(vim.diagnostic.get(buf))
+      ---@param diag vim.Diagnostic
+      :filter(function(diag)
+        return diag.message:find("Parsing error", 1, true) ~= nil
+      end)
+      :totable()
+  )
 end
 
 describe("Syntax diagnostics and missing file warnings (unit)", function()
@@ -115,6 +119,7 @@ describe("Syntax diagnostics and missing file warnings (unit)", function()
 
     local warnings = vim
       .iter(vim.diagnostic.get(buf))
+      ---@param diag vim.Diagnostic
       :filter(function(diag)
         return diag.message:find("was not found.", 1, true) ~= nil
       end)

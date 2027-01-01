@@ -1,14 +1,14 @@
----@diagnostic disable: undefined-field
 local Config = require("kulala.config")
 local Db = require("kulala.db")
 local Fs = require("kulala.utils.fs")
 local h = require("test_helper")
+local revert = require("test_helper.replace").revert
 
 local function run_cli(args)
   table.insert(args, "--mono")
   _G.arg = args
 
-  local cli = loadfile("lua/cli/kulala_cli.lua")
+  local cli = assert(loadfile("lua/cli/kulala_cli.lua"))
   return cli()
 end
 
@@ -84,6 +84,7 @@ describe("cli", function()
 
     result = vim
       .iter(output.log)
+      ---@param line string
       :filter(function(line)
         return line:match("File:")
       end)
@@ -162,7 +163,7 @@ describe("cli", function()
     run_cli { "export", h.expand_path("fixtures/export") }
     assert.has_string(output.log, "Exported collection:")
 
-    Fs.write_json:revert()
+    revert(Fs, "write_json")
   end)
 
   it("allows to supply prompt variables with CLI", function()

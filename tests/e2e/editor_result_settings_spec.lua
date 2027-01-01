@@ -24,7 +24,7 @@ local function syntax_at(buf, text)
   end
   assert.is_truthy(lnum, "no line shows " .. text)
   return vim.api.nvim_buf_call(buf, function()
-    local id = vim.fn.synID(lnum, col, 1)
+    local id = vim.fn.synID(assert(lnum), assert(col), 1)
     return { vim.fn.synIDattr(id, "name"), vim.fn.synIDattr(vim.fn.synIDtrans(id), "name") }
   end)
 end

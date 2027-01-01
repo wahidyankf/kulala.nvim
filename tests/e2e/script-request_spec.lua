@@ -3,6 +3,7 @@
 local S = require("e2e.script_helper")
 local helper = require("e2e.helper")
 local kulala = require("kulala")
+local percent_decode = require("kulala.utils.uri").decode
 
 describe("end-to-end: request object in pre-request and post-request scripts", function()
   local server, scratch
@@ -95,7 +96,7 @@ describe("end-to-end: request object in pre-request and post-request scripts", f
     S.wait_settled(2)
 
     assert.are.equal(2, #server.requests)
-    assert.are.equal("/items/{{id}}", vim.uri_decode(server.requests[2].target))
+    assert.are.equal("/items/{{id}}", percent_decode(server.requests[2].target))
   end)
 
   -- @scenario specs/behaviours/script-request.feature: request.variables get and set accept dotted paths in JavaScript

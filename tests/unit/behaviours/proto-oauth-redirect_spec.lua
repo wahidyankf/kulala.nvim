@@ -56,6 +56,7 @@ end
 
 -- Connects a browser to the listener and sends one request line; returns the response body the browser receives.
 local function browser_request(net, request_target)
+  ---@param s kulala.test.Socket
   local server = vim.iter(net.sockets):find(function(s)
     return s.on_connection ~= nil
   end)
@@ -69,6 +70,7 @@ end
 local function messages_with(fragment)
   return vim
     .iter(D.messages)
+    ---@param message string
     :filter(function(message)
       return message:find(fragment, 1, true) ~= nil
     end)

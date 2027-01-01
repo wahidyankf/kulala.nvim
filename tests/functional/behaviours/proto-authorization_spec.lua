@@ -114,6 +114,7 @@ describe("Authorization header forms (integration)", function()
     local cmd = run_current()
 
     assert.is_false(vim.tbl_contains(cmd, "--basic"))
+    ---@param header string
     assert.is_true(vim.iter(header_args(cmd)):any(function(header)
       return header:match("^Authorization:%s*Basic YWxpY2U6czNjcmV0$") ~= nil
     end))
@@ -196,6 +197,7 @@ describe("Authorization header forms (integration)", function()
 
     assert.is_same("aws:amz", arg_after(cmd, "--aws-sigv4"))
     assert.is_same("exampleKeyId:exampleSecret", arg_after(cmd, "-u"))
+    ---@param line string
     assert.is_false(vim.iter(output.log):any(function(line)
       return line:find("error", 1, true) ~= nil
     end))

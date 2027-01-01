@@ -6,6 +6,7 @@ local DB = require("kulala.db")
 local Oauth = require("kulala.cmd.oauth")
 
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 local TOKEN_URL = "https://auth.example.com/token"
 local DEVICE_URL = "https://auth.example.com/device"
@@ -31,14 +32,14 @@ end
 
 -- True when a bind on the port succeeds, that is when nothing listens on it.
 local function port_is_free(port)
-  local probe = vim.uv.new_tcp()
+  local probe = assert(vim.uv.new_tcp())
   local free = probe:bind("127.0.0.1", port) and probe:listen(1, function() end) and true or false
   probe:close()
   return free
 end
 
 local function free_port()
-  local probe = vim.uv.new_tcp()
+  local probe = assert(vim.uv.new_tcp())
   assert(probe:bind("127.0.0.1", 0))
   local port = probe:getsockname().port
   probe:close()
@@ -51,7 +52,7 @@ end
 
 -- A browser request to the listener: the body of its answer.
 local function browser_get(port, target)
-  local client, chunks, done = vim.uv.new_tcp(), {}, false
+  local client, chunks, done = assert(vim.uv.new_tcp()), {}, false
   client:connect("127.0.0.1", port, function(err)
     assert(not err, err)
     client:write("GET " .. target .. " HTTP/1.1\r\nHost: localhost\r\n\r\n")
@@ -427,7 +428,7 @@ describe("OAuth grant flow steps, integration", function()
         "printf %s '" .. verifier .. "' | openssl dgst -binary -sha256 | openssl base64 -A | tr '+/' '-_' | tr -d '='",
       })
       :wait().stdout
-    assert.equal(vim.trim(hashed), challenge)
+    assert.equal(vim.trim((assert(hashed))), challenge)
   end)
 
   local AUDIENCE_ROWS = {
@@ -508,9 +509,9 @@ describe("OAuth grant flow steps, integration", function()
           },
         }
       end
-      if case.answer then vim.fn.input = function()
+      if case.answer then replace(vim.fn, "input", function()
         return case.answer
-      end end
+      end) end
       browser_opens()
 
       Oauth.get_token("access_token", "auth-id")

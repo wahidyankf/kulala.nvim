@@ -1,4 +1,3 @@
----@diagnostic disable: undefined-field, redefined-local
 local CMD = require("kulala.cmd")
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
@@ -10,6 +9,7 @@ local kulala_name = GLOBALS.UI_ID
 local kulala_config
 
 local h = require("test_helper")
+local revert = require("test_helper.replace").revert
 
 assert.is_true(vim.fn.executable("pnpm") == 1)
 
@@ -438,7 +438,7 @@ describe("requests", function()
       kulala.run()
       wait_for_requests(1)
 
-      vim.fn.getfsize:revert()
+      revert(vim.fn, "getfsize")
 
       expected = "The size of response is > 32Kb.\nPath to response: " .. GLOBALS.BODY_FILE
       result = h.get_buf_lines(ui_buf):to_string()

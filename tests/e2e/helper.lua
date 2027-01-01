@@ -4,12 +4,13 @@
 local CMD = require("kulala.cmd")
 local DB = require("kulala.db")
 local GLOBALS = require("kulala.globals")
+local replace = require("test_helper.replace").replace
 
 local M = {}
 
 -- The folder the run started in: the repository root. The plugin's news view changes the folder with :lcd, which would
 -- leave every later test in another folder; M.restore_cwd puts it back.
-local START_DIR = vim.uv.cwd()
+local START_DIR = assert(vim.uv.cwd())
 
 local HOST = "127.0.0.1"
 local DEFAULT_TIMEOUT_MS = 10000
@@ -23,7 +24,7 @@ local REASONS = {
 
 ---Parses one HTTP/1.x request from the bytes read so far. It returns nil until the whole request has arrived.
 ---@param raw string
----@return table|nil
+---@return kulala.test.ReceivedRequest?
 local function parse_request(raw)
   local head_end = raw:find("\r\n\r\n", 1, true)
   if not head_end then return nil end
@@ -56,8 +57,8 @@ end
 
 ---Starts an HTTP server on 127.0.0.1 at a free port. A route is keyed "METHOD /path", where the path has no query, and
 ---gives the status, the extra headers and the body to send. A request with no route gets a 404.
----@param routes table<string, { status: integer, headers?: table<string, string>, body?: string }>
----@return table server with port, requests (every request received, in order), url(path) and stop()
+---@param routes table<string, kulala.test.Route>
+---@return kulala.test.Server server with port, requests (every request received, in order), url(path) and stop()
 function M.start_server(routes)
   local server = assert(vim.uv.new_tcp())
   assert(server:bind(HOST, 0)) -- port 0: the system picks a free port
@@ -369,10 +370,10 @@ function M.record_log()
   local notices = {}
   local original = logger.log
   M._original_log = { logger = logger, fn = original }
-  logger.log = function(message, level, opts)
+  replace(logger, "log", function(message, level, opts)
     notices[#notices + 1] = { message = message, level = level or vim.log.levels.INFO }
     return original(message, level, opts)
-  end
+  end)
   return notices
 end
 
@@ -466,14 +467,14 @@ function M.record_prompts()
   local input, inputsecret = vim.fn.input, vim.fn.inputsecret
   local prompts = {}
   M._original_prompts = { input = input, inputsecret = inputsecret }
-  vim.fn.input = function(prompt, ...)
+  replace(vim.fn, "input", function(prompt, ...)
     prompts[#prompts + 1] = { prompt = prompt, secret = false }
     return input(prompt, ...)
-  end
-  vim.fn.inputsecret = function(prompt, ...)
+  end)
+  replace(vim.fn, "inputsecret", function(prompt, ...)
     prompts[#prompts + 1] = { prompt = prompt, secret = true }
     return inputsecret(prompt, ...)
-  end
+  end)
   return prompts
 end
 
@@ -495,10 +496,10 @@ function M.record_confirm(answer)
   M.restore_confirm()
   local questions = {}
   M._original_confirm = vim.fn.confirm
-  vim.fn.confirm = function(message, choices)
+  replace(vim.fn, "confirm", function(message, choices)
     questions[#questions + 1] = { message = message, choices = choices }
     return answer
-  end
+  end)
   return questions
 end
 

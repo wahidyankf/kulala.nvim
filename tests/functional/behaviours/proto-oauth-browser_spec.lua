@@ -6,13 +6,14 @@ local DB = require("kulala.db")
 local Oauth = require("kulala.cmd.oauth")
 
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 local TOKEN_URL = "https://auth.example.com/token"
 -- The redirect port of each test: a port that nothing listens on when the test starts, so no other suite's port is taken.
 local REDIRECT_PORT
 
 local function free_port()
-  local probe = vim.uv.new_tcp()
+  local probe = assert(vim.uv.new_tcp())
   assert(probe:bind("127.0.0.1", 0))
   local port = probe:getsockname().port
   probe:close()
@@ -39,7 +40,7 @@ end
 -- True when something accepts connections on the port.
 local function port_open(port)
   local result
-  local client = vim.uv.new_tcp()
+  local client = assert(vim.uv.new_tcp())
   client:connect("127.0.0.1", port, function(err)
     result = err == nil
     client:close()
@@ -223,10 +224,10 @@ describe("Browser sign-in for OAuth, integration", function()
     reply(TOKEN_URL, '{"access_token":"access-1","expires_in":3600}')
     stub(vim.ui, "open", true)
     local prompts = {}
-    vim.fn.input = function(prompt)
+    replace(vim.fn, "input", function(prompt)
       table.insert(prompts, prompt)
       return "code-9"
-    end
+    end)
 
     Oauth.get_token("access_token", "auth-id")
 

@@ -59,7 +59,7 @@ describe("document parser", function()
   end)
 
   it("keeps a variables-only block as the shared request of the document", function()
-    local requests = Doc.get_document { "### Vars", "@token = abc" }
+    local requests = assert(Doc.get_document { "### Vars", "@token = abc" })
 
     assert.is_same(1, #requests)
     assert.is_same("abc", requests[1].variables.token)
@@ -69,7 +69,7 @@ describe("document parser", function()
     show({ "# Notes", "```http", "### Req", "GET https://api.test/x", "```", "after" }, "/unit/p/notes.md")
     vim.api.nvim_win_set_cursor(0, { 4, 0 })
 
-    local requests = Doc.get_document()
+    local requests = assert(Doc.get_document())
 
     assert.is_same(1, #requests)
     assert.is_same("https://api.test/x", requests[1].url)
@@ -82,7 +82,7 @@ describe("document parser", function()
     )
     vim.api.nvim_win_set_cursor(0, { 3, 0 })
 
-    local requests = Doc.get_document()
+    local requests = assert(Doc.get_document())
 
     assert.is_same(1, #requests)
     assert.is_same("https://api.test/one", requests[1].url)
@@ -91,7 +91,7 @@ describe("document parser", function()
   it("infers a text/csv content type for a body that includes a CSV file", function()
     D.files["/unit/p/data.csv"] = "a,b\n1,2\n"
 
-    local requests = Doc.get_document { "### Upload", "POST https://api.test/upload", "", "< /unit/p/data.csv" }
+    local requests = assert(Doc.get_document { "### Upload", "POST https://api.test/upload", "", "< /unit/p/data.csv" })
 
     assert.is_same("text/csv", requests[1].headers["Content-Type"])
   end)
@@ -101,7 +101,7 @@ describe("document parser", function()
     show(lines, "/unit/p/chain.http")
     local requests = Doc.get_document(lines)
 
-    local nested = Doc.get_request_at(requests, 5)
+    local nested = Doc.get_request_at(assert(requests), 5)
 
     assert.is_same(1, #nested)
     assert.is_same("Child", nested[1].name)
@@ -121,7 +121,7 @@ describe("document parser", function()
   end)
 
   it("records the request line of a request on the first line as that line", function()
-    local requests = Doc.get_document { "GET https://api.test/a" }
+    local requests = assert(Doc.get_document { "GET https://api.test/a" })
 
     assert.is_same(1, requests[1].request_line)
   end)

@@ -5,10 +5,11 @@ local Kulala = require("kulala")
 
 local Oauth = require("kulala.cmd.oauth")
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 -- A free loopback port, and a browser request to the redirect listener on it (the bytes after the header block).
 local function free_port()
-  local probe = vim.uv.new_tcp()
+  local probe = assert(vim.uv.new_tcp())
   assert(probe:bind("127.0.0.1", 0))
   local port = probe:getsockname().port
   probe:close()
@@ -17,7 +18,7 @@ local function free_port()
 end
 
 local function browser_get(port, target)
-  local client, chunks, done = vim.uv.new_tcp(), {}, false
+  local client, chunks, done = assert(vim.uv.new_tcp()), {}, false
   client:connect("127.0.0.1", port, function(err)
     assert(not err, err)
     client:write("GET " .. target .. " HTTP/1.1\r\nHost: localhost\r\n\r\n")
@@ -91,21 +92,21 @@ describe("Request, environment and auth pickers (integration)", function()
       end,
     })
     package.loaded["telescope"] = nil
-    package.preload["telescope"] = function()
+    replace(package.preload, "telescope", function()
       error("module 'telescope' is not installed")
-    end
+    end)
   end
 
   -- Neither Telescope nor Snacks loads, as on a machine with neither plugin.
   local function use_no_picker()
     package.loaded["snacks.picker"] = nil
-    package.preload["snacks.picker"] = function()
+    replace(package.preload, "snacks.picker", function()
       error("module 'snacks.picker' is not installed")
-    end
+    end)
     package.loaded["telescope"] = nil
-    package.preload["telescope"] = function()
+    replace(package.preload, "telescope", function()
       error("module 'telescope' is not installed")
-    end
+    end)
   end
 
   local function wait_for(predicate)
@@ -113,12 +114,9 @@ describe("Request, environment and auth pickers (integration)", function()
   end
 
   local function sent_urls()
-    return vim
-      .iter(sent)
-      :map(function(cmd)
-        return cmd[#cmd]
-      end)
-      :totable()
+    return vim.tbl_map(function(cmd)
+      return cmd[#cmd]
+    end, sent)
   end
 
   before_each(function()

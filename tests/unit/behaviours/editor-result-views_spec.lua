@@ -93,6 +93,7 @@ end
 local function floating_windows()
   return vim
     .iter(vim.api.nvim_list_wins())
+    ---@param win integer
     :filter(function(win)
       return vim.api.nvim_win_get_config(win).relative ~= ""
     end)
@@ -114,6 +115,7 @@ local function result_lines()
 end
 
 local function contains(lines, text)
+  ---@param line string
   return vim.iter(lines):any(function(line)
     return line:find(text, 1, true) ~= nil
   end)
@@ -169,7 +171,9 @@ describe("editor result views", function()
     drop_global_keymaps()
     restore_all()
     close_floating_windows()
-    pcall(real_cmd, "silent! only")
+    pcall(function()
+      real_cmd("silent! only")
+    end)
     local buf = UI.get_kulala_buffer()
     if buf then vim.api.nvim_buf_delete(buf, { force = true }) end
     D.reset()
@@ -390,7 +394,7 @@ describe("editor result views", function()
 
       press("F")
       -- the filter line is the fifth line of the result window; the test types the filter onto it
-      vim.api.nvim_buf_set_lines(UI.get_kulala_buffer(), 4, 5, false, { "JQ Filter: .[0]" })
+      vim.api.nvim_buf_set_lines(assert(UI.get_kulala_buffer()) --[[@as integer]], 4, 5, false, { "JQ Filter: .[0]" })
       vim.api.nvim_win_set_cursor(0, { 5, 0 })
       press("<CR>")
 

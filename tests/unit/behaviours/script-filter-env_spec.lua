@@ -9,6 +9,7 @@ local INT = require("kulala.internal_processing")
 local REQUEST = require("kulala.parser.request")
 local REQUEST_VARS = require("kulala.parser.request_variables")
 local UI = require("kulala.ui")
+local stored_response = require("test_helper.fixtures").stored_response
 
 -- Hermetic: the process boundary is the shell and jq tools, each a double of vim.system that answers with the text the
 -- test chooses. Files the plugin reads are an in-memory table behind the fs wrappers, and the messages the user sees are
@@ -41,6 +42,7 @@ describe("jq filters and values captured from responses", function()
   end
 
   local function logged(fragment)
+    ---@param message string
     return vim.iter(notices):any(function(message)
       return message:find(fragment, 1, true) ~= nil
     end)
@@ -87,6 +89,7 @@ describe("jq filters and values captured from responses", function()
   end)
 
   after_each(function()
+    UI.close_kulala_buffer() -- a result window left open would keep its options in the specs that run later
     DB.data = nil
     DB.global_data.responses = {}
     DB.global_data.current_response_pos = 0
@@ -105,7 +108,7 @@ describe("jq filters and values captured from responses", function()
       return { stdout = '"Ada"\n' }
     end
     DB.global_data.responses = {
-      {
+      stored_response {
         body = '{"name":"Ada","age":36}',
         body_raw = '{"name":"Ada","age":36}',
         json = { name = "Ada", age = 36 },
@@ -248,7 +251,7 @@ describe("jq filters and values captured from responses", function()
 
   -- @scenario specs/behaviours/script-filter-env.feature: A response header reference reads a header of a named earlier response
   it("reads the X-Id header of the login response", function()
-    DB.global_data.responses = { { name = "login", headers_tbl = { ["X-Id"] = { "5" } } } }
+    DB.global_data.responses = { stored_response { name = "login", headers_tbl = { ["X-Id"] = { "5" } } } }
 
     assert.equal("5", REQUEST_VARS.parse("login.response.headers.X-Id"))
     assert.equal("https://api.example.com/5", url_of("GET https://api.example.com/{{login.response.headers.X-Id}}"))
@@ -256,7 +259,7 @@ describe("jq filters and values captured from responses", function()
 
   -- @scenario specs/behaviours/script-filter-env.feature: A cookie reference reads a cookie of a named earlier response
   it("reads the session cookie value of the login response", function()
-    DB.global_data.responses = { { name = "login", cookies = { session = { value = "abc" } } } }
+    DB.global_data.responses = { stored_response { name = "login", cookies = { session = { value = "abc" } } } }
 
     assert.equal("abc", REQUEST_VARS.parse("login.response.cookies.session.value"))
     assert.equal(
@@ -267,7 +270,7 @@ describe("jq filters and values captured from responses", function()
 
   -- @scenario specs/behaviours/script-filter-env.feature: Header names in response references ignore letter case
   it("reads the X-Id header of the login response when the reference is in lower case", function()
-    DB.global_data.responses = { { name = "login", headers_tbl = { ["X-Id"] = { "5" } } } }
+    DB.global_data.responses = { stored_response { name = "login", headers_tbl = { ["X-Id"] = { "5" } } } }
 
     assert.equal("5", REQUEST_VARS.parse("login.response.headers.x-id"))
   end)
@@ -275,9 +278,10 @@ describe("jq filters and values captured from responses", function()
   -- @scenario specs/behaviours/script-filter-env.feature: A body reference reads a value from a named response JSON body
   it("reads the user name from the login response JSON body", function()
     DB.global_data.responses = {
-      {
+      stored_response {
         name = "login",
         body = '{"user":{"name":"Ada"}}',
+        json = { user = { name = "Ada" } }, -- what the plugin parses from the body when it stores the response
         headers_tbl = { ["Content-Type"] = { "application/json" } },
       },
     }

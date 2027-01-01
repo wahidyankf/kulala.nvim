@@ -244,6 +244,7 @@ describe("HTTP inspect and replay", function()
     local contents = Inspect.get_contents()
 
     assert.are.same({}, contents)
+    ---@param message string
     assert.is_true(vim.iter(D.logs):any(function(message)
       return message:find("No requests found in the document", 1, true) ~= nil
     end))
@@ -257,6 +258,7 @@ describe("HTTP inspect and replay", function()
 
     local json_files = vim
       .iter(vim.tbl_keys(D.files))
+      ---@param path string
       :filter(function(path)
         return path:match("%.json$") ~= nil
       end)

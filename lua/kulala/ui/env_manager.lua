@@ -49,6 +49,7 @@ end
 
 local function get_env()
   local env = DB.find_unique("http_client_env")
+  ---@cast env table
   local envs = {}
 
   for key, _ in pairs(env) do

@@ -5,6 +5,7 @@ local D = require("unit.behaviours.doubles")
 local DB = require("kulala.db")
 local Env = require("kulala.parser.env")
 local Fs = require("kulala.utils.fs")
+local replace = require("test_helper.replace").replace
 
 local WORKSPACE = "/ws/http/project.code-workspace"
 
@@ -12,10 +13,10 @@ describe("kulala.parser.env VS Code workspace variables", function()
   before_each(function()
     D.install()
     -- A plain assignment, made after the doubles are installed: D.reset() puts the real function back.
-    Fs.find_file_in_parent_dirs = function(name)
+    replace(Fs, "find_file_in_parent_dirs", function(name)
       if type(name) == "function" then return name("project.code-workspace", "/ws/http") and WORKSPACE or nil end
       return nil
-    end
+    end)
     Config.options.vscode_rest_client_environmentvars = true
     vim.g.kulala_selected_env = "dev"
   end)

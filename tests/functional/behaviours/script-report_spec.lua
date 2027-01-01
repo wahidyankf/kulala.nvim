@@ -1,4 +1,3 @@
----@diagnostic disable: undefined-field, redefined-local
 -- Integration binding for specs/behaviours/script-report.feature (SCRIPT-56, 58, 59, 61, 62, 65 and 67).
 -- Real temp files, real buffers and the real Node process that runs the JavaScript scripts. The curl command is the
 -- stubbed one, so nothing reaches the network.
@@ -198,6 +197,7 @@ describe("script output and summary in the run report, integration", function()
 
     local rows = vim
       .iter(report_lines())
+      ---@param line string
       :filter(function(line)
         return line:find("http://localhost:3001/", 1, true) ~= nil
       end)
@@ -239,6 +239,7 @@ describe("script output and summary in the run report, integration", function()
     run_and_wait()
 
     local function numbers_on(label)
+      ---@param line string
       local row = vim.iter(report_lines()):find(function(line)
         return line:find(label, 1, true) ~= nil
       end)
@@ -274,6 +275,7 @@ describe("script output and summary in the run report, integration", function()
 
       local scratch = vim.api.nvim_create_buf(false, true)
       REPORT.set_response_summary(scratch)
+      ---@param line string
       local summary = vim.iter(vim.api.nvim_buf_get_lines(scratch, 0, -1, false)):find(function(line)
         return line:find("Env: dev", 1, true) ~= nil
       end)

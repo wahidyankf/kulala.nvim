@@ -14,6 +14,7 @@ local show_variable_info_text = function()
   local requests = Parser.get_document() or {}
   local cursor_line = vim.api.nvim_win_get_cursor(0)[1]
   local request = vim.iter(requests):find(function(item)
+    ---@cast item DocumentRequest
     return cursor_line >= item.start_line and cursor_line <= item.end_line
   end) or requests[1] or {}
   local variables = vim.tbl_extend("force", request.variables or {}, env)

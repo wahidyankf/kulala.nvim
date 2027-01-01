@@ -2,10 +2,10 @@
 -- parser, command queue, buffers, window and keymaps. The websocat process is the test_helper stub, so no websocat
 -- or network is used. A key is pressed with the real mapping, and what the user sees is read back from the kulala
 -- window.
----@diagnostic disable: undefined-field, redefined-local
 local h = require("test_helper")
 local kulala = require("kulala")
 local kulala_config = require("kulala.config")
+local revert = require("test_helper.replace").revert
 
 describe("WebSocket behaviours", function()
   local commands, system
@@ -87,7 +87,7 @@ describe("WebSocket behaviours", function()
     h.delete_all_bufs()
     system.reset()
     ws.connection = nil
-    vim.fn.executable:revert()
+    revert(vim.fn, "executable")
   end)
 
   -- @scenario specs/behaviours/proto-websocket.feature: Enter or Shift-Enter sends the message in the buffer
@@ -199,7 +199,7 @@ describe("WebSocket behaviours", function()
 
   -- @scenario specs/behaviours/proto-websocket.feature: A missing websocat logs a command not found message
   it("logs Websocat command not found when websocat is not installed", function()
-    vim.fn.executable:revert()
+    revert(vim.fn, "executable")
     stub(vim.fn, "executable", function(name)
       return name == "websocat" and 0 or 1
     end)

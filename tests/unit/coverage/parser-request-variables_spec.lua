@@ -5,6 +5,7 @@ local D = require("unit.behaviours.doubles")
 local DB = require("kulala.db")
 local RequestVariables = require("kulala.parser.request_variables")
 local Shell = require("kulala.cmd.shell_utils")
+local stored_response = require("test_helper.fixtures").stored_response
 
 describe("kulala.parser.request_variables response paths", function()
   local runs, snapshot
@@ -14,7 +15,7 @@ describe("kulala.parser.request_variables response paths", function()
     D.install()
     runs = {}
     DB.global_data.responses = {
-      {
+      stored_response {
         name = "login",
         body = '{"token":"abc"}',
         headers_tbl = { ["content-type"] = "application/json" },

@@ -3,6 +3,7 @@ local CONFIG = require("kulala.config")
 local HEALTH = require("kulala.health")
 local h = require("test_helper")
 local kulala = require("kulala")
+local revert = require("test_helper.replace").revert
 
 -- Real editor: the report window, its <leader>S keymap, :messages and the request run are real. The GitHub CLI and
 -- curl are process stubs, so no network call happens and the tests read the command line that would have run. The health
@@ -48,13 +49,13 @@ describe("Bug report and GitHub issue (integration)", function()
     if system then system.reset() end
     system = nil
     pcall(function()
-      vim.fn.executable:revert()
+      revert(vim.fn, "executable")
     end)
     pcall(function()
-      vim.fn.confirm:revert()
+      revert(vim.fn, "confirm")
     end)
     pcall(function()
-      HEALTH.check:revert()
+      revert(HEALTH, "check")
     end)
     CONFIG.setup()
   end)
@@ -141,7 +142,7 @@ describe("Bug report and GitHub issue (integration)", function()
 
     assert.is_true(vim.tbl_contains(prompts, "This looks like a bug. Would you like to generate a bug report?"))
     assert.is_true(
-      contains(table.concat(vim.api.nvim_buf_get_lines(report_buf(), 0, -1, false), "\n"), "## Title: [BUG]")
+      contains(table.concat(vim.api.nvim_buf_get_lines(assert(report_buf()), 0, -1, false), "\n"), "## Title: [BUG]")
     )
   end)
 end)

@@ -1,8 +1,8 @@
----@diagnostic disable: undefined-field, redefined-local
 local h = require("test_helper")
 local kulala = require("kulala")
 local kulala_config = require("kulala.config")
 local ws = require("kulala.cmd.websocket")
+local revert = require("test_helper.replace").revert
 
 describe("websockets", function()
   local system, wait_for_requests
@@ -63,7 +63,7 @@ describe("websockets", function()
     h.delete_all_bufs()
     system.reset()
     ws.connection = nil
-    vim.fn.executable:revert()
+    revert(vim.fn, "executable")
   end)
 
   -- @scenario specs/behaviours/proto-websocket.feature: A WS request opens a connection and sends its body first

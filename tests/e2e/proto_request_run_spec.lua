@@ -77,6 +77,7 @@ describe("end-to-end: running a request and reading its result", function()
     kulala.run()
     helper.wait_for_settle()
 
+    ---@param n kulala.test.Notice
     local logged = vim.iter(notices):find(function(n)
       return n.level == vim.log.levels.ERROR
         and n.message:find("Errors in request " .. CLOSED .. " at line: 12", 1, true) ~= nil
@@ -94,6 +95,7 @@ describe("end-to-end: running a request and reading its result", function()
     helper.wait_for_settle()
 
     assert.is_true(DB.global_data.responses[#DB.global_data.responses].status)
+    ---@param n kulala.test.Notice
     local failed = vim.iter(notices):find(function(n)
       return n.level == vim.log.levels.ERROR and n.message:find("Errors in request", 1, true) ~= nil
     end)
@@ -218,6 +220,7 @@ describe("end-to-end: running a request and reading its result", function()
     kulala.run()
     helper.wait_for_settle()
 
+    ---@param n kulala.test.Notice
     local warned = vim.iter(notices):find(function(n)
       return n.level == vim.log.levels.WARN and n.message:find("could not be parsed", 1, true) ~= nil
     end)
@@ -233,6 +236,7 @@ describe("end-to-end: running a request and reading its result", function()
     kulala.run()
     helper.wait_for_settle()
 
+    ---@param n kulala.test.Notice
     local failed = vim.iter(notices):find(function(n)
       return n.level == vim.log.levels.ERROR and n.message:find("No request found at current line", 1, true) ~= nil
     end)

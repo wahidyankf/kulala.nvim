@@ -51,6 +51,7 @@ describe("end-to-end: GraphQL schema download and after_next_request callbacks",
     scratch = helper.open_http_file { "GRAPHQL " .. server.url("/graphql"), "", "query Query { __typename }" }
 
     -- the download key is one of the global keys, so the test presses the key the keymap really has
+    ---@param m vim.api.keyset.get_keymap
     local map = vim.iter(vim.api.nvim_buf_get_keymap(0, "n")):find(function(m)
       return m.desc == "Download GraphQL schema"
     end)

@@ -2,6 +2,7 @@ local CMD = require("kulala.cmd")
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 -- Integration doubles: curl (the process boundary) is replaced; files, buffers and the Lua script engine are real.
 local sent = {}
@@ -12,7 +13,7 @@ local logs = {}
 local dir
 
 local function stub_curl()
-  vim.system = function(cmd, _, on_exit)
+  replace(vim, "system", function(cmd, _, on_exit)
     sent[#sent + 1] = { cmd = cmd, at = vim.uv.hrtime() }
     local result = { code = 0, signal = 0, stdout = '{"response_code": 200}', stderr = "" }
     if on_exit then on_exit(result) end
@@ -22,19 +23,20 @@ local function stub_curl()
       end,
       kill = function() end,
     }
-  end
+  end)
 end
 
 -- Opens a real buffer named inside the temporary directory, so relative import and run paths resolve on disk.
 
 local function capture_logs()
   logs = {}
-  vim.print = function(...)
+  replace(vim, "print", function(...)
     logs[#logs + 1] = table.concat(vim.tbl_map(tostring, { ... }), " ")
-  end
+  end)
 end
 
 local function logged(text)
+  ---@param line string
   return vim.iter(logs):any(function(line)
     return line:find(text, 1, true) ~= nil
   end)

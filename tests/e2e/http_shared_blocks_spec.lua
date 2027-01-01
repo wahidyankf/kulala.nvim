@@ -96,6 +96,7 @@ describe("end-to-end: HTTP shared blocks", function()
         scratch = helper.open_http_file(lines)
         run_all()
 
+        ---@param r kulala.test.ReceivedRequest
         local status = vim.iter(server.requests):find(function(r)
           return r.target == "/status"
         end)

@@ -8,6 +8,7 @@ local DB = require("kulala.db")
 local FMT = require("kulala.formatter.fmt")
 local LSP = require("kulala.cmd.lsp")
 local SHELL = require("kulala.cmd.shell_utils")
+local uri_from_buf = require("test_helper.uri").from_buf
 
 local real_cmd = vim.cmd
 -- The tree-sitter parser loads its grammar and queries from files. A unit test may not read files, so every parser the
@@ -76,18 +77,20 @@ local function at(buf, line, character)
   vim.api.nvim_set_current_buf(buf)
   vim.api.nvim_win_set_cursor(0, { line, character or 0 })
   return {
-    textDocument = { uri = vim.uri_from_bufnr(buf) },
+    textDocument = { uri = uri_from_buf(buf) },
     position = { line = line - 1, character = character or 0 },
   }
 end
 
 local function started_for(buf)
+  ---@param config kulala.test.ServerConfig
   return vim.iter(started):any(function(config)
     return config.bufnr == buf
   end)
 end
 
 local function config_for(buf)
+  ---@param config kulala.test.ServerConfig
   return vim.iter(started):find(function(config)
     return config.bufnr == buf
   end)
@@ -108,6 +111,7 @@ local function lines_of(buf)
 end
 
 local function contains(lines, text)
+  ---@param line string
   return vim.iter(lines):any(function(line)
     return line:find(text, 1, true) ~= nil
   end)
@@ -215,7 +219,7 @@ describe("editor language server", function()
     }
     LSP.start(buf, "http")
 
-    local edits = ask(buf, "textDocument/formatting", { textDocument = { uri = vim.uri_from_bufnr(buf) } })
+    local edits = ask(buf, "textDocument/formatting", { textDocument = { uri = uri_from_buf(buf) } })
     vim.lsp.util.apply_text_edits(edits, buf, "utf-16")
 
     assert.is_not_nil(find_line(lines_of(buf), '    client.log("done");'))
@@ -270,7 +274,7 @@ describe("editor language server", function()
     {
       feature = "symbols",
       check = function(buf)
-        local symbols = ask(buf, "textDocument/documentSymbol", { textDocument = { uri = vim.uri_from_bufnr(buf) } })
+        local symbols = ask(buf, "textDocument/documentSymbol", { textDocument = { uri = uri_from_buf(buf) } })
         local names = vim.tbl_map(function(symbol)
           return symbol.name
         end, symbols)
@@ -348,8 +352,9 @@ describe("editor language server", function()
     }
     LSP.start(buf, "http")
 
-    local ranges = ask(buf, "textDocument/foldingRange", { textDocument = { uri = vim.uri_from_bufnr(buf) } })
+    local ranges = ask(buf, "textDocument/foldingRange", { textDocument = { uri = uri_from_buf(buf) } })
 
+    ---@param range lsp.FoldingRange
     local folded = vim.iter(ranges):find(function(range)
       return range.startLine == 0 and range.endLine >= 5
     end)
@@ -388,6 +393,7 @@ describe("editor language server", function()
       LSP.start(buf, row.ft)
 
       local actions = ask(buf, "textDocument/codeAction", at(buf, 1))
+      ---@param action lsp.CodeAction
       local convert = vim.iter(actions):find(function(action)
         return action.title == "Convert to HTTP"
       end)

@@ -1,7 +1,7 @@
----@diagnostic disable: undefined-field
 local CONFIG = require("kulala.config")
 local h = require("test_helper")
 local kulala = require("kulala")
+local replace = require("test_helper.replace").replace
 
 -- Writes a document to a real file in a new temp directory and opens it, so the buffer has a real path.
 local function open_document(lines)
@@ -23,14 +23,14 @@ describe("HTTP prompts (behaviours)", function()
     asked, sent = {}, {}
 
     real_input, real_inputsecret = vim.fn.input, vim.fn.inputsecret
-    vim.fn.input = function(prompt)
+    replace(vim.fn, "input", function(prompt)
       table.insert(asked, "input: " .. prompt)
       return "" -- an empty answer cancels the prompt
-    end
-    vim.fn.inputsecret = function(prompt)
+    end)
+    replace(vim.fn, "inputsecret", function(prompt)
       table.insert(asked, "secret: " .. prompt)
       return "s3cret"
-    end
+    end)
 
     output = h.Output.stub()
     curl = h.Curl.stub {}
@@ -95,11 +95,11 @@ describe("HTTP prompts (behaviours)", function()
   -- @scenario specs/behaviours/http-prompts.feature: A prompt tag asks for a value before the request is sent
   it("asks for userName before the request is sent and sends the answer", function()
     local sent_when_asked
-    vim.fn.input = function(prompt)
+    replace(vim.fn, "input", function(prompt)
       table.insert(asked, "input: " .. prompt)
       sent_when_asked = #sent
       return "ada"
-    end
+    end)
     dir = open_document {
       "# @prompt userName",
       "POST https://example.com/users",

@@ -1,7 +1,6 @@
 -- Integration binding for proto-tool-availability.feature (contract C13). The tools are real: a missing path is really
 -- missing, and a helper that must run is a real shell script in a temp folder. The messages are captured from the
 -- output that the user sees. No network is used.
----@diagnostic disable: undefined-field, redefined-local
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local Graphql = require("kulala.graphql")
@@ -15,11 +14,13 @@ local MISSING
 
 local function new_report()
   local report = { lines = {} }
-  for _, level in ipairs { "start", "info", "ok", "warn", "error" } do
-    report[level] = function(message)
+  local function recorder(level)
+    return function(message)
       table.insert(report.lines, { level = level, message = message })
     end
   end
+  report.start, report.info, report.ok = recorder("start"), recorder("info"), recorder("ok")
+  report.warn, report.error = recorder("warn"), recorder("error")
   return report
 end
 
@@ -129,6 +130,7 @@ describe("helper tools needed by requests, integration", function()
     HEALTH.check(report)
 
     local function line_for(name)
+      ---@param line kulala.test.ReportLine
       return vim.iter(report.lines):find(function(line)
         return line.message:lower():find("{" .. name .. "}", 1, true) ~= nil
       end)

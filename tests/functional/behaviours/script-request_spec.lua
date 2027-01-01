@@ -1,4 +1,3 @@
----@diagnostic disable: undefined-field, redefined-local
 -- Integration binding for specs/behaviours/script-request.feature (SCRIPT-17 to SCRIPT-31).
 -- Real temp files, real buffers and the real Node process that runs the bundled request object (engines/javascript).
 -- The curl command is the stubbed one, so nothing reaches the network.
@@ -8,6 +7,7 @@ local DB = require("kulala.db")
 local kulala = require("kulala")
 
 local h = require("test_helper")
+local percent_decode = require("kulala.utils.uri").decode
 
 local function new_dir(name)
   local dir = vim.fn.tempname() .. "-" .. name
@@ -133,6 +133,7 @@ describe("request object in pre-request and post-request scripts, integration", 
 
     local counts = vim
       .iter(printed(output))
+      ---@param line string
       :filter(function(line)
         return line:match("^%d+$") ~= nil
       end)
@@ -156,7 +157,7 @@ describe("request object in pre-request and post-request scripts, integration", 
     run_and_wait()
 
     assert.equal(2, curl.requests_no)
-    assert.equal("http://localhost:3001/items/{{id}}", vim.uri_decode(curl.requests[2]))
+    assert.equal("http://localhost:3001/items/{{id}}", percent_decode(curl.requests[2]))
   end)
 
   -- @scenario specs/behaviours/script-request.feature: request.variables get and set accept dotted paths in JavaScript

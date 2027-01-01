@@ -1,9 +1,10 @@
----@diagnostic disable: undefined-field
 local CONFIG = require("kulala.config")
 local Env = require("kulala.parser.env")
 local Internal = require("kulala.internal_processing")
 local h = require("test_helper")
 local kulala = require("kulala")
+local replace = require("test_helper.replace").replace
+local percent_decode = require("kulala.utils.uri").decode
 
 -- Writes a file with its parent directories, in a real temp directory.
 local function write_file(path, content)
@@ -19,7 +20,7 @@ end
 
 -- The URL that a sent curl command carries, decoded so that braces read as the text the server receives.
 local function sent_url(cmd)
-  return vim.uri_decode(cmd[#cmd])
+  return percent_decode(cmd[#cmd])
 end
 
 describe("HTTP environments (behaviours)", function()
@@ -38,9 +39,9 @@ describe("HTTP environments (behaviours)", function()
     CONFIG.setup { debug = true, environment_scope = scope }
     open_document(dir .. "/a.http", { "GET https://example.com/status" })
 
-    vim.fn.input = function()
+    replace(vim.fn, "input", function()
       return "abc"
-    end
+    end)
     local set = Internal.prompt_var("myvar")
     vim.fn.input = real_input
     assert.is_true(set)

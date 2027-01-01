@@ -145,6 +145,7 @@ end
 -- Runs the document the way the run command does, and returns once the queue has drained.
 
 local function logged(text)
+  ---@param line string
   return vim.iter(D.logs):any(function(line)
     return line:find(text, 1, true) ~= nil
   end)

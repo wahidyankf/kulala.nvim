@@ -27,19 +27,20 @@ for line in sidebars:lines() do
     current_section = section()
     table.insert(sections, current_section)
     is_items = false
-  elseif current_section == nil then
-    -- Lines before the first category are the sidebar's header and carry no section.
-  elseif line:match("^%s*label:") then
-    current_section.label = line:match("^%s*label: ['\"](.*)['\"]")
-  elseif line:match("^%s*description:") then
-    current_section.description = line:match("^%s*description: [\"'](.*)[\"']")
-  elseif line:match("^%s*items:") then
-    is_items = true
-  elseif is_items and line:match("^%s*%]") then
-    is_items = false
-  elseif is_items then
-    local item = line:match("^%s*[\"'](.*)[\"']")
-    if item then table.insert(current_section.items, item) end
+  elseif current_section ~= nil then
+    -- Lines before the first category are the sidebar's header and carry no section, so they are skipped.
+    if line:match("^%s*label:") then
+      current_section.label = line:match("^%s*label: ['\"](.*)['\"]")
+    elseif line:match("^%s*description:") then
+      current_section.description = line:match("^%s*description: [\"'](.*)[\"']")
+    elseif line:match("^%s*items:") then
+      is_items = true
+    elseif is_items and line:match("^%s*%]") then
+      is_items = false
+    elseif is_items then
+      local item = line:match("^%s*[\"'](.*)[\"']")
+      if item then table.insert(current_section.items, item) end
+    end
   end
 end
 
@@ -52,17 +53,17 @@ local template = [[
 
 ]]
 
-for _, section in ipairs(sections) do
-  template = template .. "### " .. section.label .. " - "
-  template = template .. section.description .. "\n\n"
+for _, category in ipairs(sections) do
+  template = template .. "### " .. category.label .. " - "
+  template = template .. category.description .. "\n\n"
 
-  for _, item in ipairs(section.items) do
+  for _, item in ipairs(category.items) do
     local file = item:match("/(.*)") .. ".txt"
     local title = file:gsub("-", " "):gsub("^%l", string.upper)
     template = template .. ("- %s [%s](%s)\n\n"):format(title, title, file)
   end
 end
 
-local out = io.open(toc_path, "w")
+local out = io.open(toc_path, "w") --[[@as file*]]
 out:write(template)
 out:close()

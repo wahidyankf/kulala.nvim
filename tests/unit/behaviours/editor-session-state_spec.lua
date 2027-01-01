@@ -44,6 +44,7 @@ end
 
 -- The callback of the normal-mode key lhs in buf, as the key press runs it.
 local function key_callback(buf, lhs)
+  ---@param m vim.api.keyset.get_keymap
   local map = vim.iter(vim.api.nvim_buf_get_keymap(buf, "n")):find(function(m)
     return m.lhs == lhs
   end)

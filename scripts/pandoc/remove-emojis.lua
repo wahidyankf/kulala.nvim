@@ -3,15 +3,17 @@ local demojify = require("lib.Demojify")
 -- keep track if a emoji was removed previously
 local prevEmoji = false
 
-function P(s)
-  require("scripts.logging").temp(s)
-end
-
-function string.starts_with(str, starts)
+---@param str string
+---@param starts string
+---@return boolean
+local function starts_with(str, starts)
   return str:sub(1, #starts) == starts
 end
 
-function string.ends_with(str, ends)
+---@param str string
+---@param ends string
+---@return boolean
+local function ends_with(str, ends)
   return ends == "" or str:sub(-#ends) == ends
 end
 
@@ -27,7 +29,7 @@ local function cleanup(elem)
   if elem.text ~= nil then
     elem.text = demojify(elem.text)
     if #elem.text ~= 0 then
-      if elem.text:starts_with(":") and elem.text:ends_with(":") then
+      if starts_with(elem.text, ":") and ends_with(elem.text, ":") then
         prevEmoji = true
         return {}
       else

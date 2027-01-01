@@ -1,9 +1,8 @@
----@diagnostic disable: undefined-field, redefined-local
-
 local Logger = require("kulala.logger")
 local export = require("kulala.cmd.export")
 local fs = require("kulala.utils.fs")
 local h = require("test_helper")
+local revert = require("test_helper.replace").revert
 
 local function sort(tbl, key)
   table.sort(tbl, function(a, b)
@@ -19,8 +18,8 @@ describe("export to Postman", function()
   end)
 
   after_each(function()
-    fs.write_json:revert()
-    Logger.info:revert()
+    revert(fs, "write_json")
+    revert(Logger, "info")
   end)
 
   it("exports file", function()
@@ -320,6 +319,7 @@ describe("export to Postman", function()
     local group = collection.item[1]
     local item = group.item[4]
 
+    ---@param v kulala.test.PostmanHeader
     local variables = vim.iter(collection.variable):fold({}, function(acc, v)
       acc[v.key] = v.value
       return acc

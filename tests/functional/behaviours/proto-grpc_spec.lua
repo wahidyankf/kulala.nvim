@@ -1,10 +1,10 @@
 -- Integration binding for proto-grpc.feature (contract C13, integration level). Requests run through the real parser,
 -- command queue, buffers and window. The grpcurl process is the test_helper stub, so no grpcurl or network is used; the
 -- output the user sees is read back from the kulala window.
----@diagnostic disable: undefined-field, redefined-local
 local h = require("test_helper")
 local kulala = require("kulala")
 local kulala_config = require("kulala.config")
+local revert = require("test_helper.replace").revert
 
 describe("grpc behaviours", function()
   local commands, system, curl
@@ -21,6 +21,7 @@ describe("grpc behaviours", function()
   end
 
   local function has_output(fragment)
+    ---@param line string
     return vim.iter(h.Output.log):any(function(line)
       return line:find(fragment, 1, true) ~= nil
     end)
@@ -60,7 +61,7 @@ describe("grpc behaviours", function()
     curl.reset()
     system.reset()
     h.Output.reset()
-    vim.fn.executable:revert()
+    revert(vim.fn, "executable")
   end)
 
   -- @scenario specs/behaviours/proto-grpc.feature: The describe command returns the service description as the response

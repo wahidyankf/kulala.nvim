@@ -89,7 +89,7 @@ describe("end-to-end: OAuth redirect listener on localhost", function()
       return P.find_request(server, "POST", "/token") ~= nil
     end, 10000)
     helper.wait_for("the access token in the private env file", function()
-      local saved = P.read_json(scratch .. "/http-client.private.env.json")
+      local saved = assert(P.read_json(scratch .. "/http-client.private.env.json"))
       return saved.dev and saved.dev.Security.Auth["auth-id"].auth_data.access_token == "access-1"
     end, 10000)
   end

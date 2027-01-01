@@ -58,6 +58,7 @@ end
 local logged
 
 local function has_log(level, fragment)
+  ---@param entry kulala.test.Notice
   return vim.iter(logged):any(function(entry)
     return entry.level == level and entry.message:find(fragment, 1, true) ~= nil
   end)
@@ -162,6 +163,7 @@ describe("GraphQL schema download", function()
       { "GRAPHQL https://api.example.com/graphql", "", "query Query { __typename }" },
       "/work/api/requests.http"
     )
+    ---@param m vim.api.keyset.get_keymap
     local map = vim.iter(vim.api.nvim_buf_get_keymap(buf, "n")):find(function(m)
       return m.desc == "Download GraphQL schema"
     end)
@@ -180,6 +182,7 @@ describe("GraphQL schema download", function()
       "/work/api/requests.rest"
     )
     vim.bo[buf].filetype = "rest"
+    ---@param m vim.api.keyset.get_keymap
     local map = vim.iter(vim.api.nvim_buf_get_keymap(buf, "n")):find(function(m)
       return m.desc == "Download GraphQL schema"
     end)

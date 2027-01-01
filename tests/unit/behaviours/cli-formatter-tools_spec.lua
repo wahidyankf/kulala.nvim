@@ -93,6 +93,7 @@ end
 
 -- What the user reads: every line the logger printed.
 local function messages_have(text)
+  ---@param message string
   return vim.iter(D.messages):any(function(message)
     return message:find(text, 1, true) ~= nil
   end)
@@ -275,7 +276,9 @@ describe("cli-formatter-tools", function()
     package.loaded["kulala.config.defaults"] = nil
     local fresh = require("kulala.config.defaults")
     package.loaded["kulala.config.defaults"] = saved
-    CONFIG.options.contenttypes["application/xml"] = vim.deepcopy(fresh.contenttypes["application/xml"])
+    local xml = fresh.contenttypes["application/xml"]
+    assert(type(xml) == "table")
+    CONFIG.options.contenttypes["application/xml"] = vim.deepcopy(xml)
     local buf = buffer_with { "POST https://api.example.com/xml", "Content-Type: application/xml", "", "<a/>" }
 
     local text = formatted_text(buf)

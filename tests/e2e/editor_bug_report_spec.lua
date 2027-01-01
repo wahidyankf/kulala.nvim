@@ -4,6 +4,7 @@
 local CMD = require("kulala.cmd")
 local helper = require("e2e.helper")
 local kulala = require("kulala")
+local replace = require("test_helper.replace").replace
 
 local REPORT = "kulala://bug_report"
 local QUESTION = "This looks like a bug. Would you like to generate a bug report?"
@@ -15,10 +16,10 @@ local asked = {}
 -- its default answer without reading keys, so the question is recorded and the default answer is the one given.
 local function record_confirm()
   asked = {}
-  vim.fn.confirm = function(message, choices, ...)
+  replace(vim.fn, "confirm", function(message, choices, ...)
     asked[#asked + 1] = { message = message, choices = choices }
     return original_confirm(message, choices, ...)
-  end
+  end)
 end
 
 -- Returns a loopback port that nothing listens on: a server starts on it, then stops.
@@ -30,6 +31,7 @@ local function closed_port()
 end
 
 local function report_buffer()
+  ---@param buf integer
   return vim.iter(vim.api.nvim_list_bufs()):find(function(buf)
     return vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_get_name(buf):find(REPORT, 1, true) ~= nil
   end)
@@ -112,6 +114,7 @@ describe("end-to-end: bug report and GitHub issue", function()
     assert.are.equal(0, vim.fn.executable("gh"), "gh is still found on the test PATH")
     post_from_report()
 
+    ---@param notice kulala.test.Notice
     local found = vim.iter(notices):find(function(notice)
       return notice.message == "Please install GitHub CLI to create issues."
     end)

@@ -8,6 +8,7 @@ local Kulala = require("kulala")
 local LSP = require("kulala.cmd.lsp")
 local Oauth = require("kulala.ui.auth_manager")
 local Ui = require("kulala.ui")
+local uri_from_buf = require("test_helper.uri").from_buf
 
 local real_get_parser = vim.treesitter.get_parser
 
@@ -37,7 +38,7 @@ local function at(buf, line, character)
   vim.api.nvim_set_current_buf(buf)
   vim.api.nvim_win_set_cursor(0, { line, character or 0 })
   return {
-    textDocument = { uri = vim.uri_from_bufnr(buf) },
+    textDocument = { uri = uri_from_buf(buf) },
     position = { line = line - 1, character = character or 0 },
   }
 end
@@ -53,6 +54,7 @@ local function upvalue_named(fn, name)
 end
 
 local function start_for(buf)
+  ---@param entry kulala.test.ServerStart
   return vim.iter(starts):find(function(entry)
     return entry.config.bufnr == buf
   end)
@@ -73,6 +75,7 @@ local function complete(buf, line, character)
 end
 
 local function item_named(items, label)
+  ---@param item lsp.CompletionItem
   return vim.iter(items):find(function(item)
     return item.label == label
   end)
@@ -270,7 +273,8 @@ describe("Kulala language server internals", function()
     }, "http")
     LSP.start(buf, "http")
 
-    local symbols = ask(buf, "textDocument/documentSymbol", { textDocument = { uri = vim.uri_from_bufnr(buf) } })
+    local symbols = ask(buf, "textDocument/documentSymbol", { textDocument = { uri = uri_from_buf(buf) } })
+    ---@param symbol lsp.DocumentSymbol
     local request = vim.iter(symbols):find(function(symbol)
       return symbol.name == "items"
     end)
@@ -339,14 +343,18 @@ describe("Kulala language server internals", function()
   it("adds one global variant after each item of a source that has global options", function()
     local buf = open_buf({ "GET https://example.test/items", "# @curl-" }, "http")
     LSP.start(buf, "http")
-    local handlers = upvalue_named(start_for(buf).config.cmd, "handlers")
-    local generic_source = upvalue_named(handlers["textDocument/completion"], "generic_source")
+    local handlers = assert(upvalue_named(start_for(buf).config.cmd, "handlers"))
+    local generic_source = assert(upvalue_named(handlers["textDocument/completion"], "generic_source"))
 
     local items = generic_source { { { "curl-insecure", "curl-insecure", "Skip checks" } }, "Curl", true }
 
-    local labels = vim.iter(items):map(function(item)
-      return item.label
-    end)
-    assert.are.same({ "curl-insecure", "curl-global-insecure" }, labels:totable())
+    local labels = vim.tbl_map(
+      ---@param item lsp.CompletionItem
+      function(item)
+        return item.label
+      end,
+      items
+    )
+    assert.are.same({ "curl-insecure", "curl-global-insecure" }, labels)
   end)
 end)

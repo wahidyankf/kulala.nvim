@@ -2,6 +2,7 @@ local Config = require("kulala.config")
 local Db = require("kulala.db")
 local Fs = require("kulala.utils.fs")
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 -- The text a user reads: the colour codes of a run are removed.
 local function plain(text)
@@ -28,7 +29,7 @@ end
 local function run_cli(args)
   local saved_arg = _G.arg
   _G.arg = args
-  local cli = loadfile("lua/cli/kulala_cli.lua")
+  local cli = assert(loadfile("lua/cli/kulala_cli.lua"))
   local ok, err = pcall(cli)
   _G.arg = saved_arg
   if not ok and not (type(err) == "table" and err.cli_exit ~= nil) then error(err, 0) end
@@ -105,14 +106,14 @@ describe("cli options (integration)", function()
 
   -- @scenario specs/behaviours/cli-options.feature: The view option shows the chosen part of each response
   it("shows the response headers and not the body for the headers view", function()
-    curl.stub { ["https://api.test/create"] = { headers = "HTTP/1.1 201 Created\nX-Trace: 42\n", body = "ok" } }
+    curl.stub { ["https://api.test/create"] = { headers = "HTTP/1.1 201 Created\nX-Trace: 42\n", body = "BODY-4f9c" } }
     local path = write(dir .. "/cli.http", http("### Create", "POST https://api.test/create"))
 
     run_cli { path, "-v", "headers" }
     local text = plain(table.concat(output.log))
 
     assert.has_string(text, "X-Trace: 42")
-    assert.is_falsy(text:find("ok", 1, true))
+    assert.is_falsy(text:find("BODY-4f9c", 1, true))
   end)
 
   -- @scenario specs/behaviours/cli-options.feature: The report view prints one request table and one summary after the last request
@@ -166,14 +167,14 @@ describe("cli options (integration)", function()
   it("sends the request without asking for the prompt or secret variables", function()
     write(dir .. "/http-client.env.json", vim.json.encode { dev = { user = "alice" } })
     local asked = {}
-    vim.fn.input = function(prompt)
+    replace(vim.fn, "input", function(prompt)
       table.insert(asked, prompt)
       return ""
-    end
-    vim.fn.inputsecret = function(prompt)
+    end)
+    replace(vim.fn, "inputsecret", function(prompt)
       table.insert(asked, prompt)
       return ""
-    end
+    end)
     local path = write(
       dir .. "/cli.http",
       http(

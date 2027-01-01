@@ -125,10 +125,13 @@ local function new(tbl, params)
   return vim.tbl_deep_extend("force", tbl, params or {})
 end
 
+---@param request DocumentRequest
 local function get_headers(request)
   local headers = {}
 
   vim.iter(request.headers):each(function(key, value)
+    ---@cast value string
+    ---@cast key string
     local header = new(Postman.header, { key = key, value = value })
 
     -- let Postman set these headers
@@ -344,6 +347,7 @@ local function get_script(scripts, type)
   end
 
   vim.iter(scripts.files):each(function(file)
+    ---@cast file string
     local script = Fs.read_file(file)
     if not script then return end
 
@@ -408,9 +412,11 @@ local function to_postman(path, export_type)
   local env = get_env(files[1])
 
   vim.iter(files):each(function(file_path)
+    ---@cast file_path string
     local lines = vim.split(Fs.read_file(file_path) or "", "\n")
 
     local requests = Parser.get_document(lines)
+    ---@cast requests DocumentRequest[]
     local variables = {}
 
     if #requests == 0 then return end
@@ -423,6 +429,7 @@ local function to_postman(path, export_type)
     })
 
     vim.iter(requests):each(function(request)
+      ---@cast request DocumentRequest
       local item = new(Postman.item, {
         id = filename .. ":" .. request.start_line,
         name = request.name,

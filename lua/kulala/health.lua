@@ -10,8 +10,8 @@ local function check_executable(name, path)
   if Fs.command_exists(path) then
     path = Fs.command_path(path)
 
-    local version = vim.system({ path, "--version" }, { text = true }):wait()
-    version = #version.stdout > 0 and version.stdout or version.stderr
+    local completed = vim.system({ path, "--version" }, { text = true }):wait()
+    local version = #completed.stdout > 0 and completed.stdout or completed.stderr
     version = version and version:match("%sv?([%d%.]+)%s*") or "unknown"
 
     Health.ok(("{%s} found: %s (version: %s)"):format(name, path, version))
@@ -42,13 +42,13 @@ M.check = function(health)
 
   for format_type, cfg in pairs(config.contenttypes) do
     local formatter = type(cfg) == "string" and config.contenttypes[cfg] or cfg
-    formatter = formatter and formatter.formatter
+    local cmd = formatter and formatter.formatter
 
-    if not formatter or (type(formatter) == "table" and vim.fn.executable(formatter[1]) == 0) then
+    if not cmd or (type(cmd) == "table" and vim.fn.executable(cmd[1]) == 0) then
       Health.warn(("{%s} formatter not found"):format(format_type))
     else
-      formatter = type(formatter) == "function" and { debug.getinfo(formatter, "S").source } or formatter
-      Health.ok(("{%s} formatter: %s"):format(format_type, table.concat(formatter, " ")))
+      if type(cmd) == "function" then cmd = { debug.getinfo(cmd, "S").source } end
+      Health.ok(("{%s} formatter: %s"):format(format_type, table.concat(cmd, " ")))
     end
   end
 end

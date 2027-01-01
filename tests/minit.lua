@@ -12,7 +12,7 @@ vim.env.LAZY_STDPATH = ".tests"
 -- lazy.setup would otherwise run lazy.update() and fetch every plugin, which moves the pinned commits.
 vim.env.LAZY_OFFLINE = "1"
 
-local root = vim.uv.cwd()
+local root = assert(vim.uv.cwd())
 local tests = root .. "/.tests"
 
 -- Each run gets its own cache and state homes, so runs that share a checkout never share request scripts, cached
@@ -85,7 +85,10 @@ end
 
 local function read_pins()
   local file = io.open(root .. "/scripts/tool-pins.conf", "r")
-  if not file then missing("scripts/tool-pins.conf") end
+  if not file then
+    missing("scripts/tool-pins.conf")
+    return {} -- not reached: missing() exits
+  end
   local pins = {}
   for line in file:lines() do
     local key, value = line:match("^([A-Z][A-Z0-9_]*)=(.*)$")

@@ -19,16 +19,16 @@ local script_output = {
 }
 
 local function get_nested_path(key)
-  return vim
-    .iter(vim.split(key, "[%.%[%]]"))
-    :map(function(v)
-      return v and v ~= "" and (tonumber(v) and tonumber(v) or v) or nil
-    end)
-    :totable()
+  local path = {}
+  for _, v in ipairs(vim.split(key, "[%.%[%]]")) do
+    if v ~= "" then table.insert(path, tonumber(v) or v) end
+  end
+  return path
 end
 
 local function get_response(_, name)
   return vim.iter(Db.global_update().responses):rfind(function(response)
+    ---@cast response Response
     return response.name == name
   end)
 end
@@ -168,6 +168,8 @@ end
 local function eval(script, script_type)
   local fn, errors = load(script, script_type, "t", script_env)
   if errors then return Logger.error("Error loading " .. script_type .. errors) end
+  ---@cast fn function
+  ---@cast fn function -- load returns no function only together with an error message
 
   local status, result = xpcall(fn, debug.traceback)
   if not status then return Logger.error("Error executing " .. script_type .. result) end
@@ -175,7 +177,7 @@ local function eval(script, script_type)
   return status
 end
 
----@param type "pre_request" | "post_request"
+---@param type "pre_request_client_only" | "pre_request" | "post_request_client_only" | "post_request"
 ---@param scripts ScriptData
 ---@param request_data Request
 ---@param response_data Response|nil
@@ -206,7 +208,7 @@ M.run = function(type, scripts, request_data, response_data)
   if type == "post_request" then Fs.write_file(Globals.SCRIPT_POST_OUTPUT_FILE, script_env.output.post_request) end
 
   if #script_env.output.assert_output.results > 0 then
-    Fs.write_json(Globals.ASSERT_OUTPUT_FILE, script_env.output.assert_output, false, true)
+    Fs.write_json(Globals.ASSERT_OUTPUT_FILE, script_env.output.assert_output, false)
   end
 
   return status

@@ -80,6 +80,7 @@ describe("Authorization header forms (unit)", function()
     local cmd = send { "GET https://api.example.com/private", "Authorization: Basic YWxpY2U6czNjcmV0" }
 
     assert.is_false(vim.tbl_contains(cmd, "--basic"))
+    ---@param h string
     assert.is_true(vim.iter(header_args(cmd)):any(function(h)
       return h:match("^Authorization:%s*Basic YWxpY2U6czNjcmV0$") ~= nil
     end))
@@ -112,6 +113,7 @@ describe("Authorization header forms (unit)", function()
 
     assert.is_true(vim.tbl_contains(cmd, "--negotiate"))
     assert.is_same(":", arg_after(cmd, "-u"))
+    ---@param h string
     assert.is_true(vim.iter(header_args(cmd)):all(function(h)
       return not h:find("^Authorization:")
     end))
@@ -150,6 +152,7 @@ describe("Authorization header forms (unit)", function()
 
     assert.is_same("aws:amz", arg_after(cmd, "--aws-sigv4"))
     assert.is_same("exampleKeyId:exampleSecret", arg_after(cmd, "-u"))
+    ---@param m string
     assert.is_false(vim.iter(D.messages):any(function(m)
       return m:find("error", 1, true) ~= nil
     end))

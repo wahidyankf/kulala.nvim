@@ -103,7 +103,7 @@ describe("Bug report window and GitHub issue", function()
       key = "q",
       keys = "q",
       result = "the window closes",
-      check = function(win)
+      check = function(win, _)
         return not vim.api.nvim_win_is_valid(win)
       end,
     },

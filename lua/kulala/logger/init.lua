@@ -46,7 +46,7 @@ M.log = function(message, level, opts)
       vim.print(message)
     end)
   elseif vim.in_fast_event() then
-    notify = vim.schedule_wrap(vim.notify)
+    notify = vim.schedule_wrap(vim.notify --[[@as function]])
   end
 
   notify(message, level, opts)
@@ -62,7 +62,7 @@ end
 
 ---@param message string
 ---@param lines_no number|nil -- no of error lines to show
----@param report boolean|nil -- whether to generate a bug report
+---@param opts? {report?: boolean} -- report: whether to generate a bug report
 M.error = function(message, lines_no, opts)
   opts = opts or {}
 
@@ -90,13 +90,12 @@ M.trace = function(message, opts)
   local trace = debug.traceback()
   if not trace then return end
 
-  ---@diagnostic disable-next-line: cast-local-type
-  trace = vim.split(trace, "\n")
-  table.remove(trace, 1)
-  table.remove(trace, 1)
+  local frames = vim.split(trace, "\n")
+  table.remove(frames, 1)
+  table.remove(frames, 1)
 
   local ret = {}
-  for i, line in pairs(trace) do
+  for i, line in pairs(frames) do
     line = line:gsub("\t", "")
     if not line:find("pcall") then ret[string.char(i + 64)] = line end
   end

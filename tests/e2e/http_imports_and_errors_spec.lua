@@ -62,11 +62,13 @@ describe("end-to-end: HTTP imports, runs and document errors", function()
       if row.line:find("^import") then
         assert.are.equal(
           "eu",
+          ---@param r kulala.test.ReceivedRequest
           vim.iter(server.requests):find(function(r)
             return r.method == "POST"
           end).body
         )
       else
+        ---@param r kulala.test.ReceivedRequest
         local got = vim.iter(server.requests):find(function(r)
           return r.method == "GET"
         end)
@@ -146,6 +148,7 @@ describe("end-to-end: HTTP imports, runs and document errors", function()
     kulala.run_all()
     helper.wait_for_settle()
 
+    ---@param n kulala.test.Notice
     local warned = vim.iter(notices):find(function(n)
       return n.level == vim.log.levels.WARN and n.message:find("absent.http", 1, true) ~= nil
     end)
@@ -165,6 +168,7 @@ describe("end-to-end: HTTP imports, runs and document errors", function()
     kulala.run_all()
     helper.wait_for_settle()
 
+    ---@param n kulala.test.Notice
     local warned = vim.iter(notices):find(function(n)
       return n.level == vim.log.levels.WARN
         and n.message:find("More than 10 nested run/imports detected", 1, true) ~= nil
@@ -172,6 +176,7 @@ describe("end-to-end: HTTP imports, runs and document errors", function()
     assert.is_not_nil(warned, "no warning reports the nesting depth limit")
 
     -- the limit cuts the chain off; the parser must not then fail on the cut-off part
+    ---@param n kulala.test.Notice
     local failed = vim.iter(notices):find(function(n)
       return n.level == vim.log.levels.ERROR and n.message:find("Errors parsing the document", 1, true) ~= nil
     end)
@@ -196,6 +201,7 @@ describe("end-to-end: HTTP imports, runs and document errors", function()
       return #questions > 0
     end)
 
+    ---@param n kulala.test.Notice
     local failed = vim.iter(notices):find(function(n)
       return n.level == vim.log.levels.ERROR and n.message:find("Errors parsing the document", 1, true) ~= nil
     end)

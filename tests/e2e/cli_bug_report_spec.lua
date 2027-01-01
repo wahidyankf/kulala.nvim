@@ -4,6 +4,7 @@
 local Logger = require("kulala.logger")
 local helper = require("e2e.helper")
 local kulala = require("kulala")
+local replace = require("test_helper.replace").replace
 
 local REPORT = "kulala://bug_report"
 local QUESTION = "This looks like a bug. Would you like to generate a bug report?"
@@ -14,13 +15,14 @@ local asked = {}
 
 local function record_confirm()
   asked = {}
-  vim.fn.confirm = function(message, choices, ...)
+  replace(vim.fn, "confirm", function(message, choices, ...)
     asked[#asked + 1] = { message = message, choices = choices }
     return original_confirm(message, choices, ...)
-  end
+  end)
 end
 
 local function report_buffer()
+  ---@param buf integer
   return vim.iter(vim.api.nvim_list_bufs()):find(function(buf)
     return vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_get_name(buf):find(REPORT, 1, true) ~= nil
   end)
@@ -113,6 +115,7 @@ describe("end-to-end: bug report window and GitHub issue filing", function()
       file_issue_from_report()
     end)
 
+    ---@param notice kulala.test.Notice
     local found = vim.iter(notices):find(function(notice)
       return notice.message == "Please install GitHub CLI to create issues."
     end)

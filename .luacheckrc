@@ -19,9 +19,24 @@ globals = {
 
 -- Vendored or generated code is not linted; each entry names its category.
 exclude_files = {
+  ".tests/**", -- generated: the pinned tools that scripts/bootstrap.sh downloads, not part of the repository
   "lua/cli/argparse.lua", -- vendored: third-party argparse module
   "lua/kulala/lib/shlex/**", -- vendored: third-party shlex module
   "lua/tree-sitter/**", -- generated: tree-sitter parser output
+  "scripts/pandoc/include-files.lua", -- vendored: Albert Krewinkel's pandoc filter (MIT), copied upstream
+  "scripts/pandoc/logging.lua", -- vendored: William Lupton's logging module (MIT), copied upstream
+}
+
+-- Pandoc Lua filters run inside pandoc, which provides PANDOC_* and the pandoc module. Each filter also defines
+-- the element hooks that pandoc calls by name, so those hook names are globals by design.
+files["scripts/pandoc/**"] = {
+  read_globals = { "PANDOC_VERSION", "PANDOC_STATE", "pandoc" },
+  globals = {
+    "Writer", "Pandoc", "Meta", "Blocks", "RawBlock", "RawInline", "Header", "Para", "Plain", "BlockQuote", "Table",
+    "OrderedList", "BulletList", "LineBlock", "HorizontalRule", "Div", "DefinitionList", "CodeBlock", "Str", "Cite",
+    "Code", "Emph", "Image", "LineBreak", "Link", "Math", "Note", "Quoted", "SmallCaps", "SoftBreak", "Space", "Span",
+    "Text", "Strikeout", "Strong", "Subscript", "Superscript", "Underline",
+  },
 }
 
 -- Busted supplies the test globals. The test helpers replace these functions and extend these
@@ -54,6 +69,12 @@ files["tests/unit/**/*_spec.lua"] = {
 files["tests/unit/**"] = { max_comment_line_length = 200 }
 files["tests/functional/**"] = { max_comment_line_length = 200 }
 files["tests/e2e/**"] = { max_comment_line_length = 200 }
+
+-- The LuaLS declaration files name, as globals, what another host provides: the plugin's script environment gives
+-- `request` and `client`, and pandoc gives `pandoc` and `PANDOC_VERSION`.
+files["types/**"] = {
+  globals = { "request", "client", "pandoc", "PANDOC_VERSION" },
+}
 
 -- Script fixtures run inside the plugin's Lua script environment, which provides `request` and `client`.
 files["tests/functional/scripts/*.lua"] = {

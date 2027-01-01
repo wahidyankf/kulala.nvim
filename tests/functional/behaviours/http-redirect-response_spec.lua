@@ -83,7 +83,7 @@ describe("HTTP redirect of responses (integration)", function()
       if row.existing then FS.write_file(dir .. "/out.json", row.existing) end
       open_http("req.http", { "GET https://api.example.com/status", row.redirect })
 
-      local request = parser.parse()
+      local request = assert(parser.parse())
       INTERNAL.redirect_response_body_to_file(request.redirect_response_body_to_files)
 
       assert.is_same('{"status": "ok"}', read_bytes(dir .. "/out.json"))
@@ -97,10 +97,27 @@ describe("HTTP redirect of responses (integration)", function()
     FS.write_file(dir .. "/out.json", "old")
     open_http("req.http", { "GET https://api.example.com/status", ">> ./out.json" })
 
-    local request = parser.parse()
+    local request = assert(parser.parse())
     INTERNAL.redirect_response_body_to_file(request.redirect_response_body_to_files)
 
     assert.is_same("old", read_bytes(dir .. "/out.json"))
     assert.is_true(shown_has("File already exists"))
+  end)
+
+  -- @scenario specs/behaviours/http-redirect-response.feature: A function formatter for JSON leaves the redirected response body unformatted
+  it("saves the body to out.json unformatted when the JSON formatter is a function", function()
+    local contenttypes = vim.deepcopy(CONFIG.options.contenttypes)
+    contenttypes["application/json"].formatter = function(body)
+      return body:upper()
+    end
+    set_option("contenttypes", contenttypes)
+    set_option("format_json_on_redirect", true)
+    FS.write_file(GLOBALS.BODY_FILE, '{"status": "ok"}')
+    open_http("req.http", { "GET https://api.example.com/status", ">> ./out.json" })
+
+    local request = assert(parser.parse())
+    INTERNAL.redirect_response_body_to_file(request.redirect_response_body_to_files)
+
+    assert.is_same('{"status": "ok"}', read_bytes(dir .. "/out.json"))
   end)
 end)

@@ -1,0 +1,46 @@
+---@meta
+-- Truthful declarations for the luassert calls that the tests make. Each class is declared as partial, so these fields
+-- merge with the bundled LuaLS library instead of replacing it. This file must not be named luassert.lua: LuaLS would
+-- then resolve require("luassert") to it, and the global `assert` would lose every assertion.
+--
+-- luassert takes an optional failure message as the last argument, which the library omits for the assertions that take
+-- one value. The custom assertions that tests/test_helper/asserts.lua registers on the assert object are declared here
+-- too.
+
+---@class (partial) luassert
+---@field is_true fun(value: any, message?: string)
+---@field is_false fun(value: any, message?: string)
+---@field is_nil fun(value: any, message?: string)
+---@field is_not_nil fun(value: any, message?: string)
+---@field truthy fun(value: any, message?: string)
+---@field is_truthy fun(value: any, message?: string)
+---@field is_falsy fun(value: any, message?: string)
+---@field is_table fun(value: any, message?: string)
+---@field is_string fun(value: any, message?: string)
+---@field is_number fun(value: any, message?: string)
+---@field is_same fun(expected: any, actual: any, message?: string)
+---@field is_not_equal fun(expected: any, actual: any, message?: string)
+---@field errors fun(func: function, message?: string)
+---@field has_string fun(object: string|table, pattern: string|table, message?: string)
+---@field has_strings fun(object: string|table, patterns: table, message?: string)
+---@field has_properties fun(object: table, properties: table, message?: string)
+---@field spy fun(value: any): luassert.spy.assert
+---@field stub fun(value: any): luassert.spy.assert
+---A luassert modifier returns the same assert object at run time, but the library types these two as the parent class.
+---@field is_not luassert
+---@field has_no luassert
+
+---@class (partial) luassert.spy
+---@field calls { vals: any[], refs: any[] }[] every call, in order, with its arguments
+
+---The assertions that follow assert.spy(x).was.
+---@class luassert.spy.assert.was
+---@field called fun(times?: integer, message?: string)
+---@field called_with fun(...: any)
+---@field not_called fun(message?: string)
+
+---@class (partial) luassert.spy.assert
+---@field was luassert.spy.assert.was
+---@field was_called fun(times?: integer, message?: string)
+---@field was_called_with fun(...: any)
+---@field was_not_called fun(message?: string)

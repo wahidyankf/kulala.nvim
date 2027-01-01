@@ -99,7 +99,8 @@ describe("end-to-end: HTTP OAuth PKCE and JWT signing", function()
     it("signs a JWT with " .. algorithm .. " and openssl verifies the signature", function()
       local key = "kulala-e2e-secret"
       if algorithm == "RS256" then key = openssl({ "genrsa", "-traditional", "2048" }, nil) end
-      local token = crypto.jwt_encode({ alg = algorithm, typ = "JWT" }, { iss = "kulala-e2e", sub = "tester" }, key)
+      local token =
+        assert(crypto.jwt_encode({ alg = algorithm, typ = "JWT" }, { iss = "kulala-e2e", sub = "tester" }, key))
       assert.is_not_nil(token)
 
       local segments = vim.split(token, ".", { plain = true })

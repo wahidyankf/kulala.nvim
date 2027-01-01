@@ -15,7 +15,7 @@ describe("end-to-end: crypto helpers for Lua scripts", function()
 
   -- @scenario specs/behaviours/proto-crypto.feature: A library caller gets a signed JWT with three parts separated by dots
   it("signs a JWT with three dot-separated parts, the HMAC-SHA256 of the first two", function()
-    local token = Crypto.jwt_encode({ alg = "HS256", typ = "JWT" }, { sub = "alice" }, "s3cret")
+    local token = assert(Crypto.jwt_encode({ alg = "HS256", typ = "JWT" }, { sub = "alice" }, "s3cret"))
 
     local parts = vim.split(token, ".", { plain = true })
     assert.are.equal(3, #parts)
@@ -24,7 +24,7 @@ describe("end-to-end: crypto helpers for Lua scripts", function()
 
   -- @scenario specs/behaviours/proto-crypto.feature: A library caller gets a random URL-safe PKCE verifier each time
   it("gives a random 43-character URL-safe PKCE verifier each time", function()
-    local first, second = Crypto.pkce_verifier(), Crypto.pkce_verifier()
+    local first, second = assert(Crypto.pkce_verifier()), assert(Crypto.pkce_verifier())
 
     assert.are.equal(43, #first)
     assert.are.equal(43, #second)
@@ -62,7 +62,7 @@ describe("end-to-end: crypto helpers for Lua scripts", function()
   -- @scenario specs/behaviours/proto-crypto.feature: An HS256 key with quotes and dollar signs still gives the correct signature
   it("gives the correct HS256 signature for a key with quotes and dollar signs", function()
     local key = [[a"b$c]]
-    local token = Crypto.jwt_encode({ alg = "HS256", typ = "JWT" }, { sub = "alice" }, key)
+    local token = assert(Crypto.jwt_encode({ alg = "HS256", typ = "JWT" }, { sub = "alice" }, key))
 
     local parts = vim.split(token, ".", { plain = true })
     assert.are.equal(P.base64url(P.hmac_sha256(key, parts[1] .. "." .. parts[2])), parts[3])

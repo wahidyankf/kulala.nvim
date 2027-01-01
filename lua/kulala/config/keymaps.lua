@@ -1,3 +1,9 @@
+---@class kulala.Keymap
+---@field [1] string|function|nil -- the command or function to run
+---@field desc string|nil
+---@field ft string|string[]|nil
+---@field prefix boolean|nil -- false: the map is used as written, without the prefix
+
 local M = {}
 
 M.default_global_keymaps = {
@@ -306,6 +312,7 @@ local function collect_global_keymaps()
   local default_keymaps = vim.deepcopy(M.default_global_keymaps)
 
   vim.iter(default_keymaps):each(function(name, map)
+    ---@cast map kulala.Keymap
     map[1] = map.prefix == false and map[1] or prefix .. map[1]
     default_keymaps[name] = map
   end)
@@ -315,13 +322,17 @@ local function collect_global_keymaps()
     or default_keymaps
 
   vim.iter(config_global_keymaps):each(function(name, map)
+    ---@cast name string
+    ---@cast map kulala.Keymap
     if not map then return end
     map.desc = map.desc or name
 
     if map.ft then
-      vim.iter({ map.ft }):flatten():each(function(ft)
+      local fts = type(map.ft) == "table" and map.ft or { map.ft }
+      ---@cast fts string[]
+      for _, ft in ipairs(fts) do
         ft_keymaps[ft] = vim.list_extend(ft_keymaps[ft] or {}, { map })
-      end)
+      end
     else
       global_keymaps = vim.list_extend(global_keymaps, { map })
     end
@@ -356,6 +367,7 @@ M.get_kulala_keymaps = function()
   local default_keymaps = vim.deepcopy(M.default_kulala_keymaps)
 
   vim.iter(default_keymaps):each(function(name, map)
+    ---@cast map kulala.Keymap
     map[1] = map.prefix == false and map[1] or config.options.kulala_keymaps_prefix .. map[1]
     default_keymaps[name] = map
   end)
@@ -379,20 +391,21 @@ M.get_lsp_keymaps = function()
       and vim.tbl_extend("force", default_keymaps, config_lsp_keymaps)
     or default_keymaps
 
-  config_lsp_keymaps = vim
-    .iter(config_lsp_keymaps)
-    :map(function(key, map)
-      return { key, map[1], desc = map.desc }
-    end)
-    :totable()
+  local lsp_keymaps = {}
+  for key, map in pairs(config_lsp_keymaps) do
+    ---@cast map kulala.Keymap
+    table.insert(lsp_keymaps, { key, map[1], desc = map.desc })
+  end
 
-  return config_lsp_keymaps
+  return lsp_keymaps
 end
 
 M.setup_kulala_keymaps = function(buf)
   local keymaps = M.get_kulala_keymaps() or {}
 
   vim.iter(keymaps):each(function(name, map)
+    ---@cast name string
+    ---@cast map kulala.Keymap
     if map then
       map.desc = map.desc or name
       set_keymap(map, buf)

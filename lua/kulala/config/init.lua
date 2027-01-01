@@ -6,6 +6,7 @@ local M = {}
 
 M.defaults = defaults
 
+---@type kulala.ContentType
 M.default_contenttype = {
   ft = "text",
   formatter = nil,
@@ -39,7 +40,9 @@ end
 
 local function set_syntax_hl()
   vim.iter(M.options.ui.syntax_hl or {}):each(function(hl, group)
+    ---@cast hl string
     group = type(group) == "string" and { link = group } or group
+    ---@cast group vim.api.keyset.highlight
     vim.api.nvim_set_hl(0, hl, group)
   end)
 end

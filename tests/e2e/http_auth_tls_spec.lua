@@ -55,6 +55,7 @@ describe("end-to-end: HTTP authentication and TLS", function()
       elseif row.scheme == "Digest" then
         assert.is_not_nil(last:find('^Digest .*username="user"'))
       elseif row.scheme == "NTLM" then
+        ---@param value string
         assert.is_not_nil(vim.iter(sent):find(function(value)
           return value:find("^NTLM ") ~= nil
         end))

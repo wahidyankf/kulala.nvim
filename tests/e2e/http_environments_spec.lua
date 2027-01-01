@@ -214,6 +214,7 @@ describe("end-to-end: HTTP environments", function()
         vim.cmd.edit(vim.fn.fnameescape(scratch .. "/b.http"))
         helper.wait_for_response(run_and_wait())
 
+        ---@param r kulala.test.ReceivedRequest
         local posted = vim.iter(server.requests):find(function(r)
           return r.method == "POST"
         end)

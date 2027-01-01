@@ -47,6 +47,7 @@ describe("end-to-end: external formatter tools", function()
 
     format_buffer()
 
+    ---@param line string
     assert.is_truthy(vim.iter(lines_of(0)):find(function(line)
       return line:match("^%s+<b>1</b>$") ~= nil
     end))
@@ -61,6 +62,7 @@ describe("end-to-end: external formatter tools", function()
     format_buffer()
 
     assert.is_true(#lines_of(0) > before)
+    ---@param line string
     assert.is_truthy(vim.iter(lines_of(0)):find(function(line)
       return line:match("^%s+users") ~= nil
     end))
@@ -100,6 +102,7 @@ describe("end-to-end: external formatter tools", function()
 
     format_buffer()
 
+    ---@param notice kulala.test.Notice
     assert.is_truthy(vim.iter(notices):find(function(notice)
       return notice.message:find("Formatter error for json at line 5", 1, true) ~= nil
     end))
@@ -117,6 +120,7 @@ describe("end-to-end: external formatter tools", function()
       format_buffer()
     end)
 
+    ---@param notice kulala.test.Notice
     assert.is_truthy(vim.iter(notices):find(function(notice)
       return notice.message:find("Failed to start formatter for json", 1, true) ~= nil
     end))
@@ -135,6 +139,7 @@ describe("end-to-end: external formatter tools", function()
     end)
 
     assert.is_truthy(vim.tbl_contains(lines_of(0), "<a/>"))
+    ---@param notice kulala.test.Notice
     assert.is_truthy(vim.iter(notices):find(function(notice)
       return notice.message:find("Formatting failed: xmllint is not available.", 1, true) ~= nil
     end))

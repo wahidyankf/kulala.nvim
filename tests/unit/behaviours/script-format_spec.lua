@@ -41,12 +41,9 @@ describe("Response body formatting by content type", function()
   end
 
   local function tools_run()
-    return vim
-      .iter(ran)
-      :map(function(cmd)
-        return cmd[1]
-      end)
-      :totable()
+    return vim.tbl_map(function(cmd)
+      return cmd[1]
+    end, ran)
   end
 
   before_each(function()

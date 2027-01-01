@@ -64,6 +64,7 @@ end
 
 local function stop_formatters()
   vim.iter(formatters):each(function(ft, id)
+    ---@cast id integer
     vim.fn.jobstop(id)
     formatters[ft] = nil
   end)
@@ -124,7 +125,7 @@ local function format(ft, text, opts)
     )
 
     reset_formatter_output()
-    vim.fn.jobstop(id)
+    vim.fn.jobstop(id --[[@as integer]])
 
     return
   end
@@ -259,6 +260,7 @@ format_rules = {
     local formatted = vim
       .iter(Document.sections)
       :fold("", function(acc, section)
+        ---@cast section {formatted: string}
         return acc .. section.formatted .. "\n\n\n"
       end)
       :gsub("\n*$", "")
@@ -329,13 +331,12 @@ format_rules = {
     local vars = node:field("variable")
     if not (vars and #vars > 0) then return end
 
-    return vim
-      .iter(vars)
-      :map(function(var)
-        local var_name, var_value = get_fields(var)
-        return ("@%s=%s"):format(var_name, var_value)
-      end)
-      :join(", ")
+    local parts = {}
+    for _, var in ipairs(vars) do
+      local var_name, var_value = get_fields(var)
+      table.insert(parts, ("@%s=%s"):format(var_name, var_value))
+    end
+    return table.concat(parts, ", ")
   end,
 
   ["metadata"] = function(node)
@@ -637,6 +638,7 @@ M.format = function(buffer, params)
   buf = buffer or vim.api.nvim_get_current_buf()
 
   local diag = vim.iter(vim.diagnostic.get(buf) or {}):find(function(d)
+    ---@cast d kulala.Diagnostic
     return d.type == "treesitter"
   end)
 
@@ -670,6 +672,7 @@ M.format = function(buffer, params)
   local sections, seen = {}, {}
 
   vim.iter(get_nodes_in_range(line_s, line_e)):each(function(node)
+    ---@cast node TSNode
     local target = node:type() ~= "header" and section_of(node) or node
 
     if not seen[target:id()] then
@@ -679,6 +682,7 @@ M.format = function(buffer, params)
   end)
 
   local result = vim.iter(sections):fold({}, function(acc, node)
+    ---@cast node TSNode
     local formatted = format_node(node) .. "\n"
     table.insert(acc, make_text_edit(formatted, node:range()))
     return acc

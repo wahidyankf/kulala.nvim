@@ -87,8 +87,14 @@ local function setup_nvim_treesitter_master()
   handle_install_result(parsers.has_parser(parser_name))
 end
 
+-- Requires a module only when it is installed. Unlike vim.F.npcall, which Neovim 0.15 deprecates, it works on 0.12 too.
+local function optional_require(name)
+  local ok, module = pcall(require, name)
+  if ok then return module end
+end
+
 local function setup_with_nvim_treesitter()
-  local parsers = vim.F.npcall(require, "nvim-treesitter.parsers")
+  local parsers = optional_require("nvim-treesitter.parsers")
 
   if not parsers then
     return Logger.warn(
@@ -110,7 +116,7 @@ local function get_nvim_treesitter_install_dirs()
   table.insert(dirs, vim.fs.joinpath(vim.fn.stdpath("data"), "site", "parser"))
 
   -- master branch install location (uses nvim-treesitter config or package path)
-  local ts_configs = vim.F.npcall(require, "nvim-treesitter.configs")
+  local ts_configs = optional_require("nvim-treesitter.configs")
   if ts_configs and ts_configs.get_parser_install_dir then
     local ts_dir = ts_configs.get_parser_install_dir()
     if ts_dir then table.insert(dirs, ts_dir) end

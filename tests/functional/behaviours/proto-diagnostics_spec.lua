@@ -22,12 +22,13 @@ describe("Syntax diagnostics (integration)", function()
 
     Diagnostics.setup(buf)
 
-    local messages = vim
-      .iter(vim.diagnostic.get(buf))
-      :map(function(diag)
+    local messages = vim.tbl_map(
+      ---@param diag vim.Diagnostic
+      function(diag)
         return diag.message
-      end)
-      :totable()
+      end,
+      vim.diagnostic.get(buf)
+    )
     assert.same({ "Parsing error [in login]" }, messages)
   end)
 end)

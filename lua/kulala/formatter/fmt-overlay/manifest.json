@@ -10,8 +10,8 @@
   },
   "files": {
     "package.json": "18f761c54e85b3ef1cc0f1f7bc91a8c712352c0ff77087077c85ac3c4c8d9862",
-    "pnpm-lock.yaml": "8a11dc1599e7bd64bd9213b1da3ce0768a2f1bce94668b89dbaba678cfe777ee",
-    "pnpm-workspace.yaml": "de0299d9bc435b75ff9754ef844bb261dc88cee2584c8371b450a62fce7d352b",
+    "pnpm-lock.yaml": "17025889083c8afd16374ed1c3bde94adc19b7a7e3cfc2ede6758c4ac9e44ff3",
+    "pnpm-workspace.yaml": "8ab42946ce1401a232d8cf761989f596cedd22945667927648f2f65524679114",
     "rollup.config.js": "bb12b58f82e7014835955afce7374c9b1fb490c710c150fa54e8df63ba894375",
     "tsconfig.json": "b04527bdf279348b5d2cc0065cb9bb0fd38b8a87f8091f75e29097a45ba94c03",
     "src/lib/parser/DocumentBuilder.ts": "de897a615ace883215edf52576b3a3731fa0c774a000e70c25afa6a8321d67bd",

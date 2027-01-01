@@ -1,4 +1,3 @@
----@diagnostic disable: undefined-field, redefined-local
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local GLOBALS = require("kulala.globals")
@@ -8,6 +7,7 @@ local kulala = require("kulala")
 local kulala_name = GLOBALS.UI_ID
 
 local h = require("test_helper")
+local partial_response = require("test_helper.fixtures").partial_response
 
 describe("keymaps", function()
   local expected, http_buf, ui_buf
@@ -86,8 +86,7 @@ describe("keymaps", function()
   describe("local keymaps", function()
     before_each(function()
       DB.global_update().responses = {
-        ---@diagnostic disable-next-line: missing-fields
-        {
+        partial_response {
           status = true,
           code = 0,
           response_code = 200,

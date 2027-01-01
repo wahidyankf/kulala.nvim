@@ -5,6 +5,7 @@ local CONFIG = require("kulala.config")
 local DEFAULTS = require("kulala.config.defaults")
 local GLOBALS = require("kulala.globals")
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 vim.g.mapleader = vim.g.mapleader or "\\" -- the test helper expands <leader> in every map it reads
 
@@ -13,11 +14,11 @@ local logs = {}
 
 local function capture_logs()
   logs = {}
-  vim.print = function(...)
+  replace(vim, "print", function(...)
     for _, value in ipairs { ... } do
       table.insert(logs, tostring(value))
     end
-  end
+  end)
 end
 
 local function logged(text)
@@ -118,12 +119,14 @@ describe("editor curl and scratchpad (integration)", function()
 
     local lines = lines_of(0)
     assert.is_true(
+      ---@param line string
       vim.iter(lines):any(function(line)
         return line:find("^POST https://example%.test/items") ~= nil
       end),
       vim.inspect(lines)
     )
     assert.is_true(
+      ---@param line string
       vim.iter(lines):any(function(line)
         return line:lower() == "x-trace: abc"
       end),

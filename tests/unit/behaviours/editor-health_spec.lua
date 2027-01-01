@@ -7,6 +7,7 @@ local GLOBALS = require("kulala.globals")
 local HEALTH = require("kulala.health")
 local PARSER = require("kulala.config.parser")
 local UI = require("kulala.ui")
+local replace = require("test_helper.replace").replace
 
 -- Hermetic: the health report is a recorder, the tools are doubled by name (installed or not, with a fixed
 -- --version output), the OS and the parser lookups are doubled, and the messages the user sees are captured
@@ -17,11 +18,13 @@ local TOOL_VERSIONS = {
 
 local function new_report()
   local report = { lines = {} }
-  for _, level in ipairs { "start", "info", "ok", "warn", "error" } do
-    report[level] = function(message)
+  local function recorder(level)
+    return function(message)
       table.insert(report.lines, { level = level, message = message })
     end
   end
+  report.start, report.info, report.ok = recorder("start"), recorder("info"), recorder("ok")
+  report.warn, report.error = recorder("warn"), recorder("error")
   return report
 end
 
@@ -170,9 +173,9 @@ describe("Editor health and setup messages", function()
     CONFIG.options.debug = true
     no_kulala_parser()
     package.loaded["nvim-treesitter.parsers"] = nil
-    package.preload["nvim-treesitter.parsers"] = function()
+    replace(package.preload, "nvim-treesitter.parsers", function()
       error("module 'nvim-treesitter.parsers' not found")
-    end
+    end)
 
     PARSER.set_kulala_parser()
 

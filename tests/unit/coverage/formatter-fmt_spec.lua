@@ -12,7 +12,7 @@ local Shell = require("kulala.cmd.shell_utils")
 -- Calls a process exit callback from a libuv callback, the context that process exits run in. Neovim rejects the editor
 -- API and vim.system():wait() there, so a double that runs the callback on the main loop would hide that failure.
 local function exit_from_process(on_exit)
-  local timer = vim.uv.new_timer()
+  local timer = assert(vim.uv.new_timer())
   timer:start(0, 0, function()
     timer:close()
     on_exit()

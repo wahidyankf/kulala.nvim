@@ -1,0 +1,8 @@
+{
+  "name": "html-minifier-swc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The minify() of html-minifier-terser, done by @swc/html. docs/package.json links it under that name.",
+  "type": "module",
+  "exports": "./index.js"
+}

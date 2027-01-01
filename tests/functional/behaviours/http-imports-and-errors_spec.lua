@@ -2,6 +2,7 @@ local CMD = require("kulala.cmd")
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 -- Integration doubles: curl (the process boundary) is replaced; files, buffers and the Lua script engine are real.
 local sent = {}
@@ -26,7 +27,7 @@ local function read_file(path)
 end
 
 local function stub_curl()
-  vim.system = function(cmd, _, on_exit)
+  replace(vim, "system", function(cmd, _, on_exit)
     sent[#sent + 1] = { cmd = cmd, at = vim.uv.hrtime() }
     local result = { code = 0, signal = 0, stdout = '{"response_code": 200}', stderr = "" }
     if on_exit then on_exit(result) end
@@ -36,7 +37,7 @@ local function stub_curl()
       end,
       kill = function() end,
     }
-  end
+  end)
 end
 
 local function sent_urls()
@@ -76,12 +77,13 @@ end
 
 local function capture_logs()
   logs = {}
-  vim.print = function(...)
+  replace(vim, "print", function(...)
     logs[#logs + 1] = table.concat(vim.tbl_map(tostring, { ... }), " ")
-  end
+  end)
 end
 
 local function logged(text)
+  ---@param line string
   return vim.iter(logs):any(function(line)
     return line:find(text, 1, true) ~= nil
   end)
@@ -232,9 +234,9 @@ describe("HTTP imports, runs and document errors (integration)", function()
   it("logs an Errors parsing the document error with a traceback", function()
     capture_logs()
     CONFIG.set { debug = true }
-    vim.fn.confirm = function()
+    replace(vim.fn, "confirm", function()
       return 2
-    end
+    end)
     open_doc {
       "GET https://api.example.com/status",
       "",

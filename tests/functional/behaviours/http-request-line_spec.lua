@@ -124,7 +124,7 @@ describe("HTTP request line (integration)", function()
   -- @scenario specs/behaviours/http-request-line.feature: A lowercase method word is read as part of the URL
   it("reads a lowercase method word as part of the URL", function()
     h.create_buf({ "get https://api.example.com/status" }, "test.http")
-    local requests = DOCUMENT.get_document()
+    local requests = assert(DOCUMENT.get_document())
 
     assert.is_table(requests)
     assert.equal("GET", requests[1].method)
@@ -143,7 +143,7 @@ describe("HTTP request line (integration)", function()
 
     for _, row in ipairs(rows) do
       h.create_buf({ row[1], "GET https://api.example.com/status" }, "test.http")
-      local requests = DOCUMENT.get_document()
+      local requests = assert(DOCUMENT.get_document())
       assert.is_table(requests)
       assert.equal(row[2], requests[1].name, row[1])
       h.delete_all_bufs()
@@ -153,7 +153,7 @@ describe("HTTP request line (integration)", function()
   -- @scenario specs/behaviours/http-request-line.feature: A name comment sets the name that run and references use
   it("names the request after its name comment", function()
     h.create_buf({ "# @name login", "POST https://api.example.com/login" }, "test.http")
-    local requests = DOCUMENT.get_document()
+    local requests = assert(DOCUMENT.get_document())
 
     assert.is_table(requests)
     assert.equal("login", requests[1].name)

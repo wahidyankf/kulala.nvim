@@ -26,7 +26,7 @@ end
 ---In some cases the headers file might contain multiple header sections,
 ---e.g. if you have follow-redirections enabled.
 ---This function will return the headers of the last response.
----@param headers string|nil
+---@param headers table|string|nil
 ---@return table|nil
 local get_last_headers_as_table = function(headers)
   if type(headers) == "table" then return headers end
@@ -163,7 +163,8 @@ end
 
 local function format_json_response(fp)
   local formatter = CONFIG.get().contenttypes["application/json"].formatter
-  if not formatter then return end
+  -- only a command can read the body file through the shell; a function formatter leaves the copied body as it is
+  if type(formatter) ~= "table" then return end
 
   local cmd = { "sh", "-c", table.concat(formatter, " ") .. " '" .. GLOBALS.BODY_FILE .. "' " .. " > '" .. fp .. "'" }
 

@@ -114,7 +114,7 @@ describe("HTTP redirect of responses", function()
 
   local function parse(text, path)
     local requests = DOCUMENT_PARSER.get_document(vim.split(text, "\n"), path or ROOT_FILE)
-    return REQUEST_PARSER.parse(requests)
+    return (assert(REQUEST_PARSER.parse(requests)))
   end
 
   local function shown_has(text)

@@ -1,5 +1,4 @@
 -- Binding lines hold verbatim scenario names (contract C13), so some pass the 120-column limit.
----@diagnostic disable: undefined-field
 local CONFIG = require("kulala.config")
 local h = require("test_helper")
 local kulala = require("kulala")

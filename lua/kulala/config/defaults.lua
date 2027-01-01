@@ -1,3 +1,13 @@
+---How the plugin handles a response body of one content type.
+---@class kulala.ContentType
+---@field ft string the filetype of the result window
+---A command that reads the body on stdin, or a function that returns the formatted body. False when the tool is not
+---installed.
+---@field formatter? false|string[]|fun(body: string): string
+---What answers a `name.response.body.path` variable: a command that reads the body on stdin, with `{{path}}` replaced,
+---or a function. False when the tool is not installed.
+---@field pathresolver? false|string[]|fun(body: table|string, path: string): any
+
 local M = {
   -- cURL path
   -- if you have curl installed in a non-standard path,
@@ -52,6 +62,8 @@ local M = {
   infer_content_type = true,
 
   -- default formatters/pathresolver for different content types
+  ---A string value names the content type whose entry applies
+  ---@type table<string, kulala.ContentType|string>
   contenttypes = {
     ["application/json"] = {
       ft = "json",

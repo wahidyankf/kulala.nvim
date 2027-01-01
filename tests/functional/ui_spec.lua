@@ -1,4 +1,3 @@
----@diagnostic disable: undefined-field, redefined-local
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local GLOBALS = require("kulala.globals")
@@ -116,7 +115,6 @@ describe("UI", function()
 
       vim.uv.os_setenv("TZ", "UTC")
 
-      ---@diagnostic disable-next-line: missing-fields
       table.insert(db.responses, {
         status = true,
         code = 0,

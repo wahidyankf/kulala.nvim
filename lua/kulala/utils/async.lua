@@ -1,4 +1,3 @@
----@diagnostic disable: need-check-nil
 local Logger = require("kulala.logger")
 
 local M = {}
@@ -31,6 +30,7 @@ M.co_yield = function(co, timeout, ...)
 
   if timeout then
     timer = vim.uv.new_timer()
+    ---@cast timer uv.uv_timer_t
     timer:start(timeout, 0, function()
       timer:close()
       if not resumed then M.co_resume(co, "timeout") end
@@ -61,12 +61,13 @@ M.co_wrap = function(co, fn, ...)
 end
 
 ---If in coroutine, suspends it for a given number of milliseconds
----@param co thread
+---@param co? thread the running coroutine; nothing happens outside one
 ---@param ms number
 M.co_sleep = function(co, ms)
   if not co then return end
 
   local timer, fired = vim.uv.new_timer(), false
+  ---@cast timer uv.uv_timer_t
   timer:start(ms, 0, function()
     fired = true
     timer:close()

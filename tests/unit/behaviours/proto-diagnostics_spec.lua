@@ -80,12 +80,13 @@ local function new_buf(lines)
 end
 
 local function messages(buf)
-  return vim
-    .iter(vim.diagnostic.get(buf))
-    :map(function(diag)
+  return vim.tbl_map(
+    ---@param diag vim.Diagnostic
+    function(diag)
       return diag.message
-    end)
-    :totable()
+    end,
+    vim.diagnostic.get(buf)
+  )
 end
 
 describe("Syntax diagnostics (unit)", function()

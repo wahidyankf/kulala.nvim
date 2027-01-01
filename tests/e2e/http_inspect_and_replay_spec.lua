@@ -55,6 +55,7 @@ describe("end-to-end: HTTP inspect and replay", function()
     scratch = helper.open_http_file { "# no requests here" }
     kulala.inspect()
 
+    ---@param n kulala.test.Notice
     local noted = vim.iter(notices):find(function(n)
       return n.message:find("No requests found in the document", 1, true) ~= nil
     end)

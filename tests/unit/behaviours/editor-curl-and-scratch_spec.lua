@@ -193,12 +193,14 @@ describe("editor curl and scratchpad", function()
 
     local lines = lines_of(0)
     assert.is_true(
+      ---@param line string
       vim.iter(lines):any(function(line)
         return line:find("^POST https://example%.test/items") ~= nil
       end),
       vim.inspect(lines)
     )
     assert.is_true(
+      ---@param line string
       vim.iter(lines):any(function(line)
         return line:lower() == "x-trace: abc"
       end),

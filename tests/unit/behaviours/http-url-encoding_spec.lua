@@ -9,7 +9,7 @@ local PARSER = require("kulala.parser.request")
 -- URL curl would receive. The request and environment files are doubles.
 local function parse_lines(lines)
   local requests = DOCUMENT.get_document(lines, "api.http")
-  return PARSER.parse(requests, requests and requests[1])
+  return (assert(PARSER.parse(requests, requests and requests[1])))
 end
 
 describe("HTTP URL encoding", function()

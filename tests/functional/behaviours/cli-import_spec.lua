@@ -1,7 +1,6 @@
 -- Integration binding for cli-import.feature. The CLI entry point runs as a process would: its real argument parsing, a real
 -- folder or file on disk, and the converter as a real process (stand-ins for node and pnpm, see fake_tools). The converted file is opened
 -- as a real buffer, so the text the user sees is read from disk.
----@diagnostic disable: undefined-field
 local config = require("kulala.config")
 local h = require("test_helper")
 
@@ -81,7 +80,7 @@ local function fresh_cli_run(args)
   stub(require("kulala.parser.scripts.engines.javascript"), "install_dependencies", true)
 
   _G.arg = vim.list_extend(vim.deepcopy(args), { "--mono" })
-  local cli = loadfile("lua/cli/kulala_cli.lua")
+  local cli = assert(loadfile("lua/cli/kulala_cli.lua"))
   return cli()
 end
 

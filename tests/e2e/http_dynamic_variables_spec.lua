@@ -151,6 +151,7 @@ describe("end-to-end: HTTP dynamic variables", function()
     post_with_body("{{$noSuchName}}")
     send()
 
+    ---@param n kulala.test.Notice
     local warned = vim.iter(notices):find(function(n)
       return n.level == vim.log.levels.WARN and n.message:find("$noSuchName", 1, true) ~= nil
     end)
@@ -164,6 +165,7 @@ describe("end-to-end: HTTP dynamic variables", function()
     post_with_body("{{$badValue}}")
     send()
 
+    ---@param n kulala.test.Notice
     local failed = vim.iter(notices):find(function(n)
       return n.level == vim.log.levels.ERROR and n.message:find("must be a function", 1, true) ~= nil
     end)

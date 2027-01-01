@@ -50,6 +50,7 @@ describe("GRPC requests", function()
   local snapshot, logged
 
   local function has_log(level, fragment)
+    ---@param entry kulala.test.Notice
     return vim.iter(logged):any(function(entry)
       return entry.level == level and entry.message:find(fragment, 1, true) ~= nil
     end)
