@@ -119,6 +119,7 @@ describe("HTTP response capture into environment variables", function()
   end
 
   local function tag_value(request, name)
+    ---@param m { name: string, value: string }
     local found = vim.iter(request.metadata):find(function(m)
       return m.name == name
     end)

@@ -8,10 +8,10 @@ local PARSER_UTILS = require("kulala.parser.utils")
 
 local M = {}
 
----@class DocumentRequest
----@field shared DocumentRequest
+---Everything that a block of a document holds.
+---@class kulala.DocumentBlock
 ---@field metadata {name: string, value: string}[]
----@field variables table<{name: string, value: string|number|boolean}>
+---@field variables DocumentVariables
 ---@field comments string[]
 ---
 ---@field method string
@@ -40,6 +40,11 @@ local M = {}
 ---@field file string|nil -- The file the request was imported from, used for run()
 ---@field nested_requests DocumentRequest[] -- The nested requests, used for run()
 
+---@class DocumentRequest: kulala.DocumentBlock
+---The Shared block that applies to the request; a blank block when the document has none
+---@field shared kulala.DocumentBlock
+---@field request_line? number the line of the document where the request line starts
+
 ---@alias DocumentVariables table<string, string|number|boolean>
 
 ---@class ResponseBodyToFile
@@ -56,9 +61,8 @@ local M = {}
 ---@field priority "inline"|"files"|nil -- execution order
 ---@field positions integer[]|nil -- inline lines written before each file, aligned with files
 
-local default_document_request = {
-  ---@diagnostic disable-next-line: missing-fields -- placeholder: the parser fills in shared before use
-  shared = {} --[[@as DocumentRequest]],
+---@type kulala.DocumentBlock
+local blank_block = {
   metadata = {},
   variables = {},
   comments = {},
@@ -93,7 +97,14 @@ local default_document_request = {
   name = nil,
   file = nil,
   nested_requests = {},
-} --[[@as DocumentRequest]]
+}
+
+---A blank request under the given Shared block. The block is not copied: the request writes its variables into it.
+---@param shared kulala.DocumentBlock
+---@return DocumentRequest
+local function new_request(shared)
+  return vim.tbl_extend("error", vim.deepcopy(blank_block), { shared = shared })
+end
 
 local parse_document
 
@@ -472,7 +483,7 @@ function parse_document(lines, path)
 
   if not content_lines then return end
 
-  local shared = vim.deepcopy(default_document_request)
+  local shared = new_request(vim.deepcopy(blank_block))
   shared.url = nil
 
   local requests = {}
@@ -485,13 +496,12 @@ function parse_document(lines, path)
     local is_postrequest_handler_script_inline = false
     local is_body_section = false
 
-    local request = vim.deepcopy(default_document_request)
+    local request = new_request(shared)
 
     request.start_line = block.start_lnum
     request.end_line = block.end_lnum
     request.name = block.name
     request.file = path or vim.fn.fnamemodify(vim.fn.bufname(DB.get_current_buffer()), ":p")
-    request.shared = shared
 
     for relative_linenr, line in ipairs(block.lines) do
       local lnum = request.start_line + relative_linenr

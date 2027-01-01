@@ -13,7 +13,7 @@ local function run_cli(args)
   table.insert(args, "--mono")
   _G.arg = args
 
-  local cli = loadfile("lua/cli/kulala_cli.lua")
+  local cli = assert(loadfile("lua/cli/kulala_cli.lua"))
   return cli()
 end
 
@@ -34,7 +34,7 @@ end
 local function collection_at(path)
   local text = Fs.read_file(path)
   assert.is_truthy(text, "no collection was written to " .. path)
-  return vim.json.decode(text)
+  return vim.json.decode((assert(text)))
 end
 
 -- The text of a script event: its inline lines or its file content.
@@ -85,12 +85,13 @@ describe("cli-export", function()
     write(dir .. "/api/nested/c.http", "### C\nGET https://api.test/c\n")
 
     run_cli { "export", dir .. "/api" }
-    local names = vim
-      .iter(collection_at(dir .. "/api/api.json").item)
-      :map(function(group)
+    local names = vim.tbl_map(
+      ---@param group kulala.test.PostmanGroup
+      function(group)
         return group.name
-      end)
-      :totable()
+      end,
+      collection_at(dir .. "/api/api.json").item
+    )
     table.sort(names)
 
     assert.is_same({ "a", "b" }, names)
@@ -110,7 +111,7 @@ describe("cli-export", function()
 
     run_cli { "export", dir .. "/requests.http" }
 
-    local text = Fs.read_file(dir .. "/requests.json")
+    local text = assert(Fs.read_file(dir .. "/requests.json"))
     assert.is_nil(text:find("\n", 1, true))
     assert.is_truthy(vim.json.decode(text).item)
   end)
@@ -280,12 +281,13 @@ describe("cli-export", function()
     write(dir .. "/api/requests.http", "### One\nGET https://api.test/one\n")
 
     run_cli { "export", dir .. "/api" }
-    local names = vim
-      .iter(collection_at(dir .. "/api/api.json").item)
-      :map(function(group)
+    local names = vim.tbl_map(
+      ---@param group kulala.test.PostmanGroup
+      function(group)
         return group.name
-      end)
-      :totable()
+      end,
+      collection_at(dir .. "/api/api.json").item
+    )
 
     assert.is_same({ "requests" }, names)
   end)
@@ -308,7 +310,7 @@ describe("cli-export", function()
 
     fmt.convert("postman", dir .. "/collection.json")
     local converted_lua = Fs.read_file(dir .. "/collection.http")
-    assert.has_string(converted_lua, "GET")
+    assert.has_string(assert(converted_lua), "GET")
     vim.fn.delete(dir .. "/collection.http")
 
     run_cli { "import", "--from", "postman", dir .. "/collection.json" }

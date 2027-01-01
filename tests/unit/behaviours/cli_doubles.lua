@@ -7,6 +7,7 @@
 -- os.exit does not return. It raises { cli_exit = code }, which run() catches, as the process would end there.
 
 local D = require("unit.behaviours.doubles")
+local replace = require("test_helper.replace").replace
 
 -- Loaded before any test: the hermetic helper refuses a module read during a test, and some modules read the state
 -- folder when they load.
@@ -174,9 +175,9 @@ function M.install()
 
   local JS = require("kulala.parser.scripts.engines.javascript")
   saved_js = JS.install_dependencies
-  JS.install_dependencies = function()
+  replace(JS, "install_dependencies", function()
     return true
-  end
+  end)
 
   -- The editorconfig plugin reads .editorconfig files when a buffer gets a name: a file boundary, so it is switched
   -- off for the run.
@@ -186,7 +187,7 @@ function M.install()
   -- Config.setup registers the treesitter parser from the state and data folders: a file boundary, so it is doubled.
   local Parser = require("kulala.config.parser")
   saved_set_parser = Parser.set_kulala_parser
-  Parser.set_kulala_parser = function() end
+  replace(Parser, "set_kulala_parser", function() end)
 
   -- The response view stamps the run with the clock: vim.fn.strftime reads it, so it reads the fixed clock of os.date.
   rawset(vim.fn, "strftime", function(fmt, time)

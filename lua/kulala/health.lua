@@ -47,7 +47,7 @@ M.check = function(health)
     if not cmd or (type(cmd) == "table" and vim.fn.executable(cmd[1]) == 0) then
       Health.warn(("{%s} formatter not found"):format(format_type))
     else
-      cmd = type(cmd) == "function" and { debug.getinfo(cmd, "S").source } or cmd
+      if type(cmd) == "function" then cmd = { debug.getinfo(cmd, "S").source } end
       Health.ok(("{%s} formatter: %s"):format(format_type, table.concat(cmd, " ")))
     end
   end

@@ -96,6 +96,7 @@ describe("Client certificates and certificate verification (unit)", function()
 
     assert.is_true(vim.tbl_contains(cmd, "--insecure"))
     assert.is_true(shows("tls-skipped-ok"))
+    ---@param m string
     assert.is_false(vim.iter(D.messages):any(function(m)
       return m:lower():find("certificate", 1, true) ~= nil
     end))

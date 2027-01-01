@@ -56,6 +56,7 @@ end
 local function messages_with(fragment)
   return vim
     .iter(D.messages)
+    ---@param message string
     :filter(function(message)
       return message:find(fragment, 1, true) ~= nil
     end)

@@ -1,4 +1,5 @@
 local Config = require("kulala.config")
+local Uri = require("kulala.utils.uri")
 
 local M = {}
 
@@ -66,11 +67,7 @@ end
 M.url_decode = function(str)
   if not str then return str end
 
-  return str
-    :gsub("%%(%x%x)", function(h)
-      return string.char(tonumber(h, 16))
-    end)
-    :gsub("+", " ")
+  return Uri.decode(str):gsub("+", " ")
 end
 
 M.cut = function(str, delimiter)

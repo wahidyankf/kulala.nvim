@@ -105,6 +105,7 @@ describe("end-to-end: CLI import of collections", function()
     local result = cli.run({ "import", input }, { cwd = scratch })
 
     assert.is_truthy(result.text:find("Bruno", 1, true))
+    ---@param path string
     assert.is_truthy(vim.iter(converted_in(scratch, {})):find(function(path)
       return table.concat(vim.fn.readfile(path), "\n"):find("https://api.example.com/users", 1, true)
     end))

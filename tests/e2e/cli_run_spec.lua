@@ -6,12 +6,13 @@ local helper = require("e2e.helper")
 
 -- The requests the server received, as "METHOD target", in the order received.
 local function sent(server)
-  return vim
-    .iter(server.requests)
-    :map(function(request)
+  return vim.tbl_map(
+    ---@param request kulala.test.ReceivedRequest
+    function(request)
       return request.method .. " " .. request.target
-    end)
-    :totable()
+    end,
+    server.requests
+  )
 end
 
 describe("end-to-end: CLI request selection", function()

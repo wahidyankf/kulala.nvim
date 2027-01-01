@@ -72,7 +72,7 @@ describe("HTTP authentication and TLS (integration)", function()
     it("sends " .. case.scheme .. " auth as a curl auth flag", function()
       open_http("req.http", { "GET https://api.example.com/private", "Authorization: " .. case.header })
 
-      local request = parser.parse()
+      local request = assert(parser.parse())
 
       assert.is_true(vim.tbl_contains(request.cmd, case.flag))
       assert.is_same("user:secret", arg_after(request.cmd, "-u"))
@@ -86,9 +86,9 @@ describe("HTTP authentication and TLS (integration)", function()
     })
 
     open_http("own.http", { "GET https://api.example.com/private" })
-    local own = parser.parse()
+    local own = assert(parser.parse())
     open_http("other.http", { "GET https://other.example.com/private" })
-    local other = parser.parse()
+    local other = assert(parser.parse())
 
     assert.is_same("/certs/client.pem", arg_after(own.cmd, "--cert"))
     assert.is_same("/certs/ca.pem", arg_after(own.cmd, "--cacert"))

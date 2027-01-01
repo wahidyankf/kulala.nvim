@@ -4,6 +4,8 @@ local DB = require("kulala.db")
 local GLOBALS = require("kulala.globals")
 local h = require("test_helper")
 local kulala = require("kulala")
+local replace = require("test_helper.replace").replace
+local revert = require("test_helper.replace").revert
 
 -- Real editor: each test opens real buffers and windows, runs requests through the stubbed curl (no network and no
 -- real server), and reads what the user sees. The clock is the machine's, so no test here depends on the date.
@@ -47,7 +49,7 @@ local function syntax_at(buf, text)
   end
   assert.is_truthy(lnum, "no line shows " .. text)
   return vim.api.nvim_buf_call(buf, function()
-    local id = vim.fn.synID(lnum, col, 1)
+    local id = vim.fn.synID(assert(lnum), assert(col), 1)
     return { vim.fn.synIDattr(id, "name"), vim.fn.synIDattr(vim.fn.synIDtrans(id), "name") }
   end)
 end
@@ -89,7 +91,7 @@ describe("Result window display options (integration)", function()
     system.reset()
     DB.settings.news_ver = news_ver
     pcall(function()
-      vim.fn.executable:revert()
+      revert(vim.fn, "executable")
     end)
     vim.g.kulala_selected_env = nil
     pcall(vim.api.nvim_del_augroup_by_name, "kulala_show_variable_info_text")
@@ -126,9 +128,9 @@ describe("Result window display options (integration)", function()
   it("keeps a script's print output in the pane but does not print it as the script runs", function()
     local notices = {}
     local real_notify = vim.notify
-    vim.notify = function(message)
+    replace(vim, "notify", function(message)
       table.insert(notices, tostring(message))
-    end
+    end)
     CONFIG.setup { ui = { disable_script_print_output = true } }
     h.create_buf({ "< {%", "-- lua", "client.log('hello')", "%}", "", "GET http://localhost:3001/one" }, "test.http")
 
@@ -237,6 +239,7 @@ describe("Result window display options (integration)", function()
 
     local float_win
     vim.wait(2000, function()
+      ---@param win integer
       float_win = vim.iter(vim.api.nvim_list_wins()):find(function(win)
         return vim.api.nvim_win_get_config(win).relative ~= ""
       end)

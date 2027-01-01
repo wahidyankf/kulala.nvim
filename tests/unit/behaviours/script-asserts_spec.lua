@@ -20,10 +20,12 @@ local NODE = "/unit/bin/node"
 -- Every boundary of a request run is doubled: the Node process and the curl process (both through vim.system), the files
 -- the plugin reads and writes, the global variables store, the buffer folder, the node_modules search and the log sink.
 -- The node double stands for the TypeScript client; the real client is proven at integration (tests/functional/behaviours).
-local world
+local world ---@type kulala.test.ScriptAssertsWorld
 
 local function new_world()
-  return {
+  ---@class kulala.test.ScriptAssertsWorld
+  ---@field node_reply fun(script: string, path?: string): table?
+  local new = {
     json = {}, -- JSON the plugin reads and the client writes, by path
     files = {}, -- text the plugin writes, by path
     logs = {}, -- every log line with its level
@@ -38,6 +40,7 @@ local function new_world()
     results = {}, -- the callback result of each request of a run
     uuid = 0,
   }
+  return new
 end
 
 local function curl_job(cmd, opts, on_exit)
@@ -196,6 +199,7 @@ end
 -- The assert helpers record their results in the request's asserts file, which the client writes. A node double writes the
 -- results a case states; the Lua asserts run for real.
 local function asserts_written(results)
+  ---@param result kulala.test.AssertResult
   local status = vim.iter(results):all(function(result)
     return result.status
   end)

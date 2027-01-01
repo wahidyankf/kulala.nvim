@@ -72,7 +72,7 @@ describe("HTTP request body and files (integration)", function()
   it("sends the body with no Content-Type header when the request has none", function()
     open_http("req.http", { "POST https://api.example.com/echo", "", "hello world" })
 
-    local request = parser.parse()
+    local request = assert(parser.parse())
 
     assert.is_truthy(request)
     assert.is_true(vim.tbl_contains(request.cmd, "--data-binary"))
@@ -153,7 +153,7 @@ describe("HTTP request body and files (integration)", function()
     FS.write_file(dir .. "/other.http", "GET https://api.example.com/other")
     open_http("req.http", { "run ./other.http", "", "POST https://api.example.com/first" })
 
-    local requests = DOCUMENT_PARSER.get_document()
+    local requests = assert(DOCUMENT_PARSER.get_document())
     local expanded = DOCUMENT_PARSER.get_request_at(requests)
     local urls = vim.tbl_map(function(item)
       return item.url
@@ -191,7 +191,7 @@ describe("HTTP request body and files (integration)", function()
       "--XYZ--",
     })
 
-    local body = body_of(parser.parse())
+    local body = assert(body_of(parser.parse()))
 
     assert.is_nil(body:find("[^\r]\n"))
     assert.is_truthy(body:find("hello\r\n", 1, true))
@@ -209,7 +209,7 @@ describe("HTTP request body and files (integration)", function()
       open_http("req.http", lines)
 
       local request = parser.parse()
-      local decoded = vim.json.decode(body_of(request))
+      local decoded = vim.json.decode((assert(body_of(request))))
 
       assert.is_same("query { user { name } }", vim.trim(decoded.query))
       assert.is_same({ id = 3 }, decoded.variables)

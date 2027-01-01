@@ -12,7 +12,7 @@ local PARSER = require("kulala.parser.request")
 -- doubles, so nothing reaches the file system.
 local function parse_lines(lines)
   local requests = DOCUMENT.get_document(lines, "api.http")
-  return PARSER.parse(requests, requests and requests[1])
+  return (assert(PARSER.parse(requests, requests and requests[1])))
 end
 
 local function count_arg(cmd, flag)

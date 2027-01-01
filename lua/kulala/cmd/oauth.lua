@@ -11,6 +11,7 @@ local Logger = require("kulala.logger")
 local Shell = require("kulala.cmd.shell_utils")
 local Table = require("kulala.utils.table")
 local Tcp = require("kulala.cmd.tcp")
+local Uri = require("kulala.utils.uri")
 
 local M = {}
 
@@ -29,9 +30,6 @@ local function form_value(value)
     return string.format("%%%02X", c:byte())
   end))
 end
-
----@diagnostic disable-next-line: deprecated -- Neovim 0.12 has no vim.uri.decode, so the old name is the fallback there
-local uri_decode = (vim.uri and vim.uri.decode) or vim.uri_decode
 
 ---Ends the request that a flow waits on: its process is killed, and an answer that still comes is ignored.
 ---@param request vim.SystemObj|vim.SystemCompleted|nil
@@ -457,7 +455,7 @@ local function parse_params(request)
     ---@cast param string
     local parts = vim.split(param, "=")
     local key, value = parts[1], parts[2]
-    if key and value then acc[key] = uri_decode(value or "") end
+    if key and value then acc[key] = Uri.decode(value or "") end
     return acc
   end)
 end
@@ -470,7 +468,7 @@ M.receive_code = function(config_id)
   local url = config["Redirect URL"]
 
   if not (url:find("localhost") or url:find("127.0.0.1") or config["Browser CMD"]) then
-    local code = uri_decode(vim.fn.input("Copy the code from the redirect URL and paste it here: "))
+    local code = Uri.decode(vim.fn.input("Copy the code from the redirect URL and paste it here: "))
 
     update_auth_data(config_id, {
       code = code,

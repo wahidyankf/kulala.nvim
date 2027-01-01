@@ -6,15 +6,16 @@ local kulala = require("kulala")
 local kulala_config = require("kulala.config")
 local oauth = require("kulala.cmd.oauth")
 local tcp = require("kulala.cmd.tcp")
+local revert = require("test_helper.replace").revert
 
 local http_client_path = h.expand_path("requests/http-client.env.json")
 local http_client_private_path = h.expand_path("requests/http-client.private.env.json")
 
 local function restore_http_client_files(format)
-  fs.write_json(http_client_path, fs.read_json(h.expand_path("requests/http-client.env.default.json")), format)
+  fs.write_json(http_client_path, assert(fs.read_json(h.expand_path("requests/http-client.env.default.json"))), format)
   fs.write_json(
     http_client_private_path,
-    fs.read_json(h.expand_path("requests/http-client.private.env.default.json")),
+    assert(fs.read_json(h.expand_path("requests/http-client.private.env.default.json"))),
     format
   )
 end
@@ -28,6 +29,7 @@ local function get_env()
 end
 
 local parse_params = function(str)
+  ---@param param string
   return vim.iter(vim.split(str or "", "&")):fold({}, function(acc, param)
     local key, value = unpack(vim.split(param, "="))
     acc[key] = acc[key] and acc[key] .. " " .. value or value
@@ -146,7 +148,7 @@ describe("oauth", function()
     on_request = nil
 
     if type(cmd.queue.resume) == "table" then cmd.queue.resume:revert() end
-    vim.ui.open:revert()
+    revert(vim.ui, "open")
     tcp.server:revert()
 
     restore_http_client_files()

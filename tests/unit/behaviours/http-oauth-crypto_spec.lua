@@ -34,18 +34,23 @@ local function openssl_doubles(digest)
 end
 
 local function error_messages()
-  return vim
-    .iter(logged)
-    :filter(function(entry)
-      return entry.level == vim.log.levels.ERROR
-    end)
-    :map(function(entry)
+  return vim.tbl_map(
+    ---@param entry kulala.test.Notice
+    function(entry)
       return entry.message
-    end)
-    :totable()
+    end,
+    vim
+      .iter(logged)
+      ---@param entry kulala.test.Notice
+      :filter(function(entry)
+        return entry.level == vim.log.levels.ERROR
+      end)
+      :totable()
+  )
 end
 
 local function has_error(fragment)
+  ---@param message string
   return vim.iter(error_messages()):any(function(message)
     return message:find(fragment, 1, true) ~= nil
   end)

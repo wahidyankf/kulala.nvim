@@ -112,6 +112,7 @@ describe("end-to-end: GraphQL schema download", function()
     vim.cmd.edit(vim.fn.fnameescape(path))
     vim.bo.filetype = filetype
 
+    ---@param m vim.api.keyset.get_keymap
     local map = vim.iter(vim.api.nvim_buf_get_keymap(0, "n")):find(function(m)
       return m.desc == "Download GraphQL schema"
     end)

@@ -62,7 +62,7 @@ end
 
 ---Generate a PKCE challenge from the verifier
 ---@param verifier string PKCE verifier
----@param method string PKCE method "Plain"|"S256" (default: "S256")
+---@param method? string PKCE method "Plain"|"S256" (default: "S256")
 ---@return string|nil PKCE challenge
 M.pkce_challenge = function(verifier, method)
   method = method or "S256"

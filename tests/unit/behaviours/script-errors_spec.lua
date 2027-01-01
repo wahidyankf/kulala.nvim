@@ -15,7 +15,7 @@ require("kulala.parser.string_variables_parser")
 -- Every boundary of a request run is doubled: the Node process and the curl process (both through vim.system), the
 -- files the plugin reads and writes, the buffer directory, the node_modules folders and the log sink. Nothing reaches
 -- the machine.
-local world
+local world ---@type kulala.test.ScriptErrorsWorld
 
 local function ancestors(path)
   local out, current = {}, path
@@ -29,7 +29,9 @@ local function ancestors(path)
 end
 
 local function new_world()
-  return {
+  ---@class kulala.test.ScriptErrorsWorld
+  ---@field node_reply fun(script: string, path?: string): table?
+  local new = {
     files = {}, -- what the plugin wrote, by path
     sources = {}, -- script files the plugin reads, by path
     exists = {}, -- other paths that exist
@@ -50,6 +52,7 @@ local function new_world()
     js_built = true, -- the JavaScript support package is installed and built
     uuid = 0,
   }
+  return new
 end
 
 local function curl_job(cmd, opts, on_exit)
@@ -208,7 +211,7 @@ local function run(requests, expected)
 end
 
 local function parse(lines)
-  return DOCUMENT.get_document(lines, "api.http")
+  return (assert(DOCUMENT.get_document(lines, "api.http")))
 end
 
 local function last_response()
@@ -217,6 +220,7 @@ local function last_response()
 end
 
 local function logged(fragment, level)
+  ---@param entry kulala.test.Notice
   return vim.iter(world.logs):any(function(entry)
     return (level == nil or entry.level == level) and tostring(entry.message):find(fragment, 1, true) ~= nil
   end)

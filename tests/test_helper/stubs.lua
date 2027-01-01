@@ -3,6 +3,7 @@ local fs = require("kulala.utils.fs")
 local globals = require("kulala.globals")
 
 local h = require("test_helper.ui")
+local replace = require("test_helper.replace").replace
 
 local Jobstart = { id = "Jobstart", jobs = {} }
 local System = { id = "System", code = 0, signal = 0, pid = 0, closing = false, jobs = {}, log = {}, async = false }
@@ -76,8 +77,9 @@ Notify.run = function(message, level, opts)
 end
 
 Notify.has_message = function(message)
+  ---@param m string
   return vim.iter(Notify.messages):any(function(m)
-    return m:find(message, 1, true)
+    return m:find(message, 1, true) ~= nil
   end)
 end
 
@@ -115,15 +117,15 @@ Output.stub = function()
   Output._print = Output._print or vim.print
   Output._notify = Output._notify or vim.notify
 
-  io.write = function(...)
+  replace(io, "write", function(...)
     Output.run("_write", ...)
-  end
-  vim.print = function(...)
+  end)
+  replace(vim, "print", function(...)
     Output.run("_print", ...)
-  end
-  vim.notify = function(message)
+  end)
+  replace(vim, "notify", function(message)
     Output.run("_notify", message)
-  end
+  end)
 
   return Output
 end
@@ -231,6 +233,7 @@ function Curl.reset()
   Curl.requests_no = 0
   Curl.requests = {}
 
+  ---@param path string
   vim.iter(Curl.paths):each(function(path)
     vim.uv.fs_unlink(path)
   end)

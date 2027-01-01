@@ -22,7 +22,9 @@
     "node_modules",
     "lua/tree-sitter",
     "lua/kulala/lib/shlex",
-    "lua/cli/argparse.lua"
+    "lua/cli/argparse.lua",
+    "scripts/pandoc/include-files.lua",
+    "scripts/pandoc/logging.lua"
   ],
   "workspace.checkThirdParty": false
 }

@@ -16,6 +16,7 @@ local JS = require("kulala.parser.scripts.engines.javascript")
 local Logger = require("kulala.logger")
 local REPORT = require("kulala.ui.report")
 local Waits = require("unit.waits")
+local percent_decode = require("kulala.utils.uri").decode
 require("kulala.parser.string_variables_parser") -- loaded before any test: the hermetic helper refuses a module read during a test
 
 local VARS = "/unit/scripts/requests/request_variables.json"
@@ -352,15 +353,19 @@ local function doc(text)
 end
 
 local function script_notices()
-  return vim
-    .iter(world.logs)
-    :filter(function(entry)
-      return entry.opts and entry.opts.title == SCRIPT_TITLE
-    end)
-    :map(function(entry)
+  return vim.tbl_map(
+    ---@param entry kulala.test.Notice
+    function(entry)
       return entry.message
-    end)
-    :totable()
+    end,
+    vim
+      .iter(world.logs)
+      ---@param entry kulala.test.Notice
+      :filter(function(entry)
+        return entry.opts ~= nil and entry.opts.title == SCRIPT_TITLE
+      end)
+      :totable()
+  )
 end
 
 local function script_output()
@@ -374,12 +379,13 @@ local function script_output()
 end
 
 local function sent_urls()
-  return vim
-    .iter(world.curl)
-    :map(function(sent)
+  return vim.tbl_map(
+    ---@param sent kulala.test.CurlRun
+    function(sent)
       return sent.url
-    end)
-    :totable()
+    end,
+    world.curl
+  )
 end
 
 describe("Request object in pre-request and post-request scripts", function()
@@ -468,7 +474,7 @@ describe("Request object in pre-request and post-request scripts", function()
     ]]))
 
     assert.equal(2, #world.curl)
-    assert.equal("https://api.example.test/items/{{id}}", vim.uri_decode(world.curl[2].url))
+    assert.equal("https://api.example.test/items/{{id}}", percent_decode(world.curl[2].url))
   end)
 
   -- @scenario specs/behaviours/script-request.feature: request.variables get and set accept dotted paths in JavaScript
@@ -723,6 +729,7 @@ describe("Request object in pre-request and post-request scripts", function()
       GET https://api.example.test/second
     ]]))
 
+    ---@param entry kulala.test.Notice
     local warning = vim.iter(world.logs):find(function(entry)
       return entry.level == vim.log.levels.WARN
     end)

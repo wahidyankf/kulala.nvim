@@ -1,5 +1,3 @@
----@diagnostic disable: undefined-field, redefined-local
-
 local config = require("kulala.config")
 local formatter = require("kulala.formatter.formatter")
 
@@ -27,7 +25,7 @@ describe("format", function()
     before_each(function()
       config.options.lsp.formatter.sort.commands = true
       result, document = formatter.format(buf)
-      result = result[1].newText or {}
+      result = assert(result)[1].newText or {}
     end)
 
     it("formats request separator", function()
@@ -198,7 +196,7 @@ describe("format", function()
 
       h.get_buf_lines(buf)
       result, document = formatter.format(buf)
-      result = result[1].newText or {}
+      result = assert(result)[1].newText or {}
 
       assert.is_same(
         ([[
@@ -249,7 +247,7 @@ describe("format", function()
 
       h.get_buf_lines(buf)
       result, document = formatter.format(buf)
-      result = result[1].newText or {}
+      result = assert(result)[1].newText or {}
 
       assert.is_same(
         ([[

@@ -7,6 +7,7 @@ local CONFIG = require("kulala.config")
 local D = require("unit.behaviours.doubles")
 local DB = require("kulala.db")
 local LSP = require("kulala.cmd.lsp")
+local uri_from_buf = require("test_helper.uri").from_buf
 
 local real_get_parser = vim.treesitter.get_parser
 local KIND = vim.lsp.protocol.CompletionItemKind
@@ -45,18 +46,20 @@ local function at(buf, line, character)
   vim.api.nvim_set_current_buf(buf)
   vim.api.nvim_win_set_cursor(0, { line, character or 0 })
   return {
-    textDocument = { uri = vim.uri_from_bufnr(buf) },
+    textDocument = { uri = uri_from_buf(buf) },
     position = { line = line - 1, character = character or 0 },
   }
 end
 
 local function start_for(buf)
+  ---@param entry kulala.test.ServerStart
   return vim.iter(starts):find(function(entry)
     return entry.config.bufnr == buf
   end)
 end
 
 local function started_for(buf)
+  ---@param entry kulala.test.ServerStart
   return vim.iter(starts):any(function(entry)
     return entry.config.bufnr == buf and entry.config.name == "kulala"
   end)
@@ -78,12 +81,14 @@ local function complete(buf, line, character)
 end
 
 local function has_label(items, label)
+  ---@param item lsp.CompletionItem
   return vim.iter(items):any(function(item)
     return item.label == label
   end)
 end
 
 local function item_named(items, label)
+  ---@param item lsp.CompletionItem
   return vim.iter(items):find(function(item)
     return item.label == label
   end)
@@ -464,7 +469,8 @@ describe("Kulala language server", function()
     }, "http")
     LSP.start(buf, "http")
 
-    local symbols = ask(buf, "textDocument/documentSymbol", { textDocument = { uri = vim.uri_from_bufnr(buf) } })
+    local symbols = ask(buf, "textDocument/documentSymbol", { textDocument = { uri = uri_from_buf(buf) } })
+    ---@param symbol lsp.DocumentSymbol
     local request = vim.iter(symbols):find(function(symbol)
       return symbol.name == "Get users"
     end)
@@ -477,6 +483,7 @@ describe("Kulala language server", function()
     assert.is_true(vim.tbl_contains(children, "GET"))
     assert.is_true(vim.tbl_contains(children, "https://api.example.com/users"))
     assert.is_true(vim.tbl_contains(children, "Accept:application/json"))
+    ---@param name string
     assert.is_true(vim.iter(children):any(function(name)
       return name:sub(1, 1) == "{"
     end))
@@ -495,10 +502,12 @@ describe("Kulala language server", function()
     }, "http")
     LSP.start(buf, "http")
 
-    local ranges = ask(buf, "textDocument/foldingRange", { textDocument = { uri = vim.uri_from_bufnr(buf) } })
+    local ranges = ask(buf, "textDocument/foldingRange", { textDocument = { uri = uri_from_buf(buf) } })
+    ---@param range lsp.FoldingRange
     local comment = vim.iter(ranges):find(function(range)
       return range.kind == "comment" and range.startLine == 0
     end)
+    ---@param range lsp.FoldingRange
     local request = vim.iter(ranges):find(function(range)
       return range.kind == "region" and range.startLine == 3
     end)

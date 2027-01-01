@@ -105,6 +105,7 @@ describe("end-to-end: HTTP variables", function()
     helper.wait_for_response(before)
 
     assert.are.equal("{{missingName}}", server.requests[1].body)
+    ---@param n kulala.test.Notice
     local noted = vim.iter(notices):find(function(n)
       return n.level == vim.log.levels.INFO and n.message:find("missingName", 1, true) ~= nil
     end)

@@ -11,31 +11,31 @@ describe("curl parse", function()
 
   it("default GET", function()
     args = [[curl 'http://example.com/get']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("GET", parsed.method)
     assert.equal("http://example.com/get", parsed.url)
-    assert.equal(nil, parsed.data)
+    assert.same({}, parsed.body)
     assert.same({}, parsed.headers)
     assert.equal("", parsed.http_version)
   end)
 
   it("-X PATCH", function()
     args = [[curl -X PATCH 'http://example.com/patch']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("PATCH", parsed.method)
     assert.equal("http://example.com/patch", parsed.url)
   end)
 
   it("--request HEAD", function()
     args = [[curl --request HEAD 'http://example.com/head']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("HEAD", parsed.method)
     assert.equal("http://example.com/head", parsed.url)
   end)
 
   it("-A agent", function()
     args = [[curl -A agent 'http://example.com/get']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("GET", parsed.method)
     assert.equal("http://example.com/get", parsed.url)
     assert.same({ ["user-agent"] = "agent" }, parsed.headers)
@@ -43,7 +43,7 @@ describe("curl parse", function()
 
   it("--user-agent user/agent", function()
     args = [[curl --user-agent user/agent 'http://example.com/get']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("GET", parsed.method)
     assert.equal("http://example.com/get", parsed.url)
     assert.same({ ["user-agent"] = "user/agent" }, parsed.headers)
@@ -51,7 +51,7 @@ describe("curl parse", function()
 
   it("-H 'short: header'", function()
     args = [[curl -H 'short:header' 'http://example.com/get']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("GET", parsed.method)
     assert.equal("http://example.com/get", parsed.url)
     assert.same({ ["short"] = "header" }, parsed.headers)
@@ -59,7 +59,7 @@ describe("curl parse", function()
 
   it("-H 'short: header' --header 'long:header'", function()
     args = [[curl -H 'short:header' --header 'long:header' 'http://example.com/get']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("GET", parsed.method)
     assert.equal("http://example.com/get", parsed.url)
     assert.same({ ["short"] = "header", ["long"] = "header" }, parsed.headers)
@@ -67,7 +67,7 @@ describe("curl parse", function()
 
   it("-d data", function()
     args = [[curl -d data 'https://example.com/post']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("POST", parsed.method)
     assert.equal("https://example.com/post", parsed.url)
     assert.equal("data", parsed.body[1])
@@ -75,7 +75,7 @@ describe("curl parse", function()
 
   it("-d data -X PUT", function()
     args = [[curl -d data -X PUT 'https://example.com/put']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("PUT", parsed.method)
     assert.equal("https://example.com/put", parsed.url)
     assert.equal("data", parsed.body[1])
@@ -84,7 +84,7 @@ describe("curl parse", function()
 
   it("--data data", function()
     args = [[curl --data data -d '{"key":"value"}' 'https://example.com/post']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("POST", parsed.method)
     assert.equal("https://example.com/post", parsed.url)
     assert.equal("data", parsed.body[1])
@@ -94,7 +94,7 @@ describe("curl parse", function()
 
   it("--data-raw data", function()
     args = [[curl --data-raw data 'https://example.com/post']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("POST", parsed.method)
     assert.equal("https://example.com/post", parsed.url)
     assert.equal("data", parsed.body[1])
@@ -103,7 +103,7 @@ describe("curl parse", function()
 
   it("-d data -H 'content-type: text/plain'", function()
     args = [[curl -H 'content-type: text/plain' -d data 'https://example.com/post']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
 
     assert.equal("POST", parsed.method)
     assert.equal("https://example.com/post", parsed.url)
@@ -113,7 +113,7 @@ describe("curl parse", function()
 
   it("--json", function()
     args = [[curl --json '{"j": "son"}' 'https://example.com/post']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
 
     assert.equal("POST", parsed.method)
     assert.equal("https://example.com/post", parsed.url)
@@ -124,7 +124,7 @@ describe("curl parse", function()
 
   it("--http1.1", function()
     args = [[curl --http1.1 'https://example.com/get']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("GET", parsed.method)
     assert.equal("https://example.com/get", parsed.url)
     assert.equal("HTTP/1.1", parsed.http_version)
@@ -132,7 +132,7 @@ describe("curl parse", function()
 
   it("--http2", function()
     args = [[curl --http2 'https://example.com/get']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("GET", parsed.method)
     assert.equal("https://example.com/get", parsed.url)
     assert.equal("HTTP/2", parsed.http_version)
@@ -140,7 +140,7 @@ describe("curl parse", function()
 
   it("--http3", function()
     args = [[curl --http3 'https://example.com/get']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("GET", parsed.method)
     assert.equal("https://example.com/get", parsed.url)
     assert.equal("HTTP/3", parsed.http_version)
@@ -148,7 +148,7 @@ describe("curl parse", function()
 
   it("trim header value", function()
     args = [[curl -H 'key:    value    ' 'https://example.com/get']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
     assert.equal("GET", parsed.method)
     assert.equal("https://example.com/get", parsed.url)
     assert.equal("value", parsed.headers["key"])
@@ -156,7 +156,7 @@ describe("curl parse", function()
 
   it("header key case", function()
     args = [[curl -H 'Header-Key:value' 'https://example.com/get']]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
 
     assert.equal("GET", parsed.method)
     assert.equal("https://example.com/get", parsed.url)
@@ -177,7 +177,7 @@ describe("curl parse", function()
     --http2
     --json '{ "key3": "value3" }'
     ]]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
 
     assert.has_properties(parsed, {
       method = "POST",
@@ -212,7 +212,7 @@ describe("curl parse", function()
     --http2
     --json '{ "key3": "value3" }'
     ]]
-    parsed = CURL.parse(args)
+    parsed = assert(CURL.parse(args))
 
     assert.has_properties(parsed, {
       method = "POST",

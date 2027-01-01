@@ -77,7 +77,7 @@ describe("HTTP request body and files", function()
 
   local function parse(text, path)
     local requests = DOCUMENT_PARSER.get_document(vim.split(text, "\n"), path or ROOT_FILE)
-    return REQUEST_PARSER.parse(requests)
+    return (assert(REQUEST_PARSER.parse(requests)))
   end
 
   local function sent_headers(request)
@@ -90,6 +90,7 @@ describe("HTTP request body and files", function()
 
   local function has_content_type(request)
     -- an empty value ("Content-Type:") is how the request turns off curl's own Content-Type, so it sends none
+    ---@param header string
     return vim.iter(sent_headers(request)):any(function(header)
       return header:lower():find("^content%-type:%s*%S") ~= nil
     end)
@@ -187,7 +188,7 @@ describe("HTTP request body and files", function()
         vim.split(doc("run ./other.http", "", "POST https://api.example.com/first"), "\n"),
         ROOT_FILE
       )
-      local expanded = DOCUMENT_PARSER.get_request_at(requests)
+      local expanded = DOCUMENT_PARSER.get_request_at((assert(requests)))
       local urls = vim.tbl_map(function(item)
         return item.url
       end, expanded)
@@ -226,7 +227,7 @@ describe("HTTP request body and files", function()
         )
       )
 
-      local sent = body_file(request)
+      local sent = assert(body_file(request))
       assert.is_truthy(sent)
       assert.is_nil(sent:find("[^\r]\n"))
       assert.is_true(sent:find("hello\r\n", 1, true) ~= nil)
@@ -243,7 +244,7 @@ describe("HTTP request body and files", function()
         vim.list_extend(lines, { "", "query { user { name } }", "", '{"id": 3}' })
 
         local request = parse(table.concat(lines, "\n"))
-        local decoded = vim.json.decode(body_file(request))
+        local decoded = vim.json.decode((assert(body_file(request))))
 
         assert.is_same("POST", request.method)
         assert.is_same("application/json", request.headers["Content-Type"])

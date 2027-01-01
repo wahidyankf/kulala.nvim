@@ -117,7 +117,7 @@ describe("HTTP authentication and TLS", function()
 
   local function parse(text, path)
     local requests = DOCUMENT_PARSER.get_document(vim.split(text, "\n"), path or ROOT_FILE)
-    return REQUEST_PARSER.parse(requests)
+    return (assert(REQUEST_PARSER.parse(requests)))
   end
 
   local function sent_headers(request)
@@ -149,6 +149,7 @@ describe("HTTP authentication and TLS", function()
 
       assert.is_true(vim.tbl_contains(request.cmd, case.flag))
       assert.is_same("user:secret", arg_after(request.cmd, "-u"))
+      ---@param h string
       assert.is_nil(vim.iter(sent_headers(request)):find(function(h)
         return h:find("^Authorization:")
       end))

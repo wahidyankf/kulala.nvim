@@ -116,6 +116,7 @@ describe("cli-options", function()
 
     X.run { "/unit/p/cli.http", "-s", "token=s3cret" }
 
+    ---@param event string
     local asked = vim.iter(D.events):any(function(event)
       return event:match("^ask:") or event:match("^secret:")
     end)

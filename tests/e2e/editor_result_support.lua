@@ -40,6 +40,7 @@ end
 function M.floating_wins()
   return vim
     .iter(vim.api.nvim_list_wins())
+    ---@param win integer
     :filter(function(win)
       return vim.api.nvim_win_get_config(win).relative ~= ""
     end)

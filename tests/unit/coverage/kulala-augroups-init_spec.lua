@@ -100,7 +100,7 @@ describe("variable info float", function()
     )
     timer_callback()
 
-    local on_buf_delete = vim.api.nvim_get_autocmds({ group = GROUP, event = "BufDelete" })[1].callback
+    local on_buf_delete = assert(vim.api.nvim_get_autocmds({ group = GROUP, event = "BufDelete" })[1].callback)
     assert.is_true(pcall(on_buf_delete))
   end)
 end)

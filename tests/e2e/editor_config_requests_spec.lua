@@ -12,12 +12,13 @@ local kulala = require("kulala")
 local REAL_CURL = vim.fn.exepath("curl")
 
 local function sent(server)
-  return vim
-    .iter(server.requests)
-    :map(function(request)
+  return vim.tbl_map(
+    ---@param request kulala.test.ReceivedRequest
+    function(request)
       return request.method .. " " .. request.target
-    end)
-    :totable()
+    end,
+    server.requests
+  )
 end
 
 -- Writes a curl stand-in that appends each argument line to log, then runs the real curl with the same arguments.
@@ -477,6 +478,7 @@ describe("end-to-end: request sending options with TLS, tools, scope and debug",
         kulala.run()
         if row.seen then
           helper.wait_for("the other buffer to send the saved value", function()
+            ---@param request kulala.test.ReceivedRequest
             return vim.iter(server.requests):any(function(request)
               return request.target == "/abc"
             end)
@@ -488,6 +490,7 @@ describe("end-to-end: request sending options with TLS, tools, scope and debug",
           vim.wait(300)
         end
 
+        ---@param request kulala.test.ReceivedRequest
         local seen = vim.iter(server.requests):any(function(request)
           return request.target == "/abc"
         end)
@@ -549,7 +552,7 @@ describe("end-to-end: request sending options with TLS, tools, scope and debug",
     P.run_current()
 
     assert.is_not_nil(table.concat(P.lines(log), "\n"):find("dgst", 1, true))
-    local token_request = P.find_request(server, "POST", "/token")
+    local token_request = assert(P.find_request(server, "POST", "/token"))
     assert.is_not_nil(token_request.body:find("assertion=", 1, true))
   end)
 end)

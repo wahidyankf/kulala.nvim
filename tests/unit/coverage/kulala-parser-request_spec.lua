@@ -17,8 +17,8 @@ end
 
 -- Parses the first request of a document given as lines, and returns the request the parser builds from it.
 local function parse(lines)
-  local requests = Doc.get_document(lines)
-  return Request.parse(requests, requests[1])
+  local requests = assert(Doc.get_document(lines))
+  return (assert(Request.parse(requests, requests[1])))
 end
 
 describe("request parser", function()

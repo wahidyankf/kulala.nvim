@@ -7,6 +7,7 @@ local D = require("unit.behaviours.doubles")
 local Db = require("kulala.db")
 local Fmt = require("kulala.formatter.fmt")
 local X = require("unit.behaviours.cli_doubles")
+local replace = require("test_helper.replace").replace
 
 local function http(...)
   return table.concat({ ... }, "\n")
@@ -50,9 +51,9 @@ describe("cli-results", function()
     D.install()
     X.install()
     saved_node_abi = Fmt.node_abi
-    Fmt.node_abi = function()
+    replace(Fmt, "node_abi", function()
       return "131"
-    end
+    end)
     rawset(vim.fn, "isdirectory", function(path)
       return is_dir(path) and 1 or 0
     end)
@@ -133,6 +134,7 @@ describe("cli-results", function()
     CLI.host.root = find_root
 
     assert.is_false(ok)
+    ---@cast err { cli_exit: integer }
     assert.is_same(1, err.cli_exit)
     assert.has_string(table.concat(D.messages, "\n"), "Kulala is not found. Please install Kulala.nvim")
   end)

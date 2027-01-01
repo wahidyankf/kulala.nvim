@@ -77,7 +77,7 @@ describe("export of a request", function()
       "GET https://api.test/missing"
     )
 
-    local collection = Export.export_requests("/unit/p/a.http")
+    local collection = assert(Export.export_requests("/unit/p/a.http"))
     local present, missing = collection.item[1].item[1], collection.item[1].item[2]
 
     assert.is_same(1, #present.event)
@@ -95,7 +95,9 @@ describe("export of a request", function()
     stub(vim.fn, "isdirectory", 1)
     local find = stub(Fs, "find_all_http_files", { "/unit/p/a.http" })
 
-    local collection = Export.export_requests { command = "export_folder" }
+    -- the code action that the language server passes carries its command as a string
+    local action = { command = "export_folder" }
+    local collection = assert(Export.export_requests(action --[[@as lsp.CodeAction]]))
 
     assert.stub(find).was_called_with("/unit/p")
     assert.is_same("p", collection.info.name)

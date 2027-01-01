@@ -5,6 +5,7 @@ local DB = require("kulala.db")
 local Float = require("kulala.ui.float")
 local GLOBALS = require("kulala.globals")
 local Ui = require("kulala.ui")
+local stored_response = require("test_helper.fixtures").stored_response
 
 describe("kulala.ui", function()
   local snapshot, saved_options, saved_global, saved_buffer
@@ -68,7 +69,7 @@ describe("kulala.ui", function()
         local request = scratch { "GET https://a", "", "GET https://b" }
         vim.api.nvim_set_current_buf(request)
         DB.set_current_buffer(request)
-        DB.global_data.responses = { { buf = request, line = 3, method = "GET", url = "https://b" } }
+        DB.global_data.responses = { stored_response { buf = request, line = 3, method = "GET", url = "https://b" } }
         DB.global_data.current_response_pos = 1
         CONFIG.options.default_view = "body"
 

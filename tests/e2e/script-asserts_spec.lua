@@ -19,7 +19,6 @@ describe("end-to-end: assertions and test suites in scripts", function()
   ---Sends one GET to the route with a post-request script, waits for the run to settle and returns the report.
   ---@param route string
   ---@param script string[] lines of the post-request script, after the opening "> {%" line
-  ---@param status? string[] unused, kept for readability of the callers
   ---@return string
   local function run_post(route, script)
     local lines = { "GET " .. server.url(route), "", "> {%" }

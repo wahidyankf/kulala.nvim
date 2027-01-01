@@ -49,6 +49,7 @@ local function wait_until(predicate)
 end
 
 local function logged(text)
+  ---@param message string
   return vim.iter(D.messages):any(function(message)
     return message:find(text, 1, true) ~= nil
   end)
@@ -81,7 +82,7 @@ end
 local function hold_redirect_timer()
   local new_timer = vim.uv.new_timer
   stub(vim.uv, "new_timer", function()
-    local real = new_timer()
+    local real = assert(new_timer())
     local timer = {}
     function timer.start(_, ms, repeat_ms, cb)
       if ms == REDIRECT_TIMEOUT then

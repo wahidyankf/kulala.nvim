@@ -89,6 +89,7 @@ describe("end-to-end: plugin API, import and export, environments and session st
     -- the folders are the harness's links to the formatter and script builds; the files are the saved data
     local left = vim
       .iter(vim.fn.glob(tmp .. "/*", false, true))
+      ---@param path string
       :filter(function(path)
         return vim.fn.isdirectory(path) == 0 and not path:find("cookies.txt", 1, true)
       end)
@@ -116,12 +117,13 @@ describe("end-to-end: plugin API, import and export, environments and session st
     assert.are.same(
       { "GET /status" },
       (function()
-        return vim
-          .iter(server.requests)
-          :map(function(r)
+        return vim.tbl_map(
+          ---@param r kulala.test.ReceivedRequest
+          function(r)
             return r.method .. " " .. r.target
-          end)
-          :totable()
+          end,
+          server.requests
+        )
       end)()
     )
   end)

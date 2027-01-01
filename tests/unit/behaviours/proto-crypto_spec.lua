@@ -123,6 +123,7 @@ local function openssl(cmd)
 end
 
 local function has_error(fragment)
+  ---@param entry kulala.test.Notice
   return vim.iter(logged):any(function(entry)
     return entry.level == vim.log.levels.ERROR and entry.message:find(fragment, 1, true) ~= nil
   end)
@@ -161,7 +162,7 @@ describe("Crypto helpers for Lua request scripts", function()
 
   -- @scenario specs/behaviours/proto-crypto.feature: A library caller gets a signed JWT with three parts separated by dots
   it("returns the header, the payload and the signature joined by dots", function()
-    local token = CRYPTO.jwt_encode({ alg = "HS256", typ = "JWT" }, { sub = "alice" }, "s3cret")
+    local token = assert(CRYPTO.jwt_encode({ alg = "HS256", typ = "JWT" }, { sub = "alice" }, "s3cret"))
 
     local parts = vim.split(token, ".", { plain = true })
     assert.are.equal(3, #parts)
@@ -171,8 +172,8 @@ describe("Crypto helpers for Lua request scripts", function()
 
   -- @scenario specs/behaviours/proto-crypto.feature: A library caller gets a random URL-safe PKCE verifier each time
   it("returns a 43-character URL-safe verifier, and a different one on the next call", function()
-    local first = CRYPTO.pkce_verifier()
-    local second = CRYPTO.pkce_verifier()
+    local first = assert(CRYPTO.pkce_verifier())
+    local second = assert(CRYPTO.pkce_verifier())
 
     assert.are.equal(43, #first)
     assert.are.equal(43, #second)
@@ -209,7 +210,7 @@ describe("Crypto helpers for Lua request scripts", function()
 
   -- @scenario specs/behaviours/proto-crypto.feature: An HS256 key with quotes and dollar signs still gives the correct signature
   it("signs with the key exactly as given, quotes and dollar signs included", function()
-    local token = CRYPTO.jwt_encode({ alg = "HS256", typ = "JWT" }, { sub = "alice" }, 'a"b$c')
+    local token = assert(CRYPTO.jwt_encode({ alg = "HS256", typ = "JWT" }, { sub = "alice" }, 'a"b$c'))
 
     assert.is_string(token)
     assert.are.equal(SIG_QUOTE, token:match("%.([^.]+)$"))

@@ -5,6 +5,7 @@ local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local FMT = require("kulala.formatter.fmt")
 local h = require("test_helper")
+local uri_from_buf = require("test_helper.uri").from_buf
 
 vim.g.mapleader = vim.g.mapleader or "\\" -- the test helper expands <leader> in every map it reads
 
@@ -49,7 +50,7 @@ end
 
 local function position(buf, line, character)
   return {
-    textDocument = { uri = vim.uri_from_bufnr(buf) },
+    textDocument = { uri = uri_from_buf(buf) },
     position = { line = line, character = character },
   }
 end
@@ -162,7 +163,7 @@ describe("language server for HTTP files (integration)", function()
     local buf = open_buf(DOC, "http")
     wait_for_client(buf)
 
-    local symbols = ask(buf, "textDocument/documentSymbol", { textDocument = { uri = vim.uri_from_bufnr(buf) } })
+    local symbols = ask(buf, "textDocument/documentSymbol", { textDocument = { uri = uri_from_buf(buf) } })
     local names = vim.tbl_map(function(symbol)
       return symbol.name
     end, symbols)
@@ -199,7 +200,7 @@ describe("language server for HTTP files (integration)", function()
     local edits = ask(
       buf,
       "textDocument/formatting",
-      { textDocument = { uri = vim.uri_from_bufnr(buf) }, options = { tabSize = 2, insertSpaces = true } }
+      { textDocument = { uri = uri_from_buf(buf) }, options = { tabSize = 2, insertSpaces = true } }
     )
     vim.lsp.util.apply_text_edits(edits, buf, "utf-16")
 
@@ -242,7 +243,7 @@ describe("language server for HTTP files (integration)", function()
     local edits = ask(
       buf,
       "textDocument/formatting",
-      { textDocument = { uri = vim.uri_from_bufnr(buf) }, options = { tabSize = 2, insertSpaces = true } }
+      { textDocument = { uri = uri_from_buf(buf) }, options = { tabSize = 2, insertSpaces = true } }
     )
     vim.lsp.util.apply_text_edits(edits, buf, "utf-16")
 
@@ -261,7 +262,8 @@ describe("language server for HTTP files (integration)", function()
     }, "http")
     wait_for_client(buf)
 
-    local ranges = ask(buf, "textDocument/foldingRange", { textDocument = { uri = vim.uri_from_bufnr(buf) } })
+    local ranges = ask(buf, "textDocument/foldingRange", { textDocument = { uri = uri_from_buf(buf) } })
+    ---@param range lsp.FoldingRange
     local folded = vim.iter(ranges):find(function(range)
       return range.startLine == 0 and range.endLine >= 5
     end)
@@ -362,6 +364,7 @@ describe("language server for HTTP files (integration)", function()
       wait_for_client(buf)
 
       local actions = ask(buf, "textDocument/codeAction", position(buf, 0, 0))
+      ---@param action lsp.CodeAction
       local convert = vim.iter(actions or {}):find(function(action)
         return action.title == "Convert to HTTP"
       end)

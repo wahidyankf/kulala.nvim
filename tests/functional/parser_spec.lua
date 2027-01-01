@@ -1,4 +1,3 @@
----@diagnostic disable: undefined-field, redefined-local
 local config = require("kulala.config")
 local db = require("kulala.db")
 local fs = require("kulala.utils.fs")
@@ -689,7 +688,7 @@ describe("requests", function()
           )
 
           local requests = doc_parser.get_document()
-          result = doc_parser.get_request_at(requests, 13) or {}
+          result = doc_parser.get_request_at(assert(requests), 13) or {}
 
           assert.is_same("https://httpbin.org/post", result[1].url)
           assert.is_same("https://httpbin.org/advanced_1", result[2].url)

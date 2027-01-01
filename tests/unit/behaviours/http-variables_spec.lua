@@ -117,7 +117,7 @@ describe("HTTP variables", function()
 
   local function parse(text, path)
     local requests = DOCUMENT_PARSER.get_document(vim.split(text, "\n"), path or ROOT_FILE)
-    return REQUEST_PARSER.parse(requests)
+    return (assert(REQUEST_PARSER.parse(requests)))
   end
 
   local function body_file(request)
@@ -208,6 +208,7 @@ describe("HTTP variables", function()
       ),
       ROOT_FILE
     )
+    assert(requests)
     assert.is_same("abc", requests[1].variables.token)
 
     local second = REQUEST_PARSER.parse(requests, requests[2])

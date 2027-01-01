@@ -3,6 +3,7 @@
 -- asserts what they received and what the provider received.
 local P = require("e2e.proto_helper")
 local helper = require("e2e.helper")
+local replace = require("test_helper.replace").replace
 
 describe("end-to-end: OAuth grant flow steps", function()
   local server, scratch, restore_path, restore_setreg
@@ -109,10 +110,10 @@ describe("end-to-end: OAuth grant flow steps", function()
     -- here would be ignored when another spec has used a register first, so the write is recorded instead.
     local copied = {}
     local real_setreg = vim.fn.setreg
-    vim.fn.setreg = function(name, value, ...)
+    replace(vim.fn, "setreg", function(name, value, ...)
       if name == "+" then copied[#copied + 1] = value end
       return real_setreg(name, value, ...)
-    end
+    end)
     restore_setreg = function()
       vim.fn.setreg = real_setreg
     end
@@ -201,7 +202,7 @@ describe("end-to-end: OAuth grant flow steps", function()
       P.run_current()
 
       local in_auth = P.lines(args)[1]:find("audience=https%3A%2F%2Fmy-audience.example", 1, true) ~= nil
-      local token = P.find_request(server, "POST", "/token")
+      local token = assert(P.find_request(server, "POST", "/token"))
       local in_token = P.form(token.body).audience == "https://my-audience.example"
       assert.are.equal(row.in_auth, in_auth)
       assert.are.equal(row.in_token, in_token)

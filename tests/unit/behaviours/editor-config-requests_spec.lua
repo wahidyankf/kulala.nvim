@@ -11,6 +11,7 @@ local LOGGER = require("kulala.logger")
 local SHELL = require("kulala.cmd.shell_utils")
 local UI = require("kulala.ui")
 local WS = require("kulala.cmd.websocket")
+local percent_decode = require("kulala.utils.uri").decode
 
 -- Hermetic: the file system, the process runner, prompts, the environment and the clock are the unit doubles. A test
 -- that needs a process boundary of its own (a formatter, node, openssl, websocat) doubles that boundary for the test.
@@ -25,7 +26,7 @@ local function arg_after(cmd, name)
 end
 
 local function url_of(cmd)
-  return vim.uri_decode(D.url_of(cmd))
+  return percent_decode(D.url_of(cmd))
 end
 
 -- Whether any message the user saw contains text.
@@ -51,7 +52,7 @@ local function url_from_other_buffer(scope)
   assert.is_true(INTERNAL.prompt_var("myvar"))
 
   local res = D.run({ "GET https://example.com/{{myvar}}" }, buf_b)
-  return vim.uri_decode(D.url_of(res.sent[1]))
+  return percent_decode(D.url_of(res.sent[1]))
 end
 
 describe("Request sending options", function()

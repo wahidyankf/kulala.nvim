@@ -31,7 +31,7 @@ describe("HTTP headers and cookies (integration)", function()
     if not value or not fs.file_exists(value) then return value end
 
     local cookies = {}
-    for _, line in ipairs(vim.split(fs.read_file(value), "\n", { trimempty = true })) do
+    for _, line in ipairs(vim.split(assert(fs.read_file(value)), "\n", { trimempty = true })) do
       local fields = vim.split(line, "\t")
       if #fields >= 7 then table.insert(cookies, fields[6] .. "=" .. fields[7]) end
     end

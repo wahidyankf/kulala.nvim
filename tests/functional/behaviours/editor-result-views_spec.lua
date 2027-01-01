@@ -6,6 +6,7 @@ local DB = require("kulala.db")
 local FS = require("kulala.utils.fs")
 local UI = require("kulala.ui")
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 vim.g.mapleader = vim.g.mapleader or "\\" -- the test helper expands <leader> in every map it reads
 
@@ -46,7 +47,7 @@ end
 -- Replaces the curl process: it writes the reply of the URL to the files that the command names, sends the reply's
 -- stderr, then reports the reply's exit status. Other processes, such as jq, run as they do.
 local function stub_curl(replies)
-  vim.system = function(cmd, opts, on_exit)
+  replace(vim, "system", function(cmd, opts, on_exit)
     if cmd[1] ~= "curl" then return real_system(cmd, opts, on_exit) end
 
     local reply = replies[cmd[#cmd]] or replies["*"] or {}
@@ -65,7 +66,7 @@ local function stub_curl(replies)
       end,
       kill = function() end,
     }
-  end
+  end)
 end
 
 -- Writes a file of the given name in a new temporary folder, and opens it, so its filetype is detected as on disk.
@@ -88,6 +89,7 @@ local function result_lines()
 end
 
 local function contains(lines, text)
+  ---@param line string
   return vim.iter(lines):any(function(line)
     return line:find(text, 1, true) ~= nil
   end)
@@ -102,6 +104,7 @@ end
 local function floating_windows()
   return vim
     .iter(vim.api.nvim_list_wins())
+    ---@param win integer
     :filter(function(win)
       return vim.api.nvim_win_get_config(win).relative ~= ""
     end)
@@ -438,6 +441,7 @@ describe("editor result views (integration)", function()
     assert.is_nil(UI.get_kulala_window())
     assert.are.equal(0, #floating_windows() - #vim
       .iter(floating_windows())
+      ---@param win integer
       :filter(function(win)
         return vim.api.nvim_win_get_buf(win) == UI.get_kulala_buffer()
       end)
@@ -457,7 +461,7 @@ describe("editor result views (integration)", function()
 
       press("F")
       -- the filter line is the fifth line of the result window; the test types the filter onto it
-      vim.api.nvim_buf_set_lines(UI.get_kulala_buffer(), 4, 5, false, { "JQ Filter: .[0]" })
+      vim.api.nvim_buf_set_lines(assert(UI.get_kulala_buffer()) --[[@as integer]], 4, 5, false, { "JQ Filter: .[0]" })
       vim.api.nvim_win_set_cursor(0, { 5, 0 })
       press("<CR>")
       wait_for_text('"id": 1')
@@ -547,15 +551,15 @@ describe("editor result views (integration)", function()
     }
     stub_curl { ["*"] = { headers = "Content-Type: application/json\n\n", body = '{"a":1}', stats = STATS } }
     local messages, prompts = {}, {}
-    vim.print = function(...)
+    replace(vim, "print", function(...)
       for _, value in ipairs { ... } do
         table.insert(messages, tostring(value))
       end
-    end
-    vim.fn.confirm = function(message)
+    end)
+    replace(vim.fn, "confirm", function(message)
       table.insert(prompts, message)
       return 2 -- No: the test records the offer and does not generate a report
-    end
+    end)
 
     open_file("requests.http", STATUS)
     require("kulala").run_all()

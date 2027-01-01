@@ -214,7 +214,7 @@ local function run(requests, expected)
 end
 
 local function parse(lines)
-  return DOCUMENT.get_document(lines, "api.http")
+  return (assert(DOCUMENT.get_document(lines, "api.http")))
 end
 
 local function last_response()
@@ -223,6 +223,7 @@ local function last_response()
 end
 
 local function logged(fragment, level)
+  ---@param entry kulala.test.Notice
   return vim.iter(world.logs):any(function(entry)
     return (level == nil or entry.level == level) and tostring(entry.message):find(fragment, 1, true) ~= nil
   end)
@@ -358,6 +359,7 @@ describe("Script execution order and runtimes", function()
     run(requests, 1)
 
     -- the file script runs in its own node process
+    ---@param node_run kulala.test.NodeRun
     assert.is_truthy(vim.iter(world.node_runs):any(function(node_run)
       return world.files[node_run.script]:find('client.log("ab".toUpperCase())', 1, true)
     end))

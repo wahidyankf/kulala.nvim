@@ -33,6 +33,7 @@ describe("end-to-end: helper tools needed by requests", function()
     run_request()
 
     assert.are.equal(0, #server.requests)
+    ---@param n kulala.test.Notice
     local failed = vim.iter(notices):find(function(n)
       return n.level == vim.log.levels.ERROR and n.message:find("curl-not-installed-here is not found", 1, true) ~= nil
     end)
@@ -46,6 +47,7 @@ describe("end-to-end: helper tools needed by requests", function()
     scratch = helper.open_http_file { "GRPC localhost:9 helloworld.Greeter/SayHello" }
     run_request()
 
+    ---@param n kulala.test.Notice
     local failed = vim.iter(notices):find(function(n)
       return n.level == vim.log.levels.ERROR
         and n.message:find("grpcurl-not-installed-here is not found", 1, true) ~= nil
@@ -70,6 +72,7 @@ describe("end-to-end: helper tools needed by requests", function()
     vim.fn.delete(empty_bin, "rf")
 
     assert.are.equal(1, #server.requests)
+    ---@param n kulala.test.Notice
     local missing = vim.iter(notices):find(function(n)
       return n.message:find("Command not found", 1, true) ~= nil
     end)
@@ -86,6 +89,7 @@ describe("end-to-end: helper tools needed by requests", function()
     run_request()
 
     assert.are.equal(1, #server.requests)
+    ---@param n kulala.test.Notice
     local failed = vim.iter(notices):find(function(n)
       return n.message:find("Code: 3", 1, true) ~= nil
     end)

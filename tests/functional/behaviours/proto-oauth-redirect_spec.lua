@@ -5,6 +5,8 @@ local DB = require("kulala.db")
 local Oauth = require("kulala.cmd.oauth")
 local Tcp = require("kulala.cmd.tcp")
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
+local revert = require("test_helper.replace").revert
 
 -- The editor's print, from the test helper: the Logger writes through vim.print.
 local real_print = h.real_print
@@ -23,14 +25,14 @@ process.stdout.write(JSON.stringify({ href: location.href, body: body.innerHTML 
 
 -- True when a bind on the port succeeds, that is when nothing listens on it.
 local function port_is_free(port)
-  local probe = vim.uv.new_tcp()
+  local probe = assert(vim.uv.new_tcp())
   local free = probe:bind("127.0.0.1", port) and probe:listen(1, function() end) and true or false
   probe:close()
   return free
 end
 
 local function free_port()
-  local probe = vim.uv.new_tcp()
+  local probe = assert(vim.uv.new_tcp())
   assert(probe:bind("127.0.0.1", 0))
   local port = probe:getsockname().port
   probe:close()
@@ -43,7 +45,7 @@ end
 
 -- A browser request to the listener: the bytes it answers with, and the body after the header block.
 local function browser_get(port, target)
-  local client, chunks, done = vim.uv.new_tcp(), {}, false
+  local client, chunks, done = assert(vim.uv.new_tcp()), {}, false
   client:connect("127.0.0.1", port, function(err)
     assert(not err, err)
     client:write("GET " .. target .. " HTTP/1.1\r\nHost: localhost\r\n\r\n")
@@ -110,7 +112,7 @@ describe("OAuth redirect listener on localhost (integration)", function()
     Cmd.queue:reset()
     vim.system = real_system
     if ui_stubbed then
-      vim.ui.open:revert()
+      revert(vim.ui, "open")
       ui_stubbed = false
     end
     h.delete_all_bufs()
@@ -131,7 +133,7 @@ describe("OAuth redirect listener on localhost (integration)", function()
     }
     stub(vim.ui, "open", true) -- no browser is started; the test is the browser
     ui_stubbed = true
-    vim.system = function(cmd, _, on_exit)
+    replace(vim, "system", function(cmd, _, on_exit)
       table.insert(sent, cmd)
       if on_exit then
         on_exit { code = 0, signal = 0, stdout = '{"access_token":"tok-1","expires_in":3600}', stderr = "" }
@@ -142,7 +144,7 @@ describe("OAuth redirect listener on localhost (integration)", function()
         end,
         kill = function() end,
       }
-    end
+    end)
 
     Oauth.acquire_token_manually("auth-id")
     local listening = vim.wait(3000, function()
@@ -154,7 +156,7 @@ describe("OAuth redirect listener on localhost (integration)", function()
   -- Holds 127.0.0.1:8080 for one test, as another program would. When another program already holds 8080, the port is
   -- held either way, so the test asserts the same outcome. A bind that fails for any other reason fails the test.
   local function hold_8080()
-    local tcp = vim.uv.new_tcp()
+    local tcp = assert(vim.uv.new_tcp())
     local ok, err = tcp:bind("127.0.0.1", 8080)
     if ok then
       ok, err = tcp:listen(1, function() end)
@@ -186,7 +188,7 @@ describe("OAuth redirect listener on localhost (integration)", function()
   -- @scenario specs/behaviours/proto-oauth-redirect.feature: The redirect listener binds to the Redirect URL port or to 8080
   it("reports a Redirect URL port that is taken, and the listener cannot bind it", function()
     local port = free_port()
-    blocker = vim.uv.new_tcp()
+    blocker = assert(vim.uv.new_tcp())
     assert(blocker:bind("127.0.0.1", port))
     assert(blocker:listen(1, function() end))
     set_config {

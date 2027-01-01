@@ -395,18 +395,19 @@ describe("Result window display options", function()
 
     vim.api.nvim_exec_autocmds("CursorMoved", {})
     vim.wait(1000, function()
+      ---@param win integer
       return vim.iter(vim.api.nvim_list_wins()):any(function(win)
         return vim.api.nvim_win_get_config(win).relative ~= ""
       end)
     end, 5)
 
-    local float_text = vim
-      .iter(vim.api.nvim_list_wins())
-      :map(function(win)
-        if vim.api.nvim_win_get_config(win).relative == "" then return nil end
-        return table.concat(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false), "\n")
-      end)
-      :totable()[1]
+    local float_text
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+      if vim.api.nvim_win_get_config(win).relative ~= "" then
+        float_text = table.concat(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false), "\n")
+        break
+      end
+    end
 
     assert.is_truthy(float_text)
     assert.is_true(contains(float_text, "host"))

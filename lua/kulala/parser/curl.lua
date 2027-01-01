@@ -4,9 +4,19 @@ local Stringutils = require("kulala.utils.string")
 
 local M = {}
 
----Parse a curl command into a Request object
+---The request that a curl command line describes.
+---@class kulala.CurlImport
+---@field method string
+---@field url string "" when the command names no URL
+---@field http_version string "" when no flag names a version
+---@field headers table<string, string> by lower-case name
+---@field cookie string
+---@field body string[] the value of every data flag, in order
+---@field previous_flag string|nil the flag whose value the next word holds
+
+---Parse a curl command line
 ---@param curl string The curl command line to parse
----@return Request|nil -- Table with a parsed data or nil if parsing fails
+---@return kulala.CurlImport|nil -- The parsed request or nil if parsing fails
 ---@return string|nil -- Original curl command (sanitized one-liner) or nil if parsing fails
 function M.parse(curl)
   if not curl or #curl == 0 then return end
@@ -28,11 +38,11 @@ function M.parse(curl)
   local parts = Shlex.split(curl)
   if not parts[1]:find("^curl.*") and parts[1] ~= Config.get().curl_path then return end
 
+  ---@type kulala.CurlImport
   local command = {
     method = "",
     headers = {},
     cookie = "",
-    data = nil,
     url = "",
     http_version = "",
     body = {},

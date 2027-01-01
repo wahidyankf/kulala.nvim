@@ -1,6 +1,5 @@
 -- Integration binding for proto-graphql-schema.feature (contract C13). The request and schema files are real, in a
 -- temp folder, and the keymap is a real key sequence in a real buffer. curl is the stubbed process: no network.
----@diagnostic disable: undefined-field, redefined-local
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local KEYMAPS = require("kulala.config.keymaps")
@@ -94,6 +93,7 @@ describe("GraphQL schema download, integration", function()
       "query Query { __typename }",
     }, dir .. "/api/requests.http")
 
+    ---@param arg string
     local authorization = vim.iter(sent):find(function(arg)
       return arg:match("^Authorization:%s*Bearer token%-123$") ~= nil
     end)
@@ -133,6 +133,7 @@ describe("GraphQL schema download, integration", function()
     vim.bo[buf].filetype = filetype
     DB.set_current_buffer()
 
+    ---@param m vim.api.keyset.get_keymap
     local map = vim.iter(vim.api.nvim_buf_get_keymap(buf, "n")):find(function(m)
       return m.desc == "Download GraphQL schema"
     end)

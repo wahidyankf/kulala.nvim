@@ -1,8 +1,6 @@
 local Fs = require("kulala.utils.fs")
 local Globals = require("kulala.globals")
 
----@diagnostic disable: duplicate-set-field
-
 local h = {}
 
 local function extend_table(tbl)
@@ -20,10 +18,12 @@ string.clean = function(str)
 end
 
 ---@param indent? integer -- number of spaces to remove
+---@param self string
 string.deindent = function(self, indent)
   local tbl = vim.split(tostring(self), "\n")
   indent = indent or math.huge
 
+  ---@param line string
   vim.iter(tbl):each(function(line)
     if not line:find("%w") then return end
     local spaces = line:match("^(%s+)") or ""
@@ -66,12 +66,13 @@ end
 h.to_table = function(str, clean)
   str = type(str) == "table" and h.to_string(str, clean) or str
 
-  return vim
-    .iter(vim.split(str or "", "\n", { trimempty = clean }))
-    :map(function(line)
+  return vim.tbl_map(
+    ---@param line string
+    function(line)
       return clean and line:clean() or line
-    end)
-    :totable()
+    end,
+    vim.split(str or "", "\n", { trimempty = clean })
+  )
 end
 
 h.send_keys = function(keys)
@@ -89,16 +90,18 @@ h.get_maps = function(buf, mode, replace_leader)
   local maps = {}
   local list = buf and vim.api.nvim_buf_get_keymap(buf, mode) or vim.api.nvim_get_keymap(mode)
 
-  vim.tbl_map(function(map)
+  for _, map in ipairs(list) do
     map.lhs = replace_leader and map.lhs:gsub(vim.g.mapleader, "<leader>") or map.lhs
     maps[map.lhs] = map.desc
-  end, list)
+  end
 
   return maps
 end
 
 h.delete_all_maps = function()
+  ---@param mode string
   vim.iter({ "n", "v" }):each(function(mode)
+    ---@param lhs string
     vim.iter(h.get_maps(nil, mode)):each(function(lhs, _)
       vim.keymap.del(mode, lhs)
     end)
@@ -208,6 +211,7 @@ end
 
 ---@return table [id:name]
 h.list_loaded_buf_names = function()
+  ---@param id integer
   return vim.iter(vim.api.nvim_list_bufs()):fold({}, function(acc, id)
     local name = vim.fn.bufname(id)
     local current_buf = vim.api.nvim_get_current_buf()

@@ -37,6 +37,7 @@ end
 local function count_requests(lines)
   return vim
     .iter(lines)
+    ---@param line string
     :filter(function(line)
       return line:match("^%u+ https?://") ~= nil
     end)

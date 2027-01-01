@@ -23,10 +23,12 @@ local NODE = "/unit/bin/node"
 -- Every boundary of a request run is doubled: the Node process and the curl process (both through vim.system), the files
 -- the plugin reads and writes, the global variables store, the buffer folder, the node_modules search and the log sink.
 -- The node double stands for the TypeScript client; the real client is proven at integration (tests/functional/behaviours).
-local world
+local world ---@type kulala.test.ScriptClientWorld
 
 local function new_world()
-  return {
+  ---@class kulala.test.ScriptClientWorld
+  ---@field node_reply fun(script: string, path?: string): table?
+  local new = {
     json = {}, -- JSON the plugin reads and the client writes, by path
     files = {}, -- text the plugin writes, by path
     logs = {}, -- every log line with its level
@@ -41,6 +43,7 @@ local function new_world()
     results = {}, -- the callback result of each request of a run
     uuid = 0,
   }
+  return new
 end
 
 local function curl_job(cmd, opts, on_exit)
@@ -197,6 +200,7 @@ local function last_response()
 end
 
 local function logged(fragment, level)
+  ---@param entry kulala.test.Notice
   return vim.iter(world.logs):any(function(entry)
     return (level == nil or entry.level == level) and entry.message:find(fragment, 1, true) ~= nil
   end)
@@ -290,6 +294,7 @@ describe("Client script API for output, globals and flow control (unit)", functi
     -- The client reads and writes the globals file that the plugin reads, in the folder above the generated scripts.
     assert.equal(TMP_SCRIPTS_DIR .. "/global_variables.json", GLOBAL_VARS_FILE)
     local folder = REQUEST_SCRIPTS_DIR:gsub("//+", "/") .. "/" -- the cache folder may carry a doubled slash
+    ---@param node_run kulala.test.NodeRun
     assert.is_true(vim.iter(world.node):all(function(node_run)
       return node_run.script:gsub("//+", "/"):find(folder, 1, true) == 1
     end))

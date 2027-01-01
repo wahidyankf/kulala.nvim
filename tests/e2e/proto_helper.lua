@@ -5,6 +5,8 @@
 local CMD = require("kulala.cmd")
 local DB = require("kulala.db")
 local helper = require("e2e.helper")
+local replace = require("test_helper.replace").replace
+local percent_decode = require("kulala.utils.uri").decode
 
 local M = {}
 
@@ -91,7 +93,7 @@ end
 ---Runs the real openssl binary. A failure stops the test with its message.
 ---@param args string[]
 ---@param stdin? string
----@return string stdout, raw bytes
+---@return string stdout raw bytes
 function M.openssl(args, stdin)
   local done = vim.system({ "openssl", unpack(args) }, { stdin = stdin }):wait(30000)
   assert(done.code == 0, "openssl " .. table.concat(args, " ") .. " failed: " .. (done.stderr or ""))
@@ -176,7 +178,7 @@ function M.form(body)
   local out = {}
   for pair in (body or ""):gmatch("[^&]+") do
     local key, value = pair:match("^([^=]*)=?(.*)$")
-    out[vim.uri_decode(key)] = vim.uri_decode(value)
+    out[percent_decode(key)] = percent_decode(value)
   end
   return out
 end
@@ -352,22 +354,22 @@ function M.record_output()
   M.restore_prints()
   local printed = {}
   original_print, original_write = vim.print, io.write
-  vim.print = function(...)
+  replace(vim, "print", function(...)
     local parts = {}
     for i = 1, select("#", ...) do
       parts[#parts + 1] = tostring((select(i, ...)))
     end
     printed[#printed + 1] = table.concat(parts, " ")
     return original_print(...)
-  end
-  io.write = function(...)
+  end)
+  replace(io, "write", function(...)
     local parts = {}
     for i = 1, select("#", ...) do
       parts[#parts + 1] = tostring((select(i, ...)))
     end
     printed[#printed + 1] = table.concat(parts, "")
     return original_write(...)
-  end
+  end)
   return printed
 end
 
@@ -401,7 +403,8 @@ end
 ---ship an xdg-open. A test that needs a known opener puts this recording program first on PATH, and the plugin's
 ---vim.ui.open then runs it for a device code or a default browser.
 ---@param dir string
----@return string the folder to put first on PATH, and the path of the recorded arguments
+---@return string bin the folder to put first on PATH
+---@return string args_path the path of the recorded arguments
 function M.system_opener(dir)
   local bin = dir .. "/bin"
   vim.fn.mkdir(bin, "p")

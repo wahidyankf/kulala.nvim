@@ -8,6 +8,7 @@ local kulala = require("kulala")
 -- The jq process exits in a fast callback, where the logger writes to stdout and does not add the message to the message
 -- history. The recorder sees every message the logger takes, whatever its channel.
 local function logged(notices, text)
+  ---@param n kulala.test.Notice
   return vim.iter(notices):find(function(n)
     return n.message:find(text, 1, true) ~= nil
   end) ~= nil

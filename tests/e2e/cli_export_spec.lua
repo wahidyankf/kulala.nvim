@@ -237,6 +237,7 @@ describe("end-to-end: CLI export to a Postman collection", function()
     assert.are.equal("noauth", digest.auth.type)
     assert.is_nil(digest.auth.bearer)
     assert.is_nil(digest.auth.basic)
+    ---@param h kulala.test.PostmanHeader
     assert.is_nil(vim.iter(digest.header or {}):find(function(h)
       return h.key:lower() == "authorization"
     end))
@@ -263,9 +264,11 @@ describe("end-to-end: CLI export to a Postman collection", function()
 
     assert.are.equal("noauth", oauth.auth.type)
     assert.are.equal("noauth", digest.auth.type)
+    ---@param h kulala.test.PostmanHeader
     assert.is_nil(vim.iter(oauth.header or {}):find(function(h)
       return h.key:lower() == "authorization"
     end))
+    ---@param h kulala.test.PostmanHeader
     assert.is_nil(vim.iter(digest.header or {}):find(function(h)
       return h.key:lower() == "authorization"
     end))
@@ -342,12 +345,13 @@ describe("end-to-end: CLI export to a Postman collection", function()
     }
 
     cli.run { "export", scratch .. "/api" }
-    local groups = vim
-      .iter(collection_at(scratch .. "/api/api.json").item)
-      :map(function(group)
+    local groups = vim.tbl_map(
+      ---@param group kulala.test.PostmanGroup
+      function(group)
         return group.name
-      end)
-      :totable()
+      end,
+      collection_at(scratch .. "/api/api.json").item
+    )
 
     assert.is_truthy(vim.tbl_contains(groups, "requests"))
     assert.is_false(vim.tbl_contains(groups, "notes"))

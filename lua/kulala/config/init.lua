@@ -6,6 +6,7 @@ local M = {}
 
 M.defaults = defaults
 
+---@type kulala.ContentType
 M.default_contenttype = {
   ft = "text",
   formatter = nil,

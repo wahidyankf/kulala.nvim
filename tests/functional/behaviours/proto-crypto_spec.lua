@@ -1,6 +1,5 @@
 -- Integration binding for proto-crypto.feature (contract C13). The real openssl process signs, digests and draws the
 -- random bytes; no network is used and the log is captured with the output double of the test helper.
----@diagnostic disable: undefined-field, redefined-local
 local CONFIG = require("kulala.config")
 local CRYPTO = require("kulala.cmd.crypto")
 
@@ -35,7 +34,7 @@ describe("crypto helpers for Lua request scripts, integration", function()
 
   -- @scenario specs/behaviours/proto-crypto.feature: A library caller gets a signed JWT with three parts separated by dots
   it("signs with the real openssl, giving three dot-separated parts", function()
-    local token = CRYPTO.jwt_encode({ alg = "HS256", typ = "JWT" }, { sub = "alice" }, "s3cret")
+    local token = assert(CRYPTO.jwt_encode({ alg = "HS256", typ = "JWT" }, { sub = "alice" }, "s3cret"))
 
     local parts = vim.split(token, ".", { plain = true })
     assert.are.equal(3, #parts)
@@ -45,7 +44,7 @@ describe("crypto helpers for Lua request scripts, integration", function()
 
   -- @scenario specs/behaviours/proto-crypto.feature: A library caller gets a random URL-safe PKCE verifier each time
   it("gives two different 43-character URL-safe verifiers from the real random bytes", function()
-    local first, second = CRYPTO.pkce_verifier(), CRYPTO.pkce_verifier()
+    local first, second = assert(CRYPTO.pkce_verifier()), assert(CRYPTO.pkce_verifier())
 
     assert.are.equal(43, #first)
     assert.are.equal(43, #second)
@@ -75,7 +74,7 @@ describe("crypto helpers for Lua request scripts, integration", function()
 
   -- @scenario specs/behaviours/proto-crypto.feature: An HS256 key with quotes and dollar signs still gives the correct signature
   it("signs with the real openssl under a key that holds quotes and dollar signs", function()
-    local token = CRYPTO.jwt_encode({ alg = "HS256", typ = "JWT" }, { sub = "alice" }, 'a"b$c')
+    local token = assert(CRYPTO.jwt_encode({ alg = "HS256", typ = "JWT" }, { sub = "alice" }, 'a"b$c'))
 
     assert.is_string(token)
     assert.are.equal(SIG_QUOTE, token:match("%.([^.]+)$"))

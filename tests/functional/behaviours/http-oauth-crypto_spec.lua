@@ -1,10 +1,10 @@
----@diagnostic disable: undefined-field, redefined-local
 local CONFIG = require("kulala.config")
 local Crypto = require("kulala.cmd.crypto")
 local DB = require("kulala.db")
 local Oauth = require("kulala.cmd.oauth")
 
 local h = require("test_helper")
+local revert = require("test_helper.replace").revert
 
 -- The real openssl process computes the digest, and the real env files supply the OAuth configuration.
 local function write_lines(path, lines)
@@ -77,7 +77,7 @@ describe("HTTP OAuth PKCE and JWT signing, integration", function()
     end)
 
     Oauth.acquire_auth("GAPI")
-    vim.ui.open:revert()
+    revert(vim.ui, "open")
 
     assert.is_true(printed("Unsupported PKCE method: XYZ"))
   end)

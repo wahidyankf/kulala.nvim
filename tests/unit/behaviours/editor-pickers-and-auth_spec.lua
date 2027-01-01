@@ -7,6 +7,7 @@ local DB = require("kulala.db")
 local Kulala = require("kulala")
 local Parser = require("kulala.parser.document")
 local Waits = require("unit.waits")
+local replace = require("test_helper.replace").replace
 
 local DOC_LINES = {
   "### login",
@@ -60,9 +61,9 @@ local function set_pickers(snacks_installed)
       end
     or nil
   package.loaded["telescope"] = nil
-  package.preload["telescope"] = function()
+  replace(package.preload, "telescope", function()
     error("module 'telescope' is not installed")
-  end
+  end)
 end
 
 -- Loads a UI module again, so that its picker check runs under the installed picker state of this test.
@@ -110,12 +111,9 @@ end
 local reverts = {} -- stubs of this test, put back in after_each
 
 local function sent_urls()
-  return vim
-    .iter(D.sent)
-    :map(function(cmd)
-      return cmd[#cmd]
-    end)
-    :totable()
+  return vim.tbl_map(function(cmd)
+    return cmd[#cmd]
+  end, D.sent)
 end
 
 local function has_message(text)
@@ -306,12 +304,14 @@ describe("Request, environment and auth pickers (unit)", function()
           return e == "ask: Enter new config name: "
         end))
       elseif case.outcome == "edit" then
+        ---@param c string
         assert.is_true(vim.iter(edits):any(function(c)
-          return c:find("edit", 1, true) and c:find(ENV_PATH, 1, true)
+          return c:find("edit", 1, true) ~= nil and c:find(ENV_PATH, 1, true) ~= nil
         end))
       elseif case.outcome == "private" then
+        ---@param c string
         assert.is_true(vim.iter(edits):any(function(c)
-          return c:find("edit", 1, true) and c:find(PRIVATE_PATH, 1, true)
+          return c:find("edit", 1, true) ~= nil and c:find(PRIVATE_PATH, 1, true) ~= nil
         end))
       elseif case.outcome == "removed" then
         assert.is_nil(api_config(ENV_PATH))

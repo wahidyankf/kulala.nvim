@@ -8,6 +8,7 @@ local DB = require("kulala.db")
 local Keymaps = require("kulala.config.keymaps")
 local Kulala = require("kulala")
 local Waits = require("unit.waits")
+local replace = require("test_helper.replace").replace
 
 local AUTH_NAME = "auth-id"
 local ENV_PATH = "/ws/http/http-client.env.json"
@@ -46,9 +47,9 @@ end
 local function set_pickers()
   package.loaded["snacks.picker"] = fake_snacks()
   package.loaded["telescope"] = nil
-  package.preload["telescope"] = function()
+  replace(package.preload, "telescope", function()
     error("module 'telescope' is not installed")
-  end
+  end)
 end
 
 -- Loads a UI module again, so that its picker check runs under the pickers of this test.
@@ -92,12 +93,9 @@ local function wait_until(predicate)
 end
 
 local function sent_urls()
-  return vim
-    .iter(D.sent)
-    :map(function(cmd)
-      return cmd[#cmd]
-    end)
-    :totable()
+  return vim.tbl_map(function(cmd)
+    return cmd[#cmd]
+  end, D.sent)
 end
 
 local function arg_after(cmd, flag)
@@ -172,6 +170,7 @@ describe("Authentication Manager keys (unit)", function()
 
       press(case.key)
 
+      ---@param command string
       assert.is_true(vim.iter(edits):any(function(command)
         return command:find("edit", 1, true) ~= nil and command:find(case.file, 1, true) ~= nil
       end))

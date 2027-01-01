@@ -32,6 +32,7 @@ local function shows(text)
 end
 
 local function logged(text)
+  ---@param message string
   return vim.iter(D.messages):any(function(message)
     return message:find(text, 1, true) ~= nil
   end)

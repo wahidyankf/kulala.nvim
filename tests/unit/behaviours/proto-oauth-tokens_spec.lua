@@ -97,6 +97,7 @@ end
 local function messages_with(fragment)
   return vim
     .iter(D.messages)
+    ---@param message string
     :filter(function(message)
       return message:find(fragment, 1, true) ~= nil
     end)
@@ -173,6 +174,7 @@ local function fake_listener()
   return {
     -- A browser request arrives on the listener: the path and query, as the browser sends them.
     deliver = function(request_line)
+      ---@param s kulala.test.Socket
       local server = vim.iter(sockets):find(function(s)
         return s.on_connection ~= nil
       end)
@@ -185,16 +187,19 @@ local function fake_listener()
       local tries = 0
       local function attempt()
         tries = tries + 1
+        ---@param s kulala.test.Socket
         if vim.iter(sockets):any(function(s)
           return s.on_connection ~= nil
         end) then
           return vim.schedule(function()
             vim
               .iter(sockets)
+              ---@param s kulala.test.Socket
               :find(function(s)
                 return s.on_connection ~= nil
               end)
               .on_connection(nil)
+            ---@param s kulala.test.Socket
             local client = vim.iter(sockets):find(function(s)
               return s.accepted ~= nil
             end).accepted
@@ -306,12 +311,9 @@ describe("OAuth access tokens for requests (unit)", function()
     assert.is_not_nil(refresh, vim.inspect(D.sent))
     assert.is_true(arg_after(refresh, "-d"):find("grant_type=refresh_token", 1, true) ~= nil)
     expect_eq("refreshed-1", bearer_of(sent_api()))
-    local urls = vim
-      .iter(D.sent)
-      :map(function(cmd)
-        return cmd[#cmd]
-      end)
-      :totable()
+    local urls = vim.tbl_map(function(cmd)
+      return cmd[#cmd]
+    end, D.sent)
     local token_at = vim.iter(ipairs(urls)):find(function(_, url)
       return url == TOKEN_URL
     end)
@@ -455,6 +457,7 @@ describe("OAuth access tokens for requests (unit)", function()
     send_with('{{$auth.token("auth-id")}}')
 
     assert.is_true(
+      ---@param cmd string
       vim.iter(commands):any(function(cmd)
         return cmd:find("-macopt hexkey:" .. hex("s3cret"), 1, true) ~= nil
       end),

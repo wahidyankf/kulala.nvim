@@ -1,4 +1,3 @@
----@diagnostic disable: undefined-field, redefined-local
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local GLOBALS = require("kulala.globals")

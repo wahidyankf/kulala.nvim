@@ -15,6 +15,7 @@ local Lsp_sources = require("kulala.cmd.lsp_sources")
 local Oauth = require("kulala.ui.auth_manager")
 local Parser = require("kulala.parser.document")
 local Ui = require("kulala.ui")
+local Uri = require("kulala.utils.uri")
 local VarParser = require("kulala.parser.string_variables_parser")
 
 local M = {}
@@ -53,9 +54,6 @@ local trigger_chars = { "@", "#", "-", ":", "{", "$", ">", "<", ".", "(", '"' }
 ---@field kind string
 ---@field description string|nil
 ---@field fields kulala.GraphQLField[]|nil
-
----@diagnostic disable-next-line: deprecated -- Neovim 0.12 has no vim.uri.to_buf, so the old name is the fallback there
-local uri_to_bufnr = (vim.uri and vim.uri.to_buf) or vim.uri_to_bufnr
 
 local function make_item(label, description, kind, detail, documentation, text, format, score)
   return {
@@ -505,7 +503,7 @@ local function source_type(params)
 end
 
 local get_source = function(params)
-  local buf = uri_to_bufnr(params.textDocument.uri)
+  local buf = Uri.to_bufnr(params.textDocument.uri)
   local source_name = source_type(params)
   source_name = type(source_name) == "table" and source_name or { source_name }
 
@@ -793,7 +791,7 @@ local handlers = {
 local function set_current_buf(params)
   if not (params and params.textDocument and params.textDocument.uri) then return end
 
-  local buf = uri_to_bufnr(params.textDocument.uri)
+  local buf = Uri.to_bufnr(params.textDocument.uri)
   local buf_valid = vim.api.nvim_buf_is_valid(buf)
 
   state.current_buffer = buf_valid and buf or 0

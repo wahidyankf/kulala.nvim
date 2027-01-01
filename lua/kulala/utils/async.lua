@@ -61,7 +61,7 @@ M.co_wrap = function(co, fn, ...)
 end
 
 ---If in coroutine, suspends it for a given number of milliseconds
----@param co thread
+---@param co? thread the running coroutine; nothing happens outside one
 ---@param ms number
 M.co_sleep = function(co, ms)
   if not co then return end

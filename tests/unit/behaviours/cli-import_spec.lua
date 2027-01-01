@@ -56,6 +56,7 @@ end
 
 -- What the user reads: every line the logger printed.
 local function messages_have(text)
+  ---@param message string
   return vim.iter(D.messages):any(function(message)
     return message:find(text, 1, true) ~= nil
   end)

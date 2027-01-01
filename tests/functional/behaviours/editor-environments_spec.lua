@@ -1,9 +1,9 @@
----@diagnostic disable: undefined-field, redefined-local
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local kulala = require("kulala")
 
 local h = require("test_helper")
+local percent_decode = require("kulala.utils.uri").decode
 
 -- Real env files and real buffers. The picker and the confirm prompt are the only stubbed parts: they stand for the
 -- user's answers. The curl command is the stubbed one.
@@ -91,7 +91,7 @@ describe("choosing request environments, integration", function()
       return curl.requests_no >= 1
     end)
 
-    assert.are.same("https://prod.example.com/status", vim.uri_decode(curl.requests[1]))
+    assert.are.same("https://prod.example.com/status", percent_decode(curl.requests[1]))
   end)
 
   -- @scenario specs/behaviours/editor-environments.feature: A request uses the chosen environment or the default when none is chosen
@@ -103,7 +103,7 @@ describe("choosing request environments, integration", function()
       return curl.requests_no >= 1
     end)
 
-    assert.are.same("https://dev.example.com/status", vim.uri_decode(curl.requests[1]))
+    assert.are.same("https://dev.example.com/status", percent_decode(curl.requests[1]))
   end)
 
   -- @scenario specs/behaviours/editor-environments.feature: Selecting an environment by name confirms it in an info message

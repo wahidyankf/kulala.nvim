@@ -2,6 +2,7 @@ local Config = require("kulala.config")
 local Db = require("kulala.db")
 local Fs = require("kulala.utils.fs")
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 -- The text a user reads: the colour codes of a run are removed.
 local function plain(text)
@@ -28,7 +29,7 @@ end
 local function run_cli(args)
   local saved_arg = _G.arg
   _G.arg = args
-  local cli = loadfile("lua/cli/kulala_cli.lua")
+  local cli = assert(loadfile("lua/cli/kulala_cli.lua"))
   local ok, err = pcall(cli)
   _G.arg = saved_arg
   if not ok and not (type(err) == "table" and err.cli_exit ~= nil) then error(err, 0) end
@@ -166,16 +167,14 @@ describe("cli options (integration)", function()
   it("sends the request without asking for the prompt or secret variables", function()
     write(dir .. "/http-client.env.json", vim.json.encode { dev = { user = "alice" } })
     local asked = {}
-    ---@diagnostic disable-next-line: duplicate-set-field -- test double: replaces this function on purpose
-    vim.fn.input = function(prompt)
+    replace(vim.fn, "input", function(prompt)
       table.insert(asked, prompt)
       return ""
-    end
-    ---@diagnostic disable-next-line: duplicate-set-field -- test double: replaces this function on purpose
-    vim.fn.inputsecret = function(prompt)
+    end)
+    replace(vim.fn, "inputsecret", function(prompt)
       table.insert(asked, prompt)
       return ""
-    end
+    end)
     local path = write(
       dir .. "/cli.http",
       http(

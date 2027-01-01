@@ -19,6 +19,7 @@ globals = {
 
 -- Vendored or generated code is not linted; each entry names its category.
 exclude_files = {
+  ".tests/**", -- generated: the pinned tools that scripts/bootstrap.sh downloads, not part of the repository
   "lua/cli/argparse.lua", -- vendored: third-party argparse module
   "lua/kulala/lib/shlex/**", -- vendored: third-party shlex module
   "lua/tree-sitter/**", -- generated: tree-sitter parser output
@@ -68,6 +69,12 @@ files["tests/unit/**/*_spec.lua"] = {
 files["tests/unit/**"] = { max_comment_line_length = 200 }
 files["tests/functional/**"] = { max_comment_line_length = 200 }
 files["tests/e2e/**"] = { max_comment_line_length = 200 }
+
+-- The LuaLS declaration files name, as globals, what another host provides: the plugin's script environment gives
+-- `request` and `client`, and pandoc gives `pandoc` and `PANDOC_VERSION`.
+files["types/**"] = {
+  globals = { "request", "client", "pandoc", "PANDOC_VERSION" },
+}
 
 -- Script fixtures run inside the plugin's Lua script environment, which provides `request` and `client`.
 files["tests/functional/scripts/*.lua"] = {

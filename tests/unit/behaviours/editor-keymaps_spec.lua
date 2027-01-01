@@ -65,6 +65,7 @@ local function lines_of(buf)
 end
 
 local function buffer_has_key(buf, lhs)
+  ---@param map vim.api.keyset.get_keymap
   return vim.iter(vim.api.nvim_buf_get_keymap(buf, "n")):any(function(map)
     return map.lhs == lhs
   end)
@@ -73,6 +74,7 @@ end
 local function floating_windows()
   return vim
     .iter(vim.api.nvim_list_wins())
+    ---@param win integer
     :filter(function(win)
       return vim.api.nvim_win_get_config(win).relative ~= ""
     end)
@@ -164,6 +166,7 @@ describe("editor keymaps", function()
 
       local buf = open_http { "GET https://example.test/status" }
 
+      ---@param map vim.api.keyset.get_keymap
       local k = vim.iter(vim.api.nvim_buf_get_keymap(buf, "n")):find(function(map)
         return map.lhs == "K"
       end)
@@ -339,6 +342,7 @@ describe("editor keymaps", function()
     press("kxH")
 
     assert.are.equal("headers", CONFIG.get().default_view)
+    ---@param line string
     assert.is_true(vim.iter(lines_of(kulala_buf)):any(function(line)
       return line:find("X-Kx: yes", 1, true) ~= nil
     end))

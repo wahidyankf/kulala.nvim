@@ -7,6 +7,7 @@ local S = require("e2e.script_helper")
 local SUP = require("e2e.editor_result_support")
 local helper = require("e2e.helper")
 local kulala = require("kulala")
+local replace = require("test_helper.replace").replace
 
 -- Presses keys in the result window, as the user does after the run.
 local function press_in_result(keys)
@@ -472,10 +473,10 @@ describe("end-to-end: result window keys, views and report", function()
     local notices = helper.record_log()
     local real_confirm = vim.fn.confirm
     local offered = {}
-    vim.fn.confirm = function(message, ...)
+    replace(vim.fn, "confirm", function(message, ...)
       table.insert(offered, message)
       return real_confirm(message, ...)
-    end
+    end)
 
     local ok, err = pcall(function()
       scratch = helper.open_http_file { "GET " .. server.url("/json") }
@@ -484,12 +485,14 @@ describe("end-to-end: result window keys, views and report", function()
         return #offered > 0
       end)
 
-      local shown = vim
-        .iter(notices)
-        :map(function(notice)
+      local shown = vim.tbl_map(
+        ---@param notice kulala.test.Notice
+        function(notice)
           return notice.message
-        end)
-        :totable()
+        end,
+        notices
+      )
+      ---@param message string
       assert.is_truthy(vim.iter(shown):find(function(message)
         return message:find("Errors displaying response", 1, true) ~= nil
       end))

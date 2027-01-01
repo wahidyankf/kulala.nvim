@@ -1,9 +1,9 @@
----@diagnostic disable: undefined-field, redefined-local
 local fs = require("kulala.utils.fs")
 local h = require("test_helper")
 local kulala = require("kulala")
 local kulala_config = require("kulala.config")
 local parser = require("kulala.parser.request")
+local revert = require("test_helper.replace").revert
 
 describe("grpc", function()
   local curl, system, wait_for_requests
@@ -43,7 +43,7 @@ describe("grpc", function()
       h.delete_all_bufs()
       curl.reset()
       system.reset()
-      vim.fn.executable:revert()
+      revert(vim.fn, "executable")
     end)
 
     -- @scenario specs/behaviours/proto-grpc.feature: A GRPC line calls the method with the address and the JSON body

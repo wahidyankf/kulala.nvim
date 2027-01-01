@@ -16,6 +16,7 @@ describe("kulala.health formatter lines", function()
   end
 
   local function reported(kind, message)
+    ---@param entry kulala.test.ReportCall
     return vim.iter(report):any(function(entry)
       return entry.kind == kind and entry.message == message
     end)

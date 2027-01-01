@@ -13,17 +13,20 @@ require("kulala")
 
 local function new_report()
   local report = { lines = {} }
-  for _, level in ipairs { "start", "info", "ok", "warn", "error" } do
-    report[level] = function(message)
+  local function recorder(level)
+    return function(message)
       table.insert(report.lines, { level = level, message = message })
     end
   end
+  report.start, report.info, report.ok = recorder("start"), recorder("info"), recorder("ok")
+  report.warn, report.error = recorder("warn"), recorder("error")
   return report
 end
 
 local logged
 
 local function has_log(level, fragment)
+  ---@param entry kulala.test.Notice
   return vim.iter(logged):any(function(entry)
     return entry.level == level and entry.message:find(fragment, 1, true) ~= nil
   end)
@@ -137,6 +140,7 @@ describe("Helper tools needed by requests", function()
     HEALTH.check(report)
 
     local function line_for(name)
+      ---@param line kulala.test.ReportLine
       return vim.iter(report.lines):find(function(line)
         return line.message:lower():find("{" .. name .. "}", 1, true) ~= nil
           or line.message:lower():find("{" .. name .. "} ", 1, true) ~= nil

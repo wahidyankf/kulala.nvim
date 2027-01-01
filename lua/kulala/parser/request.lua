@@ -12,13 +12,23 @@ local Logger = require("kulala.logger")
 local Scripts = require("kulala.parser.scripts")
 local StringVariablesParser = require("kulala.parser.string_variables_parser")
 local Table = require("kulala.utils.table")
+local Uri = require("kulala.utils.uri")
 
 local M = {}
 
----@class Request: DocumentRequest
----@field metadata { name: string, value: string }[] -- Metadata of the request
----@field variables table<{name: string, value: string|number|boolean}>
+---The fields that every request starts with, before the fields of its document request are added to them.
+---@class kulala.RequestDefaults
 ---@field environment table<string, string|number> -- The environment and request variables
+---The headers with variables and dynamic variables replaced and sanitized
+---@field headers_display table<string, string>
+---@field cmd string[] -- The command to execute the request
+---@field body_temp_file string -- The path to the temporary file containing the body
+---@field curl CurlCommand -- The curl command
+---@field ft string -- The filetype of the document
+
+---@class Request: DocumentRequest, kulala.RequestDefaults
+---@field metadata { name: string, value: string }[] -- Metadata of the request
+---@field variables DocumentVariables
 ---
 ---@field method string -- The HTTP method of the request
 ---@field url string -- The URL with variables and dynamic variables replaced
@@ -28,8 +38,6 @@ local M = {}
 ---
 ---@field headers table<string, string> -- The headers with variables and dynamic variables replaced
 ---@field headers_raw table<string, string> -- The headers as they appear in the document
----The headers with variables and dynamic variables replaced and sanitized
----@field headers_display table<string, string>
 ---@field cookie string -- The cookie as it appears in the document
 ---
 ---@field body string|nil -- The body with variables and dynamic variables replaced
@@ -39,20 +47,14 @@ local M = {}
 ---(e.g. with binary files replaced with a placeholder)
 ---
 ---@field show_icon_line_number number|nil -- The line number to show the icon
----@field request_line number|nil -- The line of the document where the request line starts
 ---
 ---@field redirect_response_body_to_files ResponseBodyToFile[]
 ---
 ---@field scripts Scripts -- The scripts to run before and after the request
 ---
----@field cmd string[] -- The command to execute the request
----@field body_temp_file string -- The path to the temporary file containing the body
----
----@field curl CurlCommand -- The curl command
 ---@field grpc GrpcCommand|nil -- The gRPC command
 ---
 ---@field file string -- The file path of the document
----@field ft string -- The filetype of the document
 
 ---@class CurlCommand
 ---@field flags table<string, string> -- flags
@@ -70,8 +72,7 @@ local default_grpc_command = {
   flags = {},
 }
 
----@type Request
----@diagnostic disable-next-line: missing-fields -- placeholder: the parser fills in the rest before use
+---@type kulala.RequestDefaults
 local default_request = {
   environment = {},
   headers_display = {},
@@ -114,9 +115,6 @@ local function parse_metadata(request)
   end
 end
 
----@diagnostic disable-next-line: deprecated -- Neovim 0.12 has no vim.uri.decode, so the old name is the fallback there
-local uri_decode = (vim.uri and vim.uri.decode) or vim.uri_decode
-
 -- Reserved Characters: ! # $ & ' ( ) * + , / : ; = ? @ [ ]
 -- https://stackoverflow.com/questions/1547899/which-characters-make-a-url-invalid/1547940#1547940
 ---@param url string
@@ -124,7 +122,7 @@ local uri_decode = (vim.uri and vim.uri.decode) or vim.uri_decode
 ---@return string
 local function encode_url(url, method)
   local urlencode = CONFIG.get().urlencode == "always"
-  if urlencode and uri_decode(url) ~= url then return url end
+  if urlencode and Uri.decode(url) ~= url then return url end
 
   local _, index
   local scheme, authority, query, fragment = "", "", "", ""
@@ -645,8 +643,6 @@ end
 ---@param line_nr number|nil The line number where the request starts
 ---@return Request|nil -- Table containing the request data or nil if parsing fails
 function M.get_basic_request_data(requests, document_request, line_nr)
-  local request = vim.deepcopy(default_request)
-
   if not document_request then
     local doc_requests = DOCUMENT_PARSER.get_request_at(requests, line_nr) or {}
     -- return shared requests if it is the only one
@@ -655,7 +651,7 @@ function M.get_basic_request_data(requests, document_request, line_nr)
 
   if not document_request then return end
 
-  request = vim.tbl_extend("keep", request, document_request)
+  local request = vim.tbl_extend("keep", vim.deepcopy(default_request), document_request)
 
   -- url_raw may be already set if the request is being replayed
   request.url_raw = request.url_raw or document_request.url

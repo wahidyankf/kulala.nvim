@@ -4,6 +4,7 @@ local Logger = require("kulala.logger")
 local Parser = require("kulala.config.parser")
 
 local assert = require("luassert")
+local replace = require("test_helper.replace").replace
 
 local MODULES = { "nvim-treesitter", "nvim-treesitter.config", "nvim-treesitter.configs", "nvim-treesitter.parsers" }
 local DATA_DIR = "/unit/tmp/swe-cov-a/data"
@@ -44,9 +45,9 @@ describe("kulala.config.parser", function()
     error_log = stub(Logger, "error")
     warn_log = stub(Logger, "warn")
 
-    vim.fn.stdpath = function()
+    replace(vim.fn, "stdpath", function()
       return DATA_DIR
-    end
+    end)
     stub(vim.uv, "fs_stat", function(path)
       table.insert(stat_paths, path)
       return nil
@@ -157,9 +158,9 @@ describe("kulala.config.parser", function()
         return MASTER_DIR
       end,
     }
-    package.preload["nvim-treesitter.parsers"] = function()
+    replace(package.preload, "nvim-treesitter.parsers", function()
       error("module 'nvim-treesitter.parsers' not found")
-    end
+    end)
 
     Parser.set_kulala_parser()
 

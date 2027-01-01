@@ -6,6 +6,7 @@ local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local LSP = require("kulala.cmd.lsp")
 local h = require("test_helper")
+local uri_from_buf = require("test_helper.uri").from_buf
 
 local DOC = {
   "# @name items",
@@ -81,7 +82,7 @@ local function ask(buf, method, line, character, extra)
   vim.api.nvim_set_current_buf(buf)
   vim.api.nvim_win_set_cursor(0, { line, character or 0 })
   local params = {
-    textDocument = { uri = vim.uri_from_bufnr(buf) },
+    textDocument = { uri = uri_from_buf(buf) },
     position = { line = line - 1, character = character or 0 },
   }
   for key, value in pairs(extra or {}) do
@@ -102,12 +103,14 @@ local function completion(buf, line, character)
 end
 
 local function has_label(items, label)
+  ---@param entry lsp.CompletionItem
   return vim.iter(items):any(function(entry)
     return entry.label == label
   end)
 end
 
 local function item_named(items, label)
+  ---@param entry lsp.CompletionItem
   return vim.iter(items):find(function(entry)
     return entry.label == label
   end)
@@ -440,6 +443,7 @@ describe("language server for HTTP files (integration)", function()
     wait_for_client(buf)
 
     local symbols = ask(buf, "textDocument/documentSymbol", 1, 0)
+    ---@param symbol lsp.DocumentSymbol
     local request = vim.iter(symbols or {}):find(function(symbol)
       return symbol.name == "Get users"
     end)
@@ -452,6 +456,7 @@ describe("language server for HTTP files (integration)", function()
     assert.is_true(vim.tbl_contains(children, "GET"))
     assert.is_true(vim.tbl_contains(children, "https://api.example.com/users"))
     assert.is_true(vim.tbl_contains(children, "Accept:application/json"))
+    ---@param name string
     assert.is_true(vim.iter(children):any(function(name)
       return name:sub(1, 1) == "{"
     end))
@@ -471,9 +476,11 @@ describe("language server for HTTP files (integration)", function()
     wait_for_client(buf)
 
     local ranges = ask(buf, "textDocument/foldingRange", 1, 0) or {}
+    ---@param range lsp.FoldingRange
     local comment = vim.iter(ranges):find(function(range)
       return range.kind == "comment" and range.startLine == 0
     end)
+    ---@param range lsp.FoldingRange
     local request = vim.iter(ranges):find(function(range)
       return range.kind == "region" and range.startLine == 3
     end)

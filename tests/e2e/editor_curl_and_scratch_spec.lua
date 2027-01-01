@@ -85,12 +85,14 @@ describe("end-to-end: scratchpad and cURL copy and paste", function()
 
     local lines = buffer_lines()
     assert.is_truthy(
+      ---@param line string
       vim.iter(lines):any(function(line)
         return line:find("^POST https://example%.test/items") ~= nil
       end),
       vim.inspect(lines)
     )
     assert.is_truthy(
+      ---@param line string
       vim.iter(lines):any(function(line)
         return line:lower() == "x-trace: abc"
       end),
@@ -108,6 +110,7 @@ describe("end-to-end: scratchpad and cURL copy and paste", function()
 
     helper.restore_log()
     assert.is_truthy(
+      ---@param notice kulala.test.Notice
       vim.iter(notices):any(function(notice)
         return notice.message == "Failed to parse curl command"
       end),
@@ -126,6 +129,7 @@ describe("end-to-end: scratchpad and cURL copy and paste", function()
 
     helper.restore_log()
     assert.is_truthy(
+      ---@param notice kulala.test.Notice
       vim.iter(notices):any(function(notice)
         return notice.message == "No request found"
       end),

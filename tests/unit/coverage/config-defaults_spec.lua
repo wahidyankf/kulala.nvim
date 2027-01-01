@@ -1,6 +1,7 @@
 local Config = require("kulala.config")
 
 local assert = require("luassert")
+local replace = require("test_helper.replace").replace
 
 describe("kulala.config.defaults snacks picker layout", function()
   local saved_preload, saved_loaded
@@ -18,7 +19,7 @@ describe("kulala.config.defaults snacks picker layout", function()
 
   it("extends the snacks telescope layout with the Kulala overrides when snacks is installed", function()
     local requested = {}
-    package.preload["snacks.picker"] = function()
+    replace(package.preload, "snacks.picker", function()
       return {
         config = {
           layout = function(name)
@@ -27,7 +28,7 @@ describe("kulala.config.defaults snacks picker layout", function()
           end,
         },
       }
-    end
+    end)
 
     local layout = Config.defaults.ui.pickers.snacks.layout()
 
@@ -41,9 +42,9 @@ describe("kulala.config.defaults snacks picker layout", function()
   end)
 
   it("falls back to an empty layout when snacks is not installed", function()
-    package.preload["snacks.picker"] = function()
+    replace(package.preload, "snacks.picker", function()
       error("module 'snacks.picker' not found")
-    end
+    end)
 
     assert.same({}, Config.defaults.ui.pickers.snacks.layout())
   end)

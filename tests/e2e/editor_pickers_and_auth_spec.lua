@@ -35,6 +35,7 @@ describe("end-to-end: pickers and the auth manager without a picker plugin", fun
 
     helper.restore_log()
     assert.is_truthy(
+      ---@param notice kulala.test.Notice
       vim.iter(notices):any(function(notice)
         return notice.message == "No requests found in the document"
       end),
@@ -53,6 +54,7 @@ describe("end-to-end: pickers and the auth manager without a picker plugin", fun
 
     helper.restore_log()
     assert.is_truthy(
+      ---@param notice kulala.test.Notice
       vim.iter(notices):any(function(notice)
         return notice.message == "Telescope or Snacks is required for auth token management"
       end),

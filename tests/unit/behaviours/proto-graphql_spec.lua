@@ -55,6 +55,7 @@ describe("GraphQL request bodies", function()
     }
 
     local _, json = sent_body(run)
+    assert(json)
     local keys = vim.tbl_keys(json)
     table.sort(keys)
     assert.are.same({ "query", "variables" }, keys)
@@ -72,6 +73,7 @@ describe("GraphQL request bodies", function()
     }
 
     local _, json = sent_body(run)
+    assert(json)
     assert.is_string(json.query)
   end)
 
@@ -85,6 +87,7 @@ describe("GraphQL request bodies", function()
     }
 
     local _, json = sent_body(run)
+    assert(json)
     assert.is_string(json.query)
   end)
 

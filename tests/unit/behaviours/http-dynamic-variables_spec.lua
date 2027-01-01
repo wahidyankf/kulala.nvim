@@ -43,7 +43,8 @@ describe("HTTP dynamic variables", function()
 
   -- @scenario specs/behaviours/http-dynamic-variables.feature: An unknown dynamic variable warns and a plain custom value logs an error
   it("logs an error when a custom dynamic variable is not a function", function()
-    Config.get().custom_dynamic_variables = { ["$badValue"] = "text" }
+    -- setup does not validate what the user passes, so a value of the wrong type arrives this way
+    Config.set { custom_dynamic_variables = { ["$badValue"] = "text" } }
 
     D.run { "POST https://example.com/bad", "", "{{$badValue}}" }
 

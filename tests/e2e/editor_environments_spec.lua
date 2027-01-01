@@ -2,6 +2,7 @@
 -- the http file, read by the plugin. The e key opens the real environment selector of this Neovim, and the test types the
 -- answer into it, as the user does. The Create env file question is asked with the real confirm.
 local helper = require("e2e.helper")
+local replace = require("test_helper.replace").replace
 
 local ENV_FILE = "http-client.env.json"
 local ENVIRONMENTS = '{"dev": {"host": "dev.example.test"}, "prod": {"host": "prod.example.test"}}'
@@ -17,10 +18,10 @@ local asked = {}
 
 local function record_confirm()
   asked = {}
-  vim.fn.confirm = function(message, choices, ...)
+  replace(vim.fn, "confirm", function(message, choices, ...)
     asked[#asked + 1] = { message = message, choices = choices }
     return original_confirm(message, choices, ...)
-  end
+  end)
 end
 
 -- Records the items the selector offers, and still shows them. vim.ui is a plain table that the editor replaces, so the
@@ -68,6 +69,7 @@ describe("end-to-end: choosing request environments", function()
 
     press("<leader>Re")
 
+    ---@param notice kulala.test.Notice
     local found = vim.iter(notices):find(function(notice)
       return notice.message == "Selected environment: prod"
     end)
@@ -113,6 +115,7 @@ describe("end-to-end: choosing request environments", function()
 
     press("<leader>Re\27")
 
+    ---@param notice kulala.test.Notice
     local found = vim.iter(notices):find(function(notice)
       return notice.message == "No environment found"
     end)

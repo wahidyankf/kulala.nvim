@@ -104,6 +104,7 @@ end
 
 -- The callback of the normal-mode key lhs in the result window, as a key press runs it.
 local function key_callback(buf, lhs)
+  ---@param m vim.api.keyset.get_keymap
   local map = vim.iter(vim.api.nvim_buf_get_keymap(buf, "n")):find(function(m)
     return m.lhs:lower() == lhs:lower()
   end)
@@ -293,7 +294,7 @@ describe("editor run requests", function()
     end))
     assert.is_true(contains(result_text(), "Connected... Waiting for data."))
 
-    local ui_buf = UI.get_kulala_buffer()
+    local ui_buf = assert(UI.get_kulala_buffer()) --[[@as integer]]
     vim.api.nvim_buf_set_lines(ui_buf, -1, -1, false, { '{"name":"world"}' })
     vim.api.nvim_set_current_win(UI.get_kulala_window())
     vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(ui_buf), 0 })

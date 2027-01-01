@@ -75,9 +75,9 @@ describe("HTTP curl flags (integration)", function()
     set_option("additional_curl_options", { "--compressed" })
 
     open_http("one.http", { "GET https://api.example.com/one" })
-    local first = parser.parse()
+    local first = assert(parser.parse())
     open_http("two.http", { "GET https://api.example.com/two" })
-    local second = parser.parse()
+    local second = assert(parser.parse())
 
     assert.is_true(vim.tbl_contains(first.cmd, "--compressed"))
     assert.is_true(vim.tbl_contains(second.cmd, "--compressed"))
@@ -93,7 +93,7 @@ describe("HTTP curl flags (integration)", function()
       "text=a b",
     })
 
-    local request = parser.parse()
+    local request = assert(parser.parse())
 
     assert.is_same("text=a b", arg_after(request.cmd, "--data-urlencode"))
     assert.is_same("text=a b", read_bytes(request.body_temp_file))
@@ -104,7 +104,7 @@ describe("HTTP curl flags (integration)", function()
     it("ignores " .. flag .. " and shows a deprecation warning", function()
       open_http("req.http", { "# @" .. flag, "GET https://api.example.com/status" })
 
-      local request = parser.parse()
+      local request = assert(parser.parse())
 
       assert.is_same("https://api.example.com/status", request.cmd[#request.cmd])
       assert.is_false(vim.tbl_contains(request.cmd, "--insecure"))

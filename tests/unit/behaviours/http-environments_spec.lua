@@ -3,6 +3,7 @@ local D = require("unit.behaviours.doubles")
 local Db = require("kulala.db")
 local Env = require("kulala.parser.env")
 local Internal = require("kulala.internal_processing")
+local percent_decode = require("kulala.utils.uri").decode
 
 -- The value of a -H header in a sent command, or nil.
 local function header(cmd, name)
@@ -30,7 +31,7 @@ local function url_from_other_buffer(scope)
   assert.is_true(Internal.prompt_var("myvar"))
 
   local res = D.run({ "GET https://example.com/{{myvar}}" }, buf_b)
-  return vim.uri_decode(D.url_of(res.sent[1])) -- the URL builder percent-encodes the braces; the server gets the text
+  return percent_decode(D.url_of(res.sent[1])) -- the URL builder percent-encodes the braces; the server gets the text
 end
 
 describe("HTTP environments", function()
@@ -105,7 +106,7 @@ describe("HTTP environments", function()
 
     local res = D.run { "GET https://{{host}}/status?v={{apiVersion}}" }
 
-    assert.are.same("https://dev.example.com/status?v={{apiVersion}}", vim.uri_decode(D.url_of(res.sent[1])))
+    assert.are.same("https://dev.example.com/status?v={{apiVersion}}", percent_decode(D.url_of(res.sent[1])))
   end)
 
   -- @scenario specs/behaviours/http-environments.feature: The http-client env value beats .env, which beats OS environment variables

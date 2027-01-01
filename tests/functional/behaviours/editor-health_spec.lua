@@ -1,4 +1,3 @@
----@diagnostic disable: undefined-field, redefined-local
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local GLOBALS = require("kulala.globals")
@@ -12,15 +11,18 @@ local h = require("test_helper")
 -- the runtime path that holds nvim-treesitter, and the real buffers and windows that the result view opens.
 local function new_report()
   local report = { lines = {} }
-  for _, level in ipairs { "start", "info", "ok", "warn", "error" } do
-    report[level] = function(message)
+  local function recorder(level)
+    return function(message)
       table.insert(report.lines, { level = level, message = message })
     end
   end
+  report.start, report.info, report.ok = recorder("start"), recorder("info"), recorder("ok")
+  report.warn, report.error = recorder("warn"), recorder("error")
   return report
 end
 
 local function shows(report, level, text)
+  ---@param line kulala.test.ReportLine
   return vim.iter(report.lines):any(function(line)
     return line.level == level and line.message:find(text, 1, true) ~= nil
   end)
@@ -85,7 +87,7 @@ describe("editor health and setup messages, integration", function()
 
     HEALTH.check(report)
 
-    local uname, version = vim.uv.os_uname(), vim.version()
+    local uname, version = assert(vim.uv.os_uname()), vim.version()
     assert.is_true(shows(report, "info", "{OS} " .. uname.sysname .. " " .. uname.release))
     assert.is_true(
       shows(report, "info", ("{Neovim} version %d.%d.%d"):format(version.major, version.minor, version.patch))

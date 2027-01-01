@@ -8,6 +8,7 @@ local DB = require("kulala.db")
 local Fmt = require("kulala.formatter.fmt")
 local Kulala = require("kulala")
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 vim.g.mapleader = vim.g.mapleader or "\\" -- the test helper expands <leader> in every map it reads
 
@@ -46,7 +47,7 @@ end
 
 -- Replaces the curl process: it writes the reply to the files that the command names, then reports success.
 local function stub_curl(replies)
-  vim.system = function(cmd, _, on_exit)
+  replace(vim, "system", function(cmd, _, on_exit)
     local reply = replies[cmd[#cmd]] or replies["*"] or {}
     local flags = flag_values(cmd)
     if flags["-D"] then write_real(flags["-D"], reply.headers or "") end
@@ -59,12 +60,12 @@ local function stub_curl(replies)
       end,
       kill = function() end,
     }
-  end
+  end)
 end
 
 -- Replaces the kulala-fmt process: it writes the converted document of its source format to a real file, and names it.
 local function stub_formatter(converted, dir)
-  vim.system = function(cmd)
+  replace(vim, "system", function(cmd)
     local from, input = cmd[#cmd - 1], cmd[#cmd]
     local out = dir .. "/converted.http"
     write_real(out, table.concat(converted[from], "\n") .. "\n")
@@ -76,7 +77,7 @@ local function stub_formatter(converted, dir)
       end,
       kill = function() end,
     }
-  end
+  end)
 end
 
 local CONVERTED = {
@@ -90,6 +91,7 @@ local EXPORT_SOURCE = { "GET https://example.test/one", "", "###", "", "POST htt
 local function count_requests(lines)
   return vim
     .iter(lines)
+    ---@param line string
     :filter(function(line)
       return line:match("^%u+ https?://") ~= nil
     end)
@@ -113,9 +115,9 @@ describe("editor API and import (integration)", function()
   before_each(function()
     h.delete_all_bufs()
     CONFIG.setup {}
-    Fmt.check_formatter = function()
+    replace(Fmt, "check_formatter", function()
       return true -- the formatter's own install from the network is not run here
-    end
+    end)
   end)
 
   after_each(function()

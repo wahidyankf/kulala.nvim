@@ -120,7 +120,7 @@ describe("HTTP variables (integration)", function()
     vim.g.kulala_selected_env = "dev"
     open_http("req.http", { "@host=https://local.example.com", "GET {{host}}/status" })
 
-    local request = parser.parse()
+    local request = assert(parser.parse())
 
     assert.is_same("https://prod.example.com/status", request.cmd[#request.cmd])
   end)
@@ -140,7 +140,7 @@ describe("HTTP variables (integration)", function()
     })
     h.send_keys("3j")
 
-    local request = parser.parse()
+    local request = assert(parser.parse())
 
     assert.is_same("https://api.example.com/b", request.url)
     assert.is_same("{{token}}", body_of(request))

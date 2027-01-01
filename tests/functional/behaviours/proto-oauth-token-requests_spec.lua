@@ -5,6 +5,7 @@ local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local Oauth = require("kulala.cmd.oauth")
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 -- The editor's print, from the test helper: the Logger writes through vim.print.
 local real_print = h.real_print
@@ -52,7 +53,7 @@ describe("OAuth token request options and failures (integration)", function()
   end
 
   local function curl_stub()
-    vim.system = function(cmd, _, on_exit)
+    replace(vim, "system", function(cmd, _, on_exit)
       table.insert(sent, cmd)
       local reply = replies[cmd[#cmd]] or {}
       if on_exit then
@@ -67,7 +68,7 @@ describe("OAuth token request options and failures (integration)", function()
           return false
         end,
       }
-    end
+    end)
   end
 
   local function run_request()

@@ -134,7 +134,7 @@ end
 local function hold_redirect_timer()
   local new_timer = vim.uv.new_timer
   stub(vim.uv, "new_timer", function()
-    local real = new_timer()
+    local real = assert(new_timer())
     local timer = {}
     function timer.start(_, ms, repeat_ms, cb)
       if ms == REDIRECT_TIMEOUT then
@@ -249,6 +249,7 @@ describe("OAuth grant flow steps (unit)", function()
     assert.is_true(wait_until(function()
       return saved_auth().access_token == "access-1"
     end))
+    ---@param message string
     assert.is_true(vim.iter(D.messages):any(function(message)
       return message:find("ABCD-EFGH", 1, true) ~= nil
     end))
@@ -263,7 +264,7 @@ describe("OAuth grant flow steps (unit)", function()
       stats = '{"device_code":"dev-1","user_code":"ABCD-EFGH",'
         .. '"verification_url":"https://auth.example.com/activate","interval":0,"expires_in":900}',
     }
-    local run_curl, held = vim.system
+    local run_curl, held = vim.system, nil
     stub(vim, "system", function(cmd, opts, on_exit)
       if cmd[#cmd] ~= TOKEN_URL then return run_curl(cmd, opts, on_exit) end
       -- the token request stays in flight until the test presses Ctrl-C
@@ -283,18 +284,22 @@ describe("OAuth grant flow steps (unit)", function()
     assert.is_true(wait_until(function()
       return held ~= nil
     end))
+    ---@param map vim.api.keyset.get_keymap
     local ctrl_c = vim.iter(vim.api.nvim_buf_get_keymap(scratch_buf, "n")):find(function(map)
       return map.lhs:lower() == "<c-c>"
     end)
     assert.is_not_nil(ctrl_c)
     ctrl_c.callback()
 
+    ---@param message string
     assert.is_true(vim.iter(D.messages):any(function(message)
       return message:find("Cancelling token acquisition for config: auth-id", 1, true) ~= nil
     end))
+    ---@param message string
     assert.is_false(vim.iter(D.messages):any(function(message)
       return message:find("attempt to index", 1, true) ~= nil
     end))
+    ---@param message string
     assert.is_false(vim.iter(D.messages):any(function(message)
       return message:find("Timeout acquiring device token", 1, true) ~= nil
     end))
@@ -335,6 +340,7 @@ describe("OAuth grant flow steps (unit)", function()
     assert.is_true(wait_until(function()
       return held ~= nil
     end))
+    ---@param map vim.api.keyset.get_keymap
     local ctrl_c = vim.iter(vim.api.nvim_buf_get_keymap(scratch_buf, "n")):find(function(map)
       return map.lhs:lower() == "<c-c>"
     end)
@@ -361,6 +367,7 @@ describe("OAuth grant flow steps (unit)", function()
     get_token()
 
     assert.is_true(wait_until(function()
+      ---@param message string
       return vim.iter(D.messages):any(function(message)
         return message:find("Timeout acquiring device token for config: auth-id", 1, true) ~= nil
       end)

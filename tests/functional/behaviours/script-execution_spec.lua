@@ -1,9 +1,9 @@
----@diagnostic disable: undefined-field, redefined-local
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
 local kulala = require("kulala")
 
 local h = require("test_helper")
+local replace = require("test_helper.replace").replace
 
 -- Real temp files and real script processes: node runs the request scripts, and the curl command is the stubbed one.
 local function last_response()
@@ -304,9 +304,9 @@ describe("script execution, integration", function()
       })
       vim.fn.setfperm(fake_bin .. "/pnpm", "rwxr-xr-x")
       vim.env.PATH = fake_bin .. ":" .. saved_path
-      FS.get_tmp_scripts_build_dir = function()
+      replace(FS, "get_tmp_scripts_build_dir", function()
         return own_build
-      end
+      end)
       package.loaded[engine_name] = nil
       local ok, fresh = pcall(require, engine_name)
       FS.get_tmp_scripts_build_dir = shared_build

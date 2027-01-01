@@ -579,7 +579,7 @@ M.from_curl = function()
   local clipboard = vim.fn.getreg("+")
   local spec, curl = CURL_PARSER.parse(clipboard)
 
-  if not spec then
+  if not spec or not curl then
     Logger.error("Failed to parse curl command")
     return
   end

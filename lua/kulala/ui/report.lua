@@ -228,6 +228,8 @@ local function generate_requests_report()
 end
 
 ---Prints the parsed Request table into current buffer - uses nvim_put
+---@param spec kulala.CurlImport
+---@param curl string the command line, written as a comment above the request
 local function print_http_spec(spec, curl)
   local lines = {}
 
