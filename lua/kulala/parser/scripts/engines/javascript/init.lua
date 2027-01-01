@@ -137,6 +137,7 @@ local generate_one = function(script_type, is_external_file, script_data)
   local buf_dir = FS.get_current_buffer_dir()
 
   if is_external_file then
+    ---@cast script_data string
     if FS.file_exists(script_data) then
       script_cwd = FS.get_dir_by_filepath(script_data)
       userscript = FS.read_file(script_data)
@@ -147,7 +148,7 @@ local generate_one = function(script_type, is_external_file, script_data)
   end
 
   script_cwd = script_cwd or buf_dir
-  userscript = userscript or vim.fn.join(script_data, "\n")
+  userscript = userscript or vim.fn.join(script_data --[[@as string[] ]], "\n")
   base_file = base_file .. "\n" .. userscript
 
   local uuid = FS.get_uuid()
@@ -215,10 +216,12 @@ M.run = function(type, data)
     local node_path_resolver = CONFIG.get().scripts.node_path_resolver or default_node_path_resolver
 
     local output = vim
-      .system(
-        { M.executables.node.path, script.path },
-        { cwd = script.cwd, env = { NODE_PATH = node_path_resolver(buf_dir, script.cwd, data) } }
-      )
+      .system({ M.executables.node.path, script.path }, {
+        cwd = script.cwd,
+        env = {
+          NODE_PATH = node_path_resolver(buf_dir, script.cwd, data) --[[@as string]],
+        },
+      })
       :wait()
 
     if output.stderr and not output.stderr:match("^%s*$") then

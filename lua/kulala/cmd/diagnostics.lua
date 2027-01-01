@@ -2,6 +2,9 @@ local M = {}
 
 local ts = vim.treesitter
 
+---@class kulala.Diagnostic: vim.Diagnostic
+---@field type string|nil -- "parser" marks a diagnostic that kulala adds itself
+
 local function kulala_diag_ns()
   return vim.api.nvim_create_namespace("kulala_diagnostics")
 end
@@ -83,6 +86,7 @@ local function update_diagnostics(bufnr)
   local parser_diags = vim
     .iter(existing_diags)
     :filter(function(diag)
+      ---@cast diag kulala.Diagnostic
       return diag.type == "parser"
     end)
     :totable()
@@ -108,9 +112,14 @@ M.add_diagnostics = function(bufnr, message, severity, ls, cs, le, ce)
   ls = math.max(0, ls or 0)
   le = math.max(0, le or ls or 0)
 
-  if vim.iter(diags):find(function(diag)
-    return diag.message == message and diag.lnum == ls
-  end) then return end
+  if
+    vim.iter(diags):find(function(diag)
+      ---@cast diag kulala.Diagnostic
+      return diag.message == message and diag.lnum == ls
+    end)
+  then
+    return
+  end
 
   table.insert(diags, {
     bufnr = bufnr,
@@ -132,6 +141,7 @@ M.clear_diagnostics = function(bufnr, type)
     or vim
       .iter(vim.diagnostic.get(bufnr))
       :filter(function(diag)
+        ---@cast diag kulala.Diagnostic
         return diag.type ~= type
       end)
       :totable()

@@ -9,7 +9,10 @@ local Ui = require("kulala.ui")
 
 local M = {}
 
-local requests, names = {}, {}
+---@type table<string, DocumentRequest>|nil
+local requests
+---@type string[]|nil
+local names
 
 local function get_requests()
   DB.set_current_buffer()
@@ -52,6 +55,7 @@ end
 
 local function run_request(ctx, item)
   ctx:close()
+  ---@cast requests table<string, DocumentRequest>
   goto_request(requests[item.label])
   Ui.open()
 end
@@ -120,6 +124,7 @@ local open_snacks = function()
 
     confirm = function(ctx, item)
       ctx:close()
+      ---@cast requests table<string, DocumentRequest>
       goto_request(requests[item.label])
     end,
   }
@@ -148,6 +153,7 @@ local open_telescope = function()
         actions.select_default:replace(function()
           local selection = action_state.get_selected_entry()
           actions.close(prompt_bufnr)
+          ---@cast requests table<string, DocumentRequest>
           goto_request(requests[selection.value])
         end)
 
@@ -173,6 +179,7 @@ local function open_selector()
   local opts = { prompt = "Search requests" }
 
   vim.ui.select(request_names, opts, function(result)
+    ---@cast request_list table<string, DocumentRequest>
     if result then goto_request(request_list[result]) end
   end)
 end

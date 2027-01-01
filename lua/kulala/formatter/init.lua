@@ -44,14 +44,14 @@ M.json = function(contents, opts)
   if not (formatter and type(formatter.formatter) == "table") then return contents end
 
   local ft = formatter.ft
-  formatter = vim.deepcopy(formatter.formatter)
+  local cmd = vim.deepcopy(formatter.formatter --[[@as table]])
 
   opts = vim.tbl_deep_extend("keep", opts or {}, { sort = true })
-  if opts.sort then table.insert(formatter, 2, "--sort-keys") end
+  if opts.sort then table.insert(cmd, 2, "--sort-keys") end
 
   contents = type(contents) == "table" and vim.json.encode(contents, opts) or contents
 
-  return M.format(ft, formatter, contents, opts)
+  return M.format(ft, cmd, contents, opts)
 end
 
 M.graphql = function(contents, opts)

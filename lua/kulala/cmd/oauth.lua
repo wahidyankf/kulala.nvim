@@ -30,8 +30,11 @@ local function form_value(value)
   end))
 end
 
+---@diagnostic disable-next-line: deprecated -- Neovim 0.12 has no vim.uri.decode, so the old name is the fallback there
+local uri_decode = (vim.uri and vim.uri.decode) or vim.uri_decode
+
 ---Ends the request that a flow waits on: its process is killed, and an answer that still comes is ignored.
----@param request vim.SystemObj|nil
+---@param request vim.SystemObj|vim.SystemCompleted|nil
 local function release_request(request)
   if not request or request ~= request_process then return end
 
@@ -113,6 +116,7 @@ local function make_request(url, body, request_desc, params)
 
   local headers = params and params.headers or {}
   local curl_flags = get_curl_flags() or {}
+  ---@cast curl_flags table
 
   vim.iter(headers):each(function(header)
     vim.list_extend(cmd, { "-H", header })
@@ -203,8 +207,10 @@ local function get_auth_config(config_id)
   local env = Async.co_wrap(co, function()
     return Env.get_env() or {}
   end) or {}
+  ---@cast env table
 
   local auth_config = vim.tbl_get(env, "Security", "Auth", config_id) or {}
+  ---@cast auth_config table
   auth_config = parse_variables(auth_config, env)
 
   auth_config.auth_data = auth_config.auth_data or {}
@@ -257,6 +263,7 @@ local function add_pkce(config_id, body, request_type)
 
   local challenge_method = pkce["Code Challenge Method"] or "S256"
   local verifier = config.auth_data.pkce_verifier or pkce["Code Verifier"] or Crypto.pkce_verifier()
+  ---@cast verifier string
 
   config.auth_data.pkce_verifier = request_type == "auth" and verifier or nil
   update_auth_data(config_id, config.auth_data, true)
@@ -332,6 +339,7 @@ local function add_custom_params(config_id, body, use)
   if not custom_params then return body end
 
   vim.iter(custom_params):each(function(key, value)
+    ---@cast value {Use: string?, Value: string?}|string
     local _use = type(value) == "table" and value.Use or "Everywhere"
     local _value = type(value) == "table" and value.Value or value
 
@@ -442,11 +450,14 @@ M.acquire_device_token = function(config_id)
 end
 
 local function parse_params(request)
-  request = vim.split(request or "", "&") or {}
+  local params = vim.split(request or "", "&")
+  ---@cast params string[]
 
-  return vim.iter(request):fold({}, function(acc, param)
-    local key, value = unpack(vim.split(param, "="))
-    if key and value then acc[key] = vim.uri_decode(value or "") end
+  return vim.iter(params):fold({}, function(acc, param)
+    ---@cast param string
+    local parts = vim.split(param, "=")
+    local key, value = parts[1], parts[2]
+    if key and value then acc[key] = uri_decode(value or "") end
     return acc
   end)
 end
@@ -459,7 +470,7 @@ M.receive_code = function(config_id)
   local url = config["Redirect URL"]
 
   if not (url:find("localhost") or url:find("127.0.0.1") or config["Browser CMD"]) then
-    local code = vim.uri_decode(vim.fn.input("Copy the code from the redirect URL and paste it here: "))
+    local code = uri_decode(vim.fn.input("Copy the code from the redirect URL and paste it here: "))
 
     update_auth_data(config_id, {
       code = code,
@@ -589,8 +600,8 @@ local function launch_browser(cmd, auth_url, redirect_url)
     browser_cmd = { "system default browser" }
     status, error = vim.ui.open(auth_url)
   else
-    cmd = vim.split(cmd, " ")
-    browser_cmd = { Fs.get_file_path(cmd[1]), auth_url, redirect_url or "http://localhost:80" }
+    local args = vim.split(cmd, " ")
+    browser_cmd = { Fs.get_file_path(args[1]), auth_url, redirect_url or "http://localhost:80" }
 
     Logger.info("Launching browser with command: " .. vim.inspect(browser_cmd))
     status, error = Shell.run(browser_cmd, { err_msg = "Error launching browser" })
@@ -822,6 +833,7 @@ local function auth_config_exists(config_id)
   local env = Async.co_wrap(co, function()
     return Env.get_env() or {}
   end) or {}
+  ---@cast env table
 
   return vim.tbl_get(env, "Security", "Auth", config_id) ~= nil
 end

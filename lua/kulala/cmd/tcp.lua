@@ -106,7 +106,7 @@ M.server = setmetatable(M.server, {
 ---@param on_exit fun(system: vim.SystemCompleted)|nil -- Callback on exit
 ---@return vim.SystemObj|vim.SystemCompleted|nil
 local function request(url, params, on_exit)
-  params = vim.tbl_deep_extend("keep", params or {}, {
+  local opts = vim.tbl_deep_extend("keep", params or {}, {
     method = "GET",
     headers = {},
     body = "",
@@ -114,19 +114,20 @@ local function request(url, params, on_exit)
     err_msg = "Request error",
     abort_on_stderr = true,
   })
+  ---@cast opts RequestParams
 
-  local cmd = { Config.get().curl_path, "-s", "-X", params.method }
+  local cmd = { Config.get().curl_path, "-s", "-X", opts.method }
 
-  if next(params.headers) then
-    vim.iter(params.headers):each(function(key, value)
+  if next(opts.headers) then
+    vim.iter(opts.headers):each(function(key, value)
       vim.list_extend(cmd, { "-H", ("%s: %s"):format(key, value) })
     end)
   end
 
-  cmd = #params.body > 0 and vim.list_extend(cmd, { "-d", params.body }) or cmd
+  cmd = #opts.body > 0 and vim.list_extend(cmd, { "-d", opts.body }) or cmd
   cmd = vim.list_extend(cmd, { url })
 
-  return Shell.run(cmd, params, on_exit)
+  return Shell.run(cmd, opts, on_exit)
 end
 
 M.client = {

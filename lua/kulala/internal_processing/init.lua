@@ -26,7 +26,7 @@ end
 ---In some cases the headers file might contain multiple header sections,
 ---e.g. if you have follow-redirections enabled.
 ---This function will return the headers of the last response.
----@param headers string|nil
+---@param headers table|string|nil
 ---@return table|nil
 local get_last_headers_as_table = function(headers)
   if type(headers) == "table" then return headers end

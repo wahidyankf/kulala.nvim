@@ -24,6 +24,39 @@ local lsp_format = vim.lsp.protocol.InsertTextFormat
 
 local trigger_chars = { "@", "#", "-", ":", "{", "$", ">", "<", ".", "(", '"' }
 
+---@class kulala.LspItem
+---@field label string
+---@field labelDetails {description: string}
+---@field kind integer|string
+---@field detail string
+---@field documentation {value: string, kind: string}
+---@field insertText string
+---@field insertTextFormat integer
+---@field sortText string
+---@field args? kulala.LspItem[]
+---@field fields? kulala.LspItem[]
+
+---@class kulala.GraphQLType
+---@field kind string
+---@field name string|nil
+---@field ofType kulala.GraphQLType|nil
+
+---@class kulala.GraphQLField
+---@field name string
+---@field type kulala.GraphQLType
+---@field description string|nil
+---@field defaultValue string|nil
+---@field args kulala.GraphQLField[]|nil
+
+---@class kulala.GraphQLNamedType
+---@field name string
+---@field kind string
+---@field description string|nil
+---@field fields kulala.GraphQLField[]|nil
+
+---@diagnostic disable-next-line: deprecated -- Neovim 0.12 has no vim.uri.to_buf, so the old name is the fallback there
+local uri_to_bufnr = (vim.uri and vim.uri.to_buf) or vim.uri_to_bufnr
+
 local function make_item(label, description, kind, detail, documentation, text, format, score)
   return {
     label = label or "",
@@ -95,6 +128,7 @@ local function get_document()
   Db.set_current_buffer(state.current_buffer)
   cache.requests = Parser.get_document()
   cache.document_variables = vim.iter(cache.requests):fold({}, function(acc, request)
+    ---@cast request DocumentRequest
     return vim.tbl_extend("force", acc, request.variables)
   end)
 
@@ -110,6 +144,7 @@ local function request_names()
   get_document()
 
   vim.iter(cache.requests):each(function(request)
+    ---@cast request DocumentRequest
     if not request.name then return end
 
     local file = vim.fs.basename(request.file)
@@ -127,6 +162,7 @@ local function request_urls()
   get_document()
 
   vim.iter(cache.requests):each(function(request)
+    ---@cast request DocumentRequest
     if not request.url then return end
 
     local url = request.url:gsub("^https?://", "")
@@ -236,6 +272,10 @@ local function find_upwards(cur_line, pattern)
   end
 end
 
+---@param req_name string
+---@param field_name string
+---@param type kulala.GraphQLType
+---@return string
 local function get_graphql_type(req_name, field_name, type)
   local description = "`kind:` [" .. type.kind .. "]"
 
@@ -248,72 +288,87 @@ local function get_graphql_type(req_name, field_name, type)
   return description
 end
 
+---@param req_name string
+---@param field_name string
+---@param args kulala.GraphQLField[]|nil
+---@return kulala.LspItem[]
 local function get_graphql_args(req_name, field_name, args)
   local kind = lsp_kind.Variable
+  local items = {}
 
-  return vim
-    .iter(args or {})
-    :map(function(arg)
-      local type = get_graphql_type(req_name, field_name, arg.type)
-      local details = "`name`: [" .. arg.name .. "]\n" .. "`type`: " .. type .. "\n"
+  for _, arg in ipairs(args or {}) do
+    ---@cast arg kulala.GraphQLField
+    local type = get_graphql_type(req_name, field_name, arg.type)
+    local details = "`name`: [" .. arg.name .. "]\n" .. "`type`: " .. type .. "\n"
 
-      details = arg.defaultValue and (details .. "`defaultValue`: " .. arg.defaultValue .. "\n") or details
+    details = arg.defaultValue and (details .. "`defaultValue`: " .. arg.defaultValue .. "\n") or details
 
-      return make_item(arg.name, "GQL:arg", kind, arg.name, details, arg.name)
-    end)
-    :totable()
+    table.insert(items, make_item(arg.name, "GQL:arg", kind, arg.name, details, arg.name))
+  end
+
+  return items
 end
 
+---@param req_name string
+---@param fields kulala.GraphQLField[]|nil
+---@return kulala.LspItem[]
 local function get_graphql_fields(req_name, fields)
   local kind = lsp_kind.Variable
+  local items = {}
 
-  return vim
-    .iter(fields or {})
-    :map(function(field)
-      local details = { "`type`: " .. get_graphql_type(req_name, field.name, field.type) }
-      local args = get_graphql_args(req_name, field.name, field.args)
+  for _, field in ipairs(fields or {}) do
+    ---@cast field kulala.GraphQLField
+    local details = { "`type`: " .. get_graphql_type(req_name, field.name, field.type) }
+    local args = get_graphql_args(req_name, field.name, field.args)
 
-      if #args > 0 then
-        table.insert(details, "\n**args**:\n" .. vim
-          .iter(args)
-          :fold("", function(acc, item)
-            return acc .. item.documentation.value .. "\n"
-          end)
-          :gsub("\n$", ""))
-      end
+    if #args > 0 then
+      table.insert(details, "\n**args**:\n" .. vim
+        .iter(args)
+        :fold("", function(acc, item)
+          ---@cast item kulala.LspItem
+          return acc .. item.documentation.value .. "\n"
+        end)
+        :gsub("\n$", ""))
+    end
 
-      local item = make_item(field.name, "GQL:field", kind, field.name, table.concat(details, "\n"), field.name)
-      item.args = args
+    local item = make_item(field.name, "GQL:field", kind, field.name, table.concat(details, "\n"), field.name)
+    item.args = args
 
-      return item
-    end)
-    :totable()
+    table.insert(items, item)
+  end
+
+  return items
 end
 
+---@param req_name string
+---@param types kulala.GraphQLNamedType[]
+---@return kulala.LspItem[]
 local function get_graphql_types(req_name, types)
   local kind = lsp_kind.Variable
+  local items = {}
 
-  return vim
-    .iter(types)
-    :map(function(type)
-      local fields = get_graphql_fields(req_name, type.fields)
-      local details = {}
+  for _, type in ipairs(types) do
+    ---@cast type kulala.GraphQLNamedType
+    local fields = get_graphql_fields(req_name, type.fields)
+    local details = {}
 
-      table.insert(details, "**kind**: " .. type.kind)
-      if type.description then table.insert(details, "**description:** " .. type.description) end
+    table.insert(details, "**kind**: " .. type.kind)
+    if type.description then table.insert(details, "**description:** " .. type.description) end
 
-      if #fields > 0 then
-        table.insert(details, "\n**fields:**\n\n" .. vim.iter(fields):fold("", function(acc, item)
-          return acc .. item.documentation.value .. "\n"
-        end))
-      end
+    if #fields > 0 then
+      table.insert(details, "\n**fields:**\n\n" .. vim.iter(fields):fold("", function(acc, item)
+        ---@cast item kulala.LspItem
+        return acc .. item.documentation.value .. "\n"
+      end))
+    end
 
-      local item = make_item(type.name, "GQL:type", kind, type.name, table.concat(details, "\n"), type.name)
-      item.fields = fields
+    local item = make_item(type.name, "GQL:type", kind, type.name, table.concat(details, "\n"), type.name)
+    item.fields = fields
 
-      return item
-    end)
-    :totable()
+    table.insert(items, item)
+  end
+
+  return items
 end
 
 local function graphql()
@@ -325,6 +380,7 @@ local function graphql()
   if node and node:type() == "json_body" then return {} end
 
   local request = vim.iter(cache.requests or {}):find(function(r)
+    ---@cast r DocumentRequest
     return state.current_line >= r.start_line - 1 and state.current_line <= r.end_line - 1
   end)
 
@@ -364,6 +420,7 @@ local function graphql()
     or parent
 
   local parent_type = vim.iter(cache.graphql[schema_name].types):find(function(item)
+    ---@cast item kulala.LspItem
     return item.label:lower() == parent:lower()
   end)
 
@@ -371,6 +428,7 @@ local function graphql()
 
   if is_args then
     local field = vim.iter(parent_type.fields):find(function(item)
+      ---@cast item kulala.LspItem
       return item.label:lower() == is_args:lower()
     end)
     return field and field.args or {}
@@ -447,7 +505,7 @@ local function source_type(params)
 end
 
 local get_source = function(params)
-  local buf = vim.uri_to_bufnr(params.textDocument.uri)
+  local buf = uri_to_bufnr(params.textDocument.uri)
   local source_name = source_type(params)
   source_name = type(source_name) == "table" and source_name or { source_name }
 
@@ -459,7 +517,7 @@ local get_source = function(params)
 
   vim.iter(sources):each(function(name, source)
     if vim.tbl_contains(source_name, name) then
-      items = type(source) == "function" and source(buf) or generic_source(source)
+      items = type(source) == "function" and source(buf) or generic_source(source --[[@as Source]])
       vim.list_extend(results.items, items)
     end
   end)
@@ -572,13 +630,16 @@ end
 
 local function get_symbols()
   local kind = vim.lsp.protocol.SymbolKind
-  local symbols, symbol = {}, {}
+  local symbols = {}
+  ---@type table|nil
+  local symbol
 
   if cache:is_fresh() and cache.symbols then return cache.symbols end
 
   get_document()
 
   vim.iter(cache.requests):each(function(request)
+    ---@cast request DocumentRequest
     if not request.url then return end
 
     local cnum = 0
@@ -592,6 +653,7 @@ local function get_symbols()
     end
 
     vim.iter(request.metadata):each(function(meta)
+      ---@cast meta {name: string, value: string}
       cnum = cnum + 1
       local metadata = meta.name .. (meta.value and " " .. meta.value or "")
       table.insert(symbol.children, get_symbol(metadata, kind.TypeParameter, line - 1, cnum))
@@ -731,7 +793,7 @@ local handlers = {
 local function set_current_buf(params)
   if not (params and params.textDocument and params.textDocument.uri) then return end
 
-  local buf = vim.uri_to_bufnr(params.textDocument.uri)
+  local buf = uri_to_bufnr(params.textDocument.uri)
   local buf_valid = vim.api.nvim_buf_is_valid(buf)
 
   state.current_buffer = buf_valid and buf or 0
@@ -801,6 +863,7 @@ function M.start_lsp(buf, ft)
       if Config.options.lsp.on_attach then Config.options.lsp.on_attach(client, bufnr) end
     end,
     commands = vim.iter(actions):fold({}, function(acc, action)
+      ---@cast action {command: string, fn: function}
       acc[action.command] = action.fn
       return acc
     end),

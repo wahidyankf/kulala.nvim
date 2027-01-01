@@ -4,7 +4,7 @@ local M = {}
 
 ---Parse a JSON string into a Lua table
 ---@param str string
----@param opts? table<{ verbose: boolean, luanil: table<{object: boolean, array: boolean }> }> -- verbose: log errors
+---@param opts? {verbose: boolean, luanil: {object: boolean, array: boolean}} -- verbose: log errors
 ---@param filename? string -- used for logging errors
 ---@return table|nil, string|nil
 M.parse = function(str, opts, filename)
@@ -12,6 +12,7 @@ M.parse = function(str, opts, filename)
     verbose = false,
     luanil = { object = true, array = true },
   })
+  ---@cast opts -nil
 
   local status, result = pcall(vim.json.decode, str or "", opts)
   if not status then

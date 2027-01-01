@@ -1,4 +1,3 @@
----@diagnostic disable: undefined-field
 local Config = require("kulala.config")
 local Fs = require("kulala.utils.fs")
 local Json = require("kulala.utils.json")
@@ -30,7 +29,7 @@ end
 ---@param input string Input string to be encoded
 ---@return string Base64url encoded string
 M.base64_encode = function(input)
-  return vim.base64.encode(input):gsub("+", "-"):gsub("/", "_"):gsub("=+$", "")
+  return (vim.base64.encode(input):gsub("+", "-"):gsub("/", "_"):gsub("=+$", ""))
 end
 
 local function openssl_path()

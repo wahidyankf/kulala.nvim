@@ -51,6 +51,7 @@ end
 local function update_auth_config(name, value)
   local file_name = "http-client.env.json"
   local public_env_path = Fs.find_file_in_parent_dirs(file_name)
+  ---@cast public_env_path string
 
   local cur_env = Env.get_current_env()
   local public_env = Fs.read_json(public_env_path) or {}

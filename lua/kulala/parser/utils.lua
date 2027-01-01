@@ -13,22 +13,21 @@ M.strip_invalid_chars = function(tbl)
   local valid_1 = { "# @", "###", "------" }
   local valid_2 = [["%[%]<>{%%}@?%w%d]]
 
-  return vim
-    .iter(tbl)
-    :map(function(line)
-      local has_valid, s
+  local stripped = {}
+  for _, line in ipairs(tbl) do
+    local has_valid, s
 
-      vim.iter(valid_1):each(function(pattern)
-        s = line:find(pattern, 1, true)
-        line = s and line:sub(s) or line
-        has_valid = s or has_valid
-      end)
+    for _, pattern in ipairs(valid_1) do
+      s = line:find(pattern, 1, true)
+      line = s and line:sub(s) or line
+      has_valid = s or has_valid
+    end
 
-      line = has_valid and line or line:gsub("^%s*([^" .. valid_2 .. "]*)(.*)$", "%2")
+    line = has_valid and line or line:gsub("^%s*([^" .. valid_2 .. "]*)(.*)$", "%2")
+    table.insert(stripped, line)
+  end
 
-      return line
-    end)
-    :totable()
+  return stripped
 end
 
 ---Get the value of a meta tag from the request

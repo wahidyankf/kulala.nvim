@@ -1,31 +1,27 @@
 PANDOC_VERSION:must_be_at_least("3.0")
 
-local pipe = pandoc.pipe
-local stringify = (require("pandoc.utils")).stringify
-local text = pandoc.text
-
-function P(s)
-  require("scripts.logging").temp(s)
-end
-
 -- custom writer for pandoc
 
-local unpack = unpack or table.unpack
 local format = string.format
 local stringify = pandoc.utils.stringify
 local layout = pandoc.layout
-local to_roman = pandoc.utils.to_roman_numeral
 
-function string.starts_with(str, starts)
+---@param str string
+---@param starts string
+---@return boolean
+local function starts_with(str, starts)
   return str:sub(1, #starts) == starts
 end
 
-function string.ends_with(str, ends)
+---@param str string
+---@param ends string
+---@return boolean
+local function ends_with(str, ends)
   return ends == "" or str:sub(-#ends) == ends
 end
 
 -- Character escaping
-local function escape(s, in_attribute)
+local function escape(s)
   return s
 end
 
@@ -180,7 +176,7 @@ local function renderFooter()
 vim:tw=78:ts=8:noet:ft=help:norl:]]
 end
 
-Writer.Pandoc = function(doc, opts)
+Writer.Pandoc = function(doc)
   PROJECT = doc.meta.project
   TREESITTER = doc.meta.treesitter
   TOC = doc.meta.toc
@@ -195,10 +191,10 @@ Writer.Pandoc = function(doc, opts)
   TITLE_DATE_PATTERN = doc.meta.titledatepattern
   local d = blocks(doc.blocks)
   local notes = renderNotes()
-  local toc = renderToc()
+  local toc_block = renderToc()
   local title = renderTitle()
   local footer = renderFooter()
-  return { title, layout.blankline, toc, d, notes, layout.blankline, footer }
+  return { title, layout.blankline, toc_block, d, notes, layout.blankline, footer }
 end
 
 Writer.Block.Header = function(el)
@@ -348,11 +344,11 @@ Writer.Block.DefinitionList = function(el)
       local e = bs[i]
       if e.tag == "Para" then
         local tt = {}
-        e.content:map(function(i)
-          if i.tag == "SoftBreak" then
+        e.content:map(function(elem)
+          if elem.tag == "SoftBreak" then
             table.insert(tt, "\n")
           else
-            table.insert(tt, Writer[pandoc.utils.type(i)][i.tag](i))
+            table.insert(tt, Writer[pandoc.utils.type(elem)][elem.tag](elem))
           end
         end)
         table.insert(t, table.concat(tt))
@@ -363,7 +359,7 @@ Writer.Block.DefinitionList = function(el)
     local str = table.concat(t, "\n")
     local i = 1
 
-    local right = ""
+    local right
     if DOC_MAPPING_PROJECT then
       -- stylua: ignore
       right = string.format(
@@ -419,7 +415,7 @@ end
 
 Writer.Inline.Str = function(el)
   local s = stringify(el)
-  if string.starts_with(s, "(http") and string.ends_with(s, ")") then
+  if starts_with(s, "(http") and ends_with(s, ")") then
     return " <" .. string.sub(s, 2, #s - 2) .. ">"
   else
     return escape(s)
@@ -471,12 +467,10 @@ end
 Writer.Inline.Link = function(el)
   local s = inlines(el.content)
   local tgt = el.target
-  local tit = el.title
-  local attr = el.attr
   local link
-  if string.starts_with(tgt, "https://neovim.io/doc/") then
+  if starts_with(tgt, "https://neovim.io/doc/") then
     link = "|" .. s .. "|"
-  elseif string.starts_with(tgt, "#") then
+  elseif starts_with(tgt, "#") then
     link = "|" .. PROJECT .. "-" .. s:lower():gsub("%s", "-") .. "|"
   elseif tgt:match("^https?://") then
     link = s .. " " .. tgt
@@ -519,7 +513,7 @@ Writer.Inline.Note = function(el)
   return stringify(el)
 end
 
-Writer.Inline.Null = function(s)
+Writer.Inline.Null = function()
   return ""
 end
 
@@ -564,7 +558,7 @@ Writer.Block.RawBlock = function(el)
   local fmt = el.format
   local str = el.text
   if fmt == "html" then
-    if string.starts_with(str, "<!--") then
+    if starts_with(str, "<!--") then
       return ""
     elseif str == "<p>" or str == "</p>" then
       return ""

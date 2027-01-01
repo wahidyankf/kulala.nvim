@@ -183,7 +183,7 @@ local function show_progress()
   message = message .. " - press <C-c> to cancel  "
 
   Float.create_window_footer(message, {
-    buf = get_kulala_buffer(),
+    buf = get_kulala_buffer() --[[@as integer]],
     win = get_kulala_window(),
     name = "kulala://requests_progress",
     row_offset = row_offset,
@@ -235,7 +235,7 @@ local function update_filter()
 end
 
 M.toggle_filter = function()
-  local buf = get_kulala_buffer()
+  local buf = get_kulala_buffer() --[[@as integer]]
   local row = 4
 
   if vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]:find("JQ Filter") then
@@ -380,6 +380,7 @@ end
 
 M.show_help = function()
   local keymaps = CONFIG.get().kulala_keymaps
+  ---@cast keymaps table
   local help = vim.split(
     [[
   Kulala Help
@@ -389,6 +390,7 @@ M.show_help = function()
   )
 
   vim.iter(keymaps):each(function(keymap, value)
+    ---@cast value table
     table.insert(help, ("  - %s: `%s`"):format(keymap, value[1]))
   end)
 
@@ -418,7 +420,7 @@ M.show_news_footer = function()
   end
 
   Float.create_window_footer(msg, {
-    buf = get_kulala_buffer(),
+    buf = get_kulala_buffer() --[[@as integer]],
     win = get_kulala_window(),
     name = "kulala://news_footer",
     row_offset = 2,
@@ -548,6 +550,7 @@ M.copy = function()
   local previous_flag
 
   local cmd = vim.iter(request.cmd):fold("", function(cmd, flag)
+    ---@cast flag string
     if not vim.tbl_contains(skip_flags, flag) and not vim.tbl_contains(skip_flags, previous_flag) then
       flag = (flag:find("^%-") or not previous_flag) and flag or vim.fn.shellescape(flag)
       cmd = cmd .. flag .. " "

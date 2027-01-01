@@ -10,12 +10,12 @@ local M = {}
 
 ---@class DocumentRequest
 ---@field shared DocumentRequest
----@field metadata table<{name: string, value: string}>
+---@field metadata {name: string, value: string}[]
 ---@field variables table<{name: string, value: string|number|boolean}>
 ---@field comments string[]
 ---
 ---@field method string
----@field url string
+---@field url string|nil
 ---@field request_target string|nil
 ---@field http_version string
 ---
@@ -36,6 +36,7 @@ local M = {}
 ---@field scripts Scripts
 ---
 ---@field name string|nil
+---@field host string|nil
 ---@field file string|nil -- The file the request was imported from, used for run()
 ---@field nested_requests DocumentRequest[] -- The nested requests, used for run()
 
@@ -55,10 +56,9 @@ local M = {}
 ---@field priority "inline"|"files"|nil -- execution order
 ---@field positions integer[]|nil -- inline lines written before each file, aligned with files
 
----@type DocumentRequest
 local default_document_request = {
-  ---@diagnostic disable-next-line: missing-fields
-  shared = {},
+  ---@diagnostic disable-next-line: missing-fields -- placeholder: the parser fills in shared before use
+  shared = {} --[[@as DocumentRequest]],
   metadata = {},
   variables = {},
   comments = {},
@@ -93,7 +93,7 @@ local default_document_request = {
   name = nil,
   file = nil,
   nested_requests = {},
-}
+} --[[@as DocumentRequest]]
 
 local parse_document
 
@@ -393,6 +393,7 @@ local function parse_run_command(requests, imported_requests, request, line, lnu
     _requests = vim.list_extend(vim.deepcopy(requests), imported_requests)
 
     local item = vim.iter(_requests):find(function(item)
+      ---@cast item DocumentRequest
       return item.name == path:sub(2)
     end)
 
@@ -407,6 +408,7 @@ local function parse_run_command(requests, imported_requests, request, line, lnu
   end
 
   vim.iter(_requests):each(function(item)
+    ---@cast item DocumentRequest
     if not is_runnable(item) then return end
 
     item.show_icon_line_number = lnum
@@ -574,6 +576,7 @@ function parse_document(lines, path)
       table.insert(requests, request) -- a request line with no URL: kept, so that its parse reports it
     elseif #request.nested_requests > 0 then
       vim.iter(request.nested_requests or {}):each(function(r)
+        ---@cast r DocumentRequest
         r.metadata = vim.tbl_extend("force", r.metadata, request.metadata)
         r.start_line, r.end_line = request.start_line, request.end_line
       end)
@@ -599,25 +602,21 @@ end
 ---@param path string|nil
 ---@return DocumentRequest[]|nil, DocumentRequest[]|nil
 M.get_document = function(lines, path)
-  local status, result = xpcall(function()
-    return { parse_document(lines, path) }
-  end, debug.traceback, lines, path)
+  local status, requests, imported_requests = xpcall(parse_document, debug.traceback, lines, path)
 
-  if not status then return Logger.error(("Errors parsing the document: %s"):format(result), 1, { report = true }) end
+  if not status then return Logger.error(("Errors parsing the document: %s"):format(requests), 1, { report = true }) end
 
-  ---@diagnostic disable-next-line: redundant-return-value
-  return unpack(result)
+  return requests, imported_requests
 end
 
 local function apply_shared_data(shared, request)
-  local request_metadata = vim
-    .iter(request.metadata)
-    :map(function(metadata)
-      return metadata.name
-    end)
-    :totable()
+  local request_metadata = {}
+  for _, metadata in ipairs(request.metadata) do
+    table.insert(request_metadata, metadata.name)
+  end
 
   vim.iter(shared.metadata):each(function(metadata)
+    ---@cast metadata {name: string, value: string}
     if not vim.tbl_contains(request_metadata, metadata.name) then table.insert(request.metadata, metadata) end
   end)
 
@@ -659,6 +658,7 @@ local function expand_nested_requests(requests, lnum)
     request = apply_shared_data(shared, request)
 
     vim.iter(request.nested_requests):each(function(nested_request)
+      ---@cast nested_request DocumentRequest
       nested_request.show_icon_line_number = lnum or nested_request.show_icon_line_number
       vim.list_extend(expanded, expand_nested_requests(nested_request, nested_request.show_icon_line_number))
     end)
@@ -681,6 +681,7 @@ local function get_run_requests(request, line)
   return vim
     .iter(request.nested_requests)
     :filter(function(item)
+      ---@cast item DocumentRequest
       return (request_name and item.name == request_name) or (file and vim.fn.fnamemodify(item.file, ":t") == file)
     end)
     :totable()
@@ -692,7 +693,7 @@ end
 ---or requests specified by `run` at specified line number
 ---@param requests DocumentRequest[]
 ---@param linenr? number|nil
----@return DocumentRequest[]|nil
+---@return DocumentRequest[]
 M.get_request_at = function(requests, linenr)
   local status, result = xpcall(function()
     if not linenr then return expand_nested_requests(requests[1]) end
@@ -705,6 +706,7 @@ M.get_request_at = function(requests, linenr)
     if not request.name:match("^Shared") and is_runnable(shared) then table.insert(requests, 1, shared) end
 
     request = vim.iter(requests):find(function(item)
+      ---@cast item DocumentRequest
       return linenr >= item.start_line and linenr <= item.end_line
     end)
 
@@ -720,6 +722,7 @@ M.get_request_at = function(requests, linenr)
         nested = vim
           .iter(requests)
           :filter(function(item)
+            ---@cast item DocumentRequest
             return item.start_line == request.start_line
           end)
           :totable()
@@ -736,6 +739,7 @@ M.get_request_at = function(requests, linenr)
     return {}
   end
 
+  ---@cast result DocumentRequest[]
   return result
 end
 

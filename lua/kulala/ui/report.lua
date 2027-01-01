@@ -35,37 +35,30 @@ local function set_response_summary(buf)
   local duration = UI_utils.pretty_ms(response.duration)
   local cur_env = vim.g.kulala_selected_env or CONFIG.get().default_env
 
-  local data = vim
-    .iter({
-      {
-        "Request: "
-          .. idx
-          .. "/"
-          .. #responses
-          .. "  Code: "
-          .. response.code
-          .. "  Duration: "
-          .. duration
-          .. "  Time: "
-          .. vim.fn.strftime("%b %d %X", response.time),
-      },
-      {
-        "URL: "
-          .. response.method
-          .. " "
-          .. response.url:gsub("\n", "")
-          .. "  Env: "
-          .. cur_env
-          .. "  Status: "
-          .. response.response_code
-          .. "  Assert: "
-          .. assert_status,
-      },
-      { "Buffer: " .. response.buf_name .. "::" .. response.line .. "  Name: " .. response.name },
-      { "" },
-    })
-    :flatten()
-    :totable()
+  local data = {
+    "Request: "
+      .. idx
+      .. "/"
+      .. #responses
+      .. "  Code: "
+      .. response.code
+      .. "  Duration: "
+      .. duration
+      .. "  Time: "
+      .. vim.fn.strftime("%b %d %X", response.time),
+    "URL: "
+      .. response.method
+      .. " "
+      .. response.url:gsub("\n", "")
+      .. "  Env: "
+      .. cur_env
+      .. "  Status: "
+      .. response.response_code
+      .. "  Assert: "
+      .. assert_status,
+    "Buffer: " .. response.buf_name .. "::" .. response.line .. "  Name: " .. response.name,
+    "",
+  }
 
   vim.api.nvim_buf_set_lines(buf, 0, 0, false, data)
   UI_utils.highlight_range(
@@ -80,19 +73,24 @@ end
 local function get_script_output(response)
   local pre, post = response.script_pre_output, response.script_post_output
   local sep = (" "):rep(4)
+  ---@type string[]
   local out = {}
 
   if #pre > 0 and vim.list_extend(out, { "--> Pre-script:" }) then vim.list_extend(out, vim.split(pre, "\n")) end
   if #post > 0 and vim.list_extend(out, { "<-- Post-script:" }) then vim.list_extend(out, vim.split(post, "\n")) end
   if #out > 0 then table.insert(out, 1, " ") end
 
-  return vim
-    .iter(out)
-    :map(function(line)
-      return #line > 0 and { sep .. line } or nil
-    end)
-    :totable()
+  local lines = {}
+  for _, line in ipairs(out) do
+    if #line > 0 then table.insert(lines, { sep .. line }) end
+  end
+  return lines
 end
+
+---@class kulala.AssertResult
+---@field name string
+---@field message string
+---@field status boolean
 
 local function get_assert_output(response)
   local config = CONFIG.get().ui.report
@@ -104,6 +102,7 @@ local function get_assert_output(response)
   local stats = { total = 0, success = 0, failed = 0 }
 
   vim.iter(response.assert_output.results or {}):each(function(assert)
+    ---@cast assert kulala.AssertResult
     value = assert.status and "success" or "failed"
     stats[value] = stats[value] + 1
     stats.total = stats.total + 1
@@ -192,6 +191,7 @@ local function generate_requests_report()
   table.insert(report, { "" })
 
   vim.iter(db.responses):skip(db.previous_response_pos):each(function(response)
+    ---@cast response Response
     row = tbl:get_row({
       response.line,
       response.url,

@@ -71,7 +71,7 @@ local default_grpc_command = {
 }
 
 ---@type Request
----@diagnostic disable-next-line: missing-fields
+---@diagnostic disable-next-line: missing-fields -- placeholder: the parser fills in the rest before use
 local default_request = {
   environment = {},
   headers_display = {},
@@ -114,44 +114,52 @@ local function parse_metadata(request)
   end
 end
 
+---@diagnostic disable-next-line: deprecated -- Neovim 0.12 has no vim.uri.decode, so the old name is the fallback there
+local uri_decode = (vim.uri and vim.uri.decode) or vim.uri_decode
+
 -- Reserved Characters: ! # $ & ' ( ) * + , / : ; = ? @ [ ]
 -- https://stackoverflow.com/questions/1547899/which-characters-make-a-url-invalid/1547940#1547940
+---@param url string
+---@param method string
+---@return string
 local function encode_url(url, method)
   local urlencode = CONFIG.get().urlencode == "always"
-  if urlencode and vim.uri_decode(url) ~= url then return url end
+  if urlencode and uri_decode(url) ~= url then return url end
 
   local _, index
   local scheme, authority, query, fragment = "", "", "", ""
   local path
   local url_encode = urlencode and STRING_UTILS.url_encode or STRING_UTILS.url_encode_skipencoded
 
-  if method == "GRPC" then return url_encode(url, "/:%s") end
+  if method == "GRPC" then
+    return url_encode(url, "/:%s") --[[@as string]]
+  end
 
   _, index = url:find(".*#")
   if index then
-    fragment = url_encode(url:sub(index), "#/%(%)!$',*")
+    fragment = url_encode(url:sub(index), "#/%(%)!$',*") --[[@as string]]
     url = url:sub(1, index - 1)
   end
 
   _, index = url:find(".*?")
   if index then
-    query = url_encode(url:sub(index), "%?/=&%(%)!$',*")
+    query = url_encode(url:sub(index), "%?/=&%(%)!$',*") --[[@as string]]
     url = url:sub(1, index - 1)
   end
 
   _, index = url:find(".*://")
   if index then
-    scheme = url_encode(url:sub(1, index - 3), "+") .. "://"
+    scheme = url_encode(url:sub(1, index - 3), "+") --[[@as string]] .. "://"
     url = url:sub(index + 1)
   end
 
   index = url:find("/")
   if index then
-    authority = url_encode(url:sub(1, index - 1), "@:%[%]")
+    authority = url_encode(url:sub(1, index - 1), "@:%[%]") --[[@as string]]
     url = url:sub(index)
   end
 
-  path = url_encode(url, "/:;=%[%]%(%)!$',*")
+  path = url_encode(url, "/:;=%[%]%(%)!$',*") --[[@as string]]
 
   return scheme .. authority .. path .. query .. fragment
 end
@@ -162,6 +170,8 @@ end
 
 local function parse_headers(headers, variables, env, silent)
   return vim.iter(headers):fold({}, function(ret, k, v)
+    ---@cast k string
+    ---@cast v string
     ret[StringVariablesParser.parse(k, variables, env, silent)] = StringVariablesParser.parse(v, variables, env, silent)
     return ret
   end)
@@ -172,21 +182,21 @@ end
 ---@param silent boolean|nil -- Whether to suppress not found variable warnings
 local process_variables = function(request, silent)
   local env = ENV_PARSER.get_env() or {}
-  local params = { request.variables, env, silent }
-
-  request.url = parse_url(request.url_raw, unpack(params))
-  request.headers = parse_headers(request.headers, unpack(params))
-  request.cookie = StringVariablesParser.parse(request.cookie, unpack(params))
-  request.body = StringVariablesParser.parse(request.body_raw, unpack(params))
-  request.body_display = StringVariablesParser.parse(request.body_display, unpack(params))
-  request.body_computed = StringVariablesParser.parse(request.body_raw, unpack(params))
+  request.url = parse_url(request.url_raw, request.variables, env, silent)
+  request.headers = parse_headers(request.headers, request.variables, env, silent)
+  request.cookie = StringVariablesParser.parse(request.cookie, request.variables, env, silent)
+  request.body = StringVariablesParser.parse(request.body_raw, request.variables, env, silent)
+  request.body_display = StringVariablesParser.parse(request.body_display, request.variables, env, silent)
+  request.body_computed = StringVariablesParser.parse(request.body_raw, request.variables, env, silent)
 
   vim.iter(request.redirect_response_body_to_files):each(function(redirect)
-    redirect.file = StringVariablesParser.parse(redirect.file, unpack(params))
+    ---@cast redirect ResponseBodyToFile
+    redirect.file = StringVariablesParser.parse(redirect.file, request.variables, env, silent)
   end)
 
   vim.iter(request.metadata):each(function(metadata)
-    metadata.value = StringVariablesParser.parse(metadata.value, unpack(params))
+    ---@cast metadata {name: string, value: string}
+    metadata.value = StringVariablesParser.parse(metadata.value, request.variables, env, silent)
   end)
 
   request.environment = vim.tbl_extend("keep", env, request.variables)
@@ -196,6 +206,7 @@ end
 
 local function get_file_with_replaced_variables(path, request)
   local contents = FS.read_file(path)
+  ---@cast contents string -- nil only for an unreadable path, which failed at the gsub below as well
 
   if vim.fn.fnamemodify(path, ":e") == "graphql" or vim.fn.fnamemodify(path, ":e") == "gql" then
     contents = contents:gsub("#[^\n]*", "") -- remove comments from GraphQL files
@@ -214,9 +225,11 @@ end
 local function save_body_with_files(request)
   local extensions = { "json", "graphql", "gql" }
 
+  ---@type boolean|nil
   local status = true
   local graphql = false
-  local result_path = FS.get_binary_temp_file("")
+  -- nil only when the temp file cannot be created; the open below then fails, as it always has
+  local result_path = FS.get_binary_temp_file("") --[[@as string]]
 
   local result = FS.open_handle(result_path, "a+b")
   if not result then return end
@@ -243,15 +256,14 @@ local function save_body_with_files(request)
     else
       -- add newline only for multipart/form-data and if not last line
       line = (i ~= #lines or line:find("\r$")) and (line .. "\n") or line
-      ---@diagnostic disable-next-line: cast-local-type
-      status = status and result:write(line)
+      status = status and result:write(line) and true or nil
     end
   end
 
   status = status and result:close()
 
   if graphql then -- to process GraphQL query included from external file
-    local query = GRAPHQL_PARSER.get_json(FS.read_file(result_path))
+    local query = GRAPHQL_PARSER.get_json(FS.read_file(result_path) --[[@as string]])
     FS.write_file(result_path, query or "{}")
   end
 
@@ -275,6 +287,8 @@ local function set_headers(request, env)
   local headers = vim.tbl_extend("force", shared_headers, default_headers, request.headers)
 
   vim.iter(headers):each(function(name, value)
+    ---@cast name string
+    ---@cast value string
     name = PARSER_UTILS.get_header(request.headers, name) or name
     value = StringVariablesParser.parse(value, request.variables, env)
 
@@ -348,6 +362,7 @@ local function process_body(request)
 
     if status then
       request.body_temp_file = path
+      ---@cast path string
       local form = content_type_header_value == "application/x-www-form-urlencoded"
       -- curl adds its own Content-Type to a body with none; an empty header turns that off, so the body goes as written
       if not content_type_header_name then vim.list_extend(request.cmd, { "-H", "Content-Type:" }) end
@@ -513,8 +528,10 @@ local function process_custom_curl_flags(request)
   return flags
 end
 
+---@param request Request
 local function toggle_chunked_mode(request)
   local chunked = vim.iter(request.metadata):find(function(m)
+    ---@cast m {name: string, value: string}
     return m.name == "accept" and m.value == "chunked"
   end)
 
@@ -530,6 +547,7 @@ end
 -- GRPC localhost:50051 describe|list
 -- GRPC -d '{"name": "world"}' -import-path ../protos -proto helloworld.proto
 -- -plaintext localhost:50051 helloworld.Greeter/SayHello
+---@param request Request
 local function parse_grpc_command(request)
   local grpc_cmd = vim.deepcopy(default_grpc_command)
 
@@ -537,6 +555,8 @@ local function parse_grpc_command(request)
   local previous_flag = nil
 
   return vim.iter(vim.split(request.url, " ")):fold(grpc_cmd, function(cmd, part)
+    ---@cast cmd GrpcCommand
+    ---@cast part string
     if part:find("GRPC") then return cmd end -- method
 
     if part:find(":") and not part:find("=") then -- address

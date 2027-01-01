@@ -86,6 +86,7 @@ function M.parse(curl)
   end
 
   local cmd = vim.iter(parts):fold(command, function(cmd, part)
+    ---@cast part string
     if part:match("^%-") then
       parse_flag(cmd, part)
     else

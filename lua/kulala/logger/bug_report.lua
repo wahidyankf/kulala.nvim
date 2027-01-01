@@ -95,9 +95,9 @@ M.create_issue = function(title, body, labels, type)
   })
 
   if not result or result.stderr ~= "" then return end
-  result = Json.parse(result.stdout)
+  local created = Json.parse(result.stdout --[[@as string]])
 
-  local link = result and result.html_url
+  local link = created and created.html_url
   if link then Logger.info("Issue created successfully: " .. link) end
 
   return true

@@ -1,4 +1,3 @@
----@diagnostic disable: inject-field
 local Api = require("kulala.api")
 local CONFIG = require("kulala.config")
 local DB = require("kulala.db")
@@ -14,6 +13,10 @@ local REQUEST_PARSER = require("kulala.parser.request")
 local Scripts = require("kulala.parser.scripts")
 local UI_utils = require("kulala.ui.utils")
 local WS = require("kulala.cmd.websocket")
+
+---@class kulala.JobStatus: vim.SystemCompleted
+---@field errors string|nil
+---@field duration integer
 
 local M = {}
 
@@ -488,6 +491,7 @@ function process_request(requests, request, callback)
       end
     end,
   }, function(job_status)
+    ---@cast job_status kulala.JobStatus
     -- A request that Ctrl-c cancelled stores no response.
     if job and M.queue.cancelled_job == job then return end
     if M.queue.job == job then M.queue.job = nil end
@@ -528,17 +532,18 @@ M.run_parser = function(requests, line_nr, callback)
 
   if not requests then requests = DOCUMENT_PARSER.get_document() end
   if not requests then return Logger.error("No requests found in the document") end
+  ---@cast requests DocumentRequest[]
 
-  requests = DOCUMENT_PARSER.get_request_at(requests, line_nr)
-  if #requests == 0 then return Logger.error("No request found at current line") end
+  local matches = DOCUMENT_PARSER.get_request_at(requests, line_nr)
+  if #matches == 0 then return Logger.error("No request found at current line") end
 
-  for _, request in ipairs(requests) do
+  for _, request in ipairs(matches) do
     INLAY.show(DB.current_buffer, "loading", request.show_icon_line_number)
 
     M.queue:add({ request = request }, function()
       if execute_before_request(request) then
         initialize()
-        process_request(requests, request, callback)
+        process_request(matches, request, callback)
       else
         M.queue:run_next() -- a request that the hook stops does not hold up the requests after it
       end
